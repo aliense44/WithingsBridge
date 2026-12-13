@@ -1,9 +1,15 @@
 package pl.local.withingsbridge.ui
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,12 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -37,18 +37,6 @@ import pl.local.withingsbridge.R
 import pl.local.withingsbridge.data.LocalProfile
 import pl.local.withingsbridge.data.MeasurementEntity
 import pl.local.withingsbridge.data.MeasurementHistoryGrouper
-
-/** The four whole-body values the WBS13 can deliver. None of them is, or implies, a per-segment value. */
-internal enum class BodyMetric { FAT, LEAN, WATER, BONE }
-
-private data class BodyReading(val metric: BodyMetric, val value: Double, val unit: String, val derived: Boolean)
-
-private fun readings(records: List<MeasurementEntity>): List<BodyReading> = buildList {
-    records.firstOrNull { it.bodyFatPercent != null }?.let { add(BodyReading(BodyMetric.FAT, it.bodyFatPercent!!, "%", it.bodyFatPercentDerived)) }
-    records.firstOrNull { it.leanMassKg != null }?.let { add(BodyReading(BodyMetric.LEAN, it.leanMassKg!!, "kg", it.leanMassDerived)) }
-    records.firstNotNullOfOrNull { it.waterMassKg }?.let { add(BodyReading(BodyMetric.WATER, it, "kg", false)) }
-    records.firstNotNullOfOrNull { it.boneMassKg }?.let { add(BodyReading(BodyMetric.BONE, it, "kg", false)) }
-}
 
 @Composable
 private fun BodyMetric.label(): String = stringResource(
@@ -76,9 +64,9 @@ internal fun BodyPage(
 ) {
     val records = remember(measurements, selection) { ProfileSelectionLogic.filter(measurements, selection) }
     val latestGroup = remember(records) { MeasurementHistoryGrouper.group(records).firstOrNull() }
-    val available = remember(latestGroup) { latestGroup?.let { readings(it.records) }.orEmpty() }
+    val available = remember(latestGroup) { latestGroup?.let { BodyReadings.from(it.records) }.orEmpty() }
     var chosen by rememberSaveable { mutableStateOf(BodyMetric.FAT.name) }
-    val current = available.firstOrNull { it.metric.name == chosen } ?: available.firstOrNull()
+    val current = BodyReadings.current(available, chosen)
     val heightCm = (selection as? ProfileSelection.Named)?.let { sel -> profiles.firstOrNull { it.name == sel.name }?.heightCm }
     val weight = latestGroup?.records?.firstNotNullOfOrNull { it.weightKg }
     val bmi = if (weight != null && heightCm != null && heightCm > 0) weight / ((heightCm / 100.0) * (heightCm / 100.0)) else null
@@ -92,30 +80,18 @@ internal fun BodyPage(
             Text(stringResource(R.string.body_title), style = MaterialTheme.typography.titleLarge)
             if (current == null) {
                 Text(stringResource(R.string.body_no_data), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                BodySilhouette(BridgePalette.cyan, 0.25f, Modifier.align(Alignment.CenterHorizontally).height(220.dp).fillMaxWidth())
+                BodySilhouette(BridgePalette.cyan, 0.25f, Modifier.align(Alignment.CenterHorizontally).height(260.dp).fillMaxWidth())
             } else {
                 val animated = rememberAnimationsEnabled()
                 val glow by animateFloatAsState(0.55f, tween(if (animated) 600 else 0), label = "bodyGlow")
-                BodySilhouette(current.metric.glow(), glow, Modifier.align(Alignment.CenterHorizontally).height(240.dp).fillMaxWidth())
+                BodySilhouette(current.metric.glow(), glow, Modifier.align(Alignment.CenterHorizontally).height(300.dp).fillMaxWidth())
                 Row(Modifier.align(Alignment.CenterHorizontally), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(formatDecimal(current.value), style = MaterialTheme.typography.displayMedium, color = current.metric.glow())
                     Text(current.unit, modifier = Modifier.padding(bottom = 10.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Text(current.metric.label(), modifier = Modifier.align(Alignment.CenterHorizontally), style = MaterialTheme.typography.titleMedium)
                 if (current.derived) Text(stringResource(R.string.badge_derived), modifier = Modifier.align(Alignment.CenterHorizontally), color = BridgePalette.teal, style = MaterialTheme.typography.labelMedium)
-                val selectorDescription = stringResource(R.string.body_selector_cd)
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).semantics { contentDescription = selectorDescription },
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    available.forEach { reading ->
-                        FilterChip(
-                            selected = reading.metric == current.metric,
-                            onClick = { chosen = reading.metric.name },
-                            label = { Text(reading.metric.label(), maxLines = 1) },
-                        )
-                    }
-                }
+                BodyMetricSelector(available, current.metric) { chosen = it.name }
             }
             Text(stringResource(R.string.body_caption), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -130,32 +106,70 @@ internal fun BodyPage(
     }
 }
 
-/** Decorative whole-body outline. The glow is uniform across the figure; no region is highlighted. */
+
+/**
+ * Metric picker laid out as a grid (two buttons per row, one per row with large system fonts) so that
+ * every label stays fully visible in Polish and English. Metrics the scale did not send are shown dimmed
+ * and cannot be selected; nothing is shrunk or clipped.
+ */
 @Composable
-internal fun BodySilhouette(glowColor: Color, glowAlpha: Float, modifier: Modifier = Modifier) {
-    val description = stringResource(R.string.body_silhouette_cd)
-    Canvas(modifier.semantics { contentDescription = description }) {
-        val h = size.height
-        val cx = size.width / 2f
-        val unit = h / 100f
-        val glowStroke = Stroke(width = unit * 5f, cap = StrokeCap.Round)
-        val lineStroke = Stroke(width = unit * 1.6f, cap = StrokeCap.Round)
-        drawCircle(
-            Brush.radialGradient(listOf(glowColor.copy(alpha = glowAlpha * 0.5f), Color.Transparent), center = Offset(cx, h * 0.5f), radius = h * 0.62f),
-            radius = h * 0.62f,
-            center = Offset(cx, h * 0.5f),
-        )
-        val body = Path().apply {
-            moveTo(cx, h * 0.24f)
-            cubicTo(cx - unit * 20, h * 0.26f, cx - unit * 24, h * 0.40f, cx - unit * 22, h * 0.54f)
-            cubicTo(cx - unit * 20, h * 0.66f, cx - unit * 12, h * 0.74f, cx - unit * 11, h * 0.94f)
-            moveTo(cx, h * 0.24f)
-            cubicTo(cx + unit * 20, h * 0.26f, cx + unit * 24, h * 0.40f, cx + unit * 22, h * 0.54f)
-            cubicTo(cx + unit * 20, h * 0.66f, cx + unit * 12, h * 0.74f, cx + unit * 11, h * 0.94f)
+private fun BodyMetricSelector(available: List<BodyReading>, selected: BodyMetric, onSelect: (BodyMetric) -> Unit) {
+    val description = stringResource(R.string.body_selector_cd)
+    val perRow = if (isLargeText) 1 else 2
+    Column(
+        Modifier.fillMaxWidth().semantics { contentDescription = description },
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        BodyMetric.entries.chunked(perRow).forEach { rowMetrics ->
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                rowMetrics.forEach { metric ->
+                    MetricChoiceButton(
+                        label = metric.label(),
+                        selected = metric == selected,
+                        enabled = available.any { it.metric == metric },
+                        accent = metric.glow(),
+                        onClick = { onSelect(metric) },
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    )
+                }
+            }
         }
-        drawCircle(glowColor.copy(alpha = glowAlpha * 0.4f), unit * 8f, Offset(cx, h * 0.12f))
-        drawCircle(glowColor, unit * 6f, Offset(cx, h * 0.12f), style = lineStroke)
-        drawPath(body, glowColor.copy(alpha = glowAlpha), style = glowStroke)
-        drawPath(body, Color(0xFFDAFFFF), style = lineStroke)
+    }
+}
+
+@Composable
+private fun MetricChoiceButton(
+    label: String,
+    selected: Boolean,
+    enabled: Boolean,
+    accent: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(16.dp)
+    val container by androidx.compose.animation.animateColorAsState(
+        if (selected) accent.copy(alpha = 0.22f) else BridgePalette.backgroundLift.copy(alpha = 0.6f),
+        label = "metricButtonBg",
+    )
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.heightIn(min = 52.dp).border(if (selected) 1.5.dp else 1.dp, if (selected) accent else BridgePalette.outline.copy(alpha = 0.7f), shape),
+        shape = shape,
+        color = container,
+    ) {
+        Box(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
+            Text(
+                label,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                style = MaterialTheme.typography.labelLarge,
+                color = when {
+                    !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                    selected -> BridgePalette.text
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+        }
     }
 }
