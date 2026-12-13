@@ -71,6 +71,22 @@ class HealthConnectBridge(private val context: Context) {
         return HealthExportResult(inserted, selection.missingPermissions, selection.supportedRecordCount)
     }
 
+    /**
+     * Inserts the permitted records of several measurements with a single Health Connect call. The call is atomic:
+     * it either stores every record or throws, so on success each measurement gets its full permitted count.
+     * Callers fall back to [export] per measurement when this throws, to isolate the offending record.
+     */
+    internal suspend fun exportBatch(records: List<MeasurementEntity>, granted: Set<String>): List<HealthExportResult> {
+        check(sdkStatus == HealthConnectClient.SDK_AVAILABLE) { "Health Connect nie jest dostępny na tym urządzeniu." }
+        val selections = records.map { HealthExportPolicy.select(buildRecords(it), granted) }
+        val all = selections.flatMap { it.permitted }
+        if (all.isNotEmpty()) {
+            val stored = client.insertRecords(all).recordIdsList.size
+            check(stored == all.size) { "Health Connect potwierdził $stored z ${all.size} rekordów." }
+        }
+        return selections.map { HealthExportResult(it.permitted.size, it.missingPermissions, it.supportedRecordCount) }
+    }
+
     /** Reads each type back separately. Requires the matching explicit Health Connect read permission. */
     internal suspend fun readBack(record: MeasurementEntity, granted: Set<String>): HealthReadbackResult {
         check(sdkStatus == HealthConnectClient.SDK_AVAILABLE) { "Health Connect nie jest dostępny na tym urządzeniu." }
@@ -150,7 +166,7 @@ class HealthConnectBridge(private val context: Context) {
             device = device,
             // Health Connect upserts by this stable per-measurement/type ID on retries and duplicate syncs.
             clientRecordId = "${r.id.take(52)}_$suffix",
-            clientRecordVersion = 0,
+            clientRecordVersion = CLIENT_RECORD_VERSION,
         )
         fun <T : Record> item(permission: String, record: T) = PermissionBoundRecord(permission, record as Record)
 
@@ -179,5 +195,10 @@ class HealthConnectBridge(private val context: Context) {
                 add(item(HealthPermission.getWritePermission(BasalMetabolicRateRecord::class), BasalMetabolicRateRecord(time, offset, Power.watts(watts), metadata("bmr"))))
             }
         }
+    }
+
+    private companion object {
+        /** Raise when the mapping of a stored value to a Health Connect record changes, so retries overwrite old data. */
+        const val CLIENT_RECORD_VERSION = 1L
     }
 }

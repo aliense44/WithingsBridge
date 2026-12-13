@@ -189,6 +189,8 @@ internal class MeasurementRepository(private val database: BridgeDatabase) {
 
     suspend fun setExportStatus(id: String, status: String, error: String? = null) = dao.setExportStatus(id, status, error)
 
+    suspend fun findById(id: String): MeasurementEntity? = dao.findById(id)
+
     suspend fun pendingForExport(): List<MeasurementEntity> = dao.pendingForExport().filter(HealthExportPolicy::isEligible)
 
     suspend fun pendingForAutomaticExport(profile: String): List<MeasurementEntity> {
