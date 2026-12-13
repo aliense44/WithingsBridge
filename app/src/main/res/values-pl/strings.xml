@@ -171,4 +171,303 @@
     <string name="export_type_water">masa wody</string>
     <string name="export_type_heart_rate">tętno</string>
     <string name="export_type_bmr">BMR</string>
+    <string name="ble_status_read_done">Odczyt zakończony. Możesz sprawdzić historię i status eksportu.</string>
+    <string name="ble_fail_write_permission">Brak uprawnienia do zapisu Bluetooth.</string>
+    <string name="ble_fail_send">Nie udało się wysłać żądania do wagi.</string>
+    <string name="ble_fail_conn_closed">Połączenie z wagą jest zamknięte.</string>
+    <string name="ble_fail_no_channel">Brak kanału komunikacji z wagą.</string>
+    <string name="ble_fail_request_rejected">Waga odrzuciła żądanie odczytu. Spróbuj ponownie po kolejnym ważeniu.</string>
+    <string name="ble_fail_auth_rejected">Waga odrzuciła uwierzytelnienie. Sprawdź konfigurację klucza i parowanie Bluetooth.</string>
+    <string name="ble_fail_kl_mismatch">Klucz KL nie pasuje do wagi. Sprawdź go w ustawieniach.</string>
+    <string name="ble_fail_kl_read" formatted="true">Odczyt KL nie powiódł się (%1$s).</string>
+    <string name="ble_fail_save">Nie udało się zapisać pomiarów lokalnie. Dane na wadze pozostają bez zmian.</string>
+    <string name="ble_status_found_records" formatted="true">Znaleziono %1$s zapisanych pomiarów. Zapisuję lokalnie…</string>
+    <string name="ble_fail_list_unterminated">Lista pomiarów nie została poprawnie zakończona.</string>
+    <string name="ble_fail_list_unsafe">Nie można bezpiecznie odczytać listy pomiarów.</string>
+    <string name="ble_status_authenticated">Uwierzytelniono. Odczytuję zapisane pomiary…</string>
+    <string name="ble_fail_auth_not_confirmed">Waga nie potwierdziła uwierzytelnienia.</string>
+    <string name="ble_status_authenticating">Uwierzytelniam połączenie…</string>
+    <string name="ble_fail_bad_challenge">Nie można odczytać challenge wagi.</string>
+    <string name="ble_fail_no_challenge">Odpowiedź wagi nie zawierała challenge.</string>
+    <string name="ble_fail_no_auth_start">Waga nie rozpoczęła uwierzytelniania WPP.</string>
+    <string name="ble_fail_bad_packet">Otrzymano uszkodzony pakiet z wagi.</string>
+    <string name="ble_fail_bad_response">Otrzymano nieprawidłową odpowiedź z wagi.</string>
+    <string name="ble_fail_services_permission">Brak uprawnienia do odczytu usług Bluetooth.</string>
+    <string name="ble_fail_pairing_denied">Android nie zezwolił na parowanie z wagą.</string>
+    <string name="ble_fail_pairing_start">Nie można rozpocząć parowania z wagą.</string>
+    <string name="ble_status_confirm_pairing">Potwierdź kod parowania wyświetlony na wadze w systemowym oknie Androida.</string>
+    <string name="ble_fail_secure_rejected">Waga odrzuciła zabezpieczony kanał Bluetooth.</string>
+    <string name="ble_fail_pairing_permission">Brak uprawnienia do parowania Bluetooth.</string>
+    <string name="ble_fail_resume_channel">Nie można wznowić kanału Bluetooth.</string>
+    <string name="ble_fail_channel_permission">Brak uprawnienia do konfiguracji kanału Bluetooth.</string>
+    <string name="ble_fail_cccd_start">Android odrzucił rozpoczęcie zapisu CCCD.</string>
+    <string name="ble_fail_cccd_start_code" formatted="true">Android odrzucił rozpoczęcie zapisu CCCD (kod %1$s).</string>
+    <string name="ble_fail_no_cccd">Waga nie udostępniła deskryptora CCCD (0x2902).</string>
+    <string name="ble_fail_local_notify">Android nie włączył lokalnych powiadomień Bluetooth.</string>
+    <string name="ble_fail_no_notify">Kanał WPP wagi nie obsługuje powiadomień.</string>
+    <string name="ble_fail_discover">Android nie rozpoczął wyszukiwania usług wagi.</string>
+    <string name="ble_status_checking">Połączono z wagą. Sprawdzam dostępne pomiary…</string>
+    <string name="ble_fail_cccd_rejected" formatted="true">Waga odrzuciła zapis CCCD (GATT %1$s: %2$s).</string>
+    <string name="ble_fail_no_wpp">Waga nie udostępniła kanału WPP.</string>
+    <string name="ble_fail_services" formatted="true">Nie udało się odczytać usług wagi (GATT %1$s).</string>
+    <string name="ble_fail_connection_lost">Połączenie z wagą zostało przerwane.</string>
+    <string name="ble_status_connected">Połączono. Przygotowuję kanał odczytu…</string>
+    <string name="ble_fail_gatt" formatted="true">Nie udało się połączyć z wagą (GATT %1$s).</string>
+    <string name="ble_fail_gatt_retry" formatted="true">Połączenie Bluetooth nie powiodło się po ograniczonym ponowieniu (%1$s: %2$s). Uruchom synchronizację ponownie.</string>
+    <string name="ble_status_reconnecting">Połączenie Bluetooth przerwano. Ponownie wykrywam wagę przed próbą połączenia…</string>
+    <string name="ble_fail_connect_denied">Android nie zezwolił na połączenie Bluetooth.</string>
+    <string name="ble_fail_gatt_not_started">Android nie uruchomił połączenia GATT.</string>
+    <string name="ble_fail_connect_permission">Zezwól aplikacji na łączenie z urządzeniami Bluetooth.</string>
+    <string name="ble_status_found">Wykryto wagę. Nawiązuję połączenie…</string>
+    <string name="ble_status_sync_stopped">Synchronizację zatrzymano.</string>
+    <string name="ble_status_not_found_uuid">Nie znaleziono wagi po UUID. Szukam dalej bez filtra…</string>
+    <string name="ble_fail_scanner_unavailable_short">Skanowanie Bluetooth LE jest niedostępne.</string>
+    <string name="ble_fail_bt_busy">Bluetooth jest chwilowo zajęty. Spróbuj ponownie za chwilę.</string>
+    <string name="ble_fail_scanner_config">Android odrzucił konfigurację skanera Bluetooth.</string>
+    <string name="ble_fail_scan_permission">Brak uprawnienia do skanowania Bluetooth.</string>
+    <string name="ble_fail_scan_start">Nie można rozpocząć skanowania Bluetooth. Sprawdź, czy Bluetooth jest włączony.</string>
+    <string name="ble_status_searching">Szukam wagi Withings Body Smart…</string>
+    <string name="ble_fail_scanner_unavailable">Skanowanie Bluetooth LE jest niedostępne. Sprawdź ustawienia Bluetooth telefonu.</string>
+    <string name="ble_fail_bt_off">Włącz Bluetooth w ustawieniach telefonu i uruchom skanowanie ponownie.</string>
+    <string name="ble_fail_no_ble">Ten telefon nie udostępnia Bluetooth LE.</string>
+    <string name="ble_scan_need_location">Nadaj aplikacji uprawnienie lokalizacji, wymagane przez Androida do skanowania BLE.</string>
+    <string name="ble_scan_need_nearby">Nadaj aplikacji uprawnienie „Urządzenia w pobliżu”, aby skanować i łączyć się z wagą.</string>
+    <string name="ble_fail_scan_restarted">Poprzednie skanowanie przerwano przez ponowne uruchomienie.</string>
+    <string name="ble_fail_nearby_permission">Brak uprawnienia „Urządzenia w pobliżu” do połączenia z wagą.</string>
+    <string name="ble_fail_auto_no_kl">Automatyczna synchronizacja: zapisz KL w ustawieniach.</string>
+    <string name="ble_status_adv_skipped">Synchronizacja już trwa; pominięto powtórną reklamę w tej sesji.</string>
+    <string name="ble_status_sync_running">Synchronizacja już trwa. Poczekaj na jej zakończenie albo zatrzymaj ją przed ponowną próbą.</string>
+    <string name="ble_fail_pairing_failed">Nie udało się sparować. Potwierdź kod wyświetlony na wadze w systemowym oknie Androida.</string>
+    <string name="ble_status_pairing_done">Parowanie zakończone. Wznawiam odczyt.</string>
+    <string name="ble_fail_scan_timeout">Nie wykryto wagi w limicie czasu skanowania.</string>
+    <string name="ble_fail_not_found">Nie wykryto wagi. Połóż ją w pobliżu i uruchom skanowanie ponownie.</string>
+    <string name="ble_fail_pairing_timeout">Upłynął limit czasu parowania. Potwierdź kod na telefonie i uruchom synchronizację ponownie.</string>
+    <string name="ble_fail_save_timeout">Zapis pomiarów trwał zbyt długo. Dane na wadze pozostają bez zmian.</string>
+    <string name="ble_fail_gatt_timeout" formatted="true">Upłynął limit czasu Android BLE na etapie: %1$s.</string>
+    <string name="ble_fail_kl_unreadable" formatted="true">Nie można odczytać KL: %1$s Wprowadź KL ponownie tylko wtedy, gdy jest brakujący lub uszkodzony.</string>
+    <string name="ble_kl_not_saved">klucz nie został zapisany.</string>
+    <string name="ble_kl_keystore_missing">brakuje klucza Android Keystore.</string>
+    <string name="ble_kl_keystore_unavailable">klucz Android Keystore jest niedostępny lub unieważniony.</string>
+    <string name="ble_kl_invalid_format">zapisany klucz ma nieprawidłowy format.</string>
+    <string name="ble_kl_decrypt_failed" formatted="true">odszyfrowanie nie powiodło się (%1$s).</string>
+    <string name="auto_msg_bt_off">Bluetooth jest wyłączony.</string>
+    <string name="auto_msg_recheck">Ponownie sprawdzam rejestrację skanera BLE.</string>
+    <string name="auto_err_bg_start" formatted="true">Nie można uruchomić synchronizacji BLE w tle (%1$s).</string>
+    <string name="auto_msg_no_nearby">Brak uprawnienia Urządzenia w pobliżu.</string>
+    <string name="auto_msg_scan_error" formatted="true">Android zgłosił błąd skanowania BLE (%1$s).</string>
+    <string name="auto_err_system_scan" formatted="true">Systemowe skanowanie BLE zwróciło błąd %1$s.</string>
+    <string name="auto_err_register_code" formatted="true">Rejestracja skanu BLE zwróciła kod %1$s.</string>
+    <string name="auto_msg_rejected" formatted="true">Android odrzucił skan BLE (kod %1$s).</string>
+    <string name="auto_msg_registered">Android zaakceptował rejestrację skanu BLE; oczekuję na callback.</string>
+    <string name="auto_msg_already_registered">Skan BLE jest już zarejestrowany w Androidzie; oczekuję na callback.</string>
+    <string name="auto_err_scan" formatted="true">Skan BLE: %1$s.</string>
+    <string name="auto_msg_register_failed" formatted="true">Nie udało się zarejestrować skanowania BLE (%1$s).</string>
+    <string name="auto_msg_no_scanner">Systemowy skaner BLE jest niedostępny.</string>
+    <string name="auto_msg_syncing">WBS13 wykryto; trwa synchronizacja BLE.</string>
+    <string name="auto_msg_disabled_by_user">Nasłuchiwanie wyłączone przez użytkownika.</string>
+    <string name="auto_msg_reconciling">Sprawdzam rejestrację systemowego skanu BLE po uruchomieniu aplikacji.</string>
+    <string name="auto_msg_disabled">Nasłuchiwanie wyłączone.</string>
+    <string name="auto_msg_no_permission_nearby">Brak uprawnienia Bluetooth: Urządzenia w pobliżu.</string>
+    <string name="auto_msg_no_permission_location">Brak uprawnienia Bluetooth: lokalizacja.</string>
+    <string name="notif_channel_description">Widoczna tylko podczas połączenia i odczytu pomiarów z wagi.</string>
+    <string name="notif_channel_name">Synchronizacja wagi</string>
+    <string name="auto_status_found_reading">Wykryto wagę. Rozpoczynam odczyt…</string>
+    <string name="auto_err_service_stopped">Usługa synchronizacji BLE została zatrzymana przez system.</string>
+    <string name="auto_err_sync_failed">Automatyczna synchronizacja nie powiodła się.</string>
+    <string name="auto_err_connect" formatted="true">Automatyczne połączenie BLE nie powiodło się (%1$s).</string>
+    <string name="auto_msg_sync_running">Trwa automatyczna synchronizacja WBS13.</string>
+    <string name="auto_err_no_device">System nie przekazał urządzenia z wyniku skanowania BLE.</string>
+    <string name="auto_err_connect_start" formatted="true">Nie udało się rozpocząć połączenia BLE (%1$s).</string>
+    <string name="auto_err_ble_sync_failed">Automatyczna synchronizacja BLE nie powiodła się.</string>
+    <string name="auto_err_bg_failed_ex" formatted="true">Automatyczna synchronizacja BLE nie powiodła się (%1$s).</string>
+    <string name="auto_err_bg_timeout">Synchronizacja BLE przekroczyła limit pracy w tle.</string>
+    <string name="auto_err_nearby_missing_sync">Brak uprawnienia Urządzenia w pobliżu do synchronizacji BLE.</string>
+    <string name="hc_auto_saved" formatted="true">Zapisano %1$s wartości Health Connect.</string>
+    <string name="hc_auto_waiting" formatted="true">%1$s pomiarów czeka na brakujące uprawnienia Health Connect.</string>
+    <string name="hc_auto_failed" formatted="true">Eksport Health Connect nie powiódł się dla %1$s pomiarów.</string>
+    <string name="hc_auto_partial" formatted="true">Eksport częściowy: błędy=%1$s, oczekujące na uprawnienia=%2$s.</string>
+    <string name="hc_auto_permissions_unreadable">Nie można odczytać uprawnień Health Connect; eksport zostanie ponowiony.</string>
+    <string name="hc_auto_unavailable">Health Connect niedostępny; eksport pozostawiono oczekujący.</string>
+    <string name="hc_err_not_confirmed">Health Connect nie potwierdził zapisu wszystkich wartości.</string>
+    <string name="hc_err_missing_types" formatted="true">Brak uprawnień Health Connect dla %1$s typu(ów); zapisano %2$s/%3$s.</string>
+    <string name="hc_err_rejected" formatted="true">Health Connect odrzucił zapis (%1$s); można ponowić.</string>
+    <string name="hc_err_no_permission">Brak uprawnienia Health Connect.</string>
+    <string name="kl_status_not_saved">KL nie został jeszcze zapisany. Wpisz go i naciśnij „Zapisz klucz”.</string>
+    <string name="kl_status_invalid_format">KL ma nieprawidłowy format. Wymagane są dokładnie 32 znaki ASCII.</string>
+    <string name="kl_status_encryption_failed" formatted="true">Szyfrowanie KL nie powiodło się%1$s.</string>
+    <string name="kl_status_write_failed" formatted="true">Zapis szyfrowanych danych nie powiódł się%1$s.</string>
+    <string name="kl_status_keystore_missing">Brakuje klucza Android Keystore do odczytu zapisanych danych. Szyfrogram zachowano; wpisz KL ponownie i zapisz.</string>
+    <string name="kl_status_keystore_unavailable" formatted="true">Klucz Android Keystore jest niedostępny lub unieważniony%1$s. Zapisany szyfrogram zachowano.</string>
+    <string name="kl_status_decryption_failed" formatted="true">Odszyfrowanie zapisanych danych KL nie powiodło się%1$s.</string>
+    <string name="kl_status_read_back_failed" formatted="true">Dane zapisano, ale kontrolny odczyt po zapisie nie powiódł się%1$s.</string>
+    <string name="kl_status_verified">KL zapisano i prawidłowo zweryfikowano.</string>
+    <string name="vm_profile_not_found">Nie znaleziono profilu.</string>
+    <string name="vm_profile_archived">Profil wycofano z list i mapowań. Historia oraz statusy eksportu zostały zachowane.</string>
+    <string name="vm_height_failed">Nie udało się zapisać wzrostu profilu.</string>
+    <string name="vm_height_saved">Zapisano wzrost profilu. BMI będzie wyliczane dla jego pomiarów.</string>
+    <string name="vm_height_removed">Usunięto zapisany wzrost profilu.</string>
+    <string name="vm_height_invalid">Wzrost musi być liczbą całkowitą od 100 do 250 cm.</string>
+    <string name="vm_profile_enter_name">Wprowadź nazwę profilu.</string>
+    <string name="vm_profile_gone">Profil nie jest już dostępny.</string>
+    <string name="vm_profile_exists">Profil o tej nazwie już istnieje.</string>
+    <string name="vm_profile_saved">Zapisano profil.</string>
+    <string name="vm_map_pick_profile">Wybierz aktywny profil lokalny.</string>
+    <string name="vm_map_conflict">To ID WPP jest już przypisane do innego profilu. Potwierdź przeniesienie.</string>
+    <string name="vm_map_saved_future">Zapisano mapowanie dla kolejnych pomiarów; historia pozostała bez zmian.</string>
+    <string name="vm_map_saved_applied" formatted="true">Zapisano mapowanie i przypisano %1$s nieprzypisanych pomiarów.</string>
+    <string name="vm_assign_saved" formatted="true">Zapisano przypisanie profilu dla %1$s rekordów.</string>
+    <string name="vm_assign_removed">Usunięto przypisanie profilu.</string>
+    <string name="vm_csv_failed" formatted="true">Nie udało się wyeksportować CSV (%1$s).</string>
+    <string name="vm_csv_done" formatted="true">Wyeksportowano %1$s rekordów do wybranego pliku CSV.</string>
+    <string name="vm_csv_cannot_open">Nie można otworzyć wybranego pliku.</string>
+    <string name="vm_history_deleted">Usunięto lokalną historię. Profile, mapowania, KL i dane w Health Connect pozostały bez zmian.</string>
+    <string name="vm_export_unsupported">Te pomiary nie zawierają typów obsługiwanych przez Health Connect. Zostały zachowane lokalnie.</string>
+    <string name="vm_export_skipped">Pominięto pomiary, które nie są już zatwierdzone do eksportu.</string>
+    <string name="vm_export_done" formatted="true">Eksport do Health Connect zakończony. Zapisano %1$s wartości.</string>
+    <string name="vm_export_partial_perms">Eksport częściowy. Uzupełnij brakujące uprawnienia i ponów eksport; dostępne typy zapisano.</string>
+    <string name="vm_export_partial_errors">Eksport zakończony częściowo. Błędne rekordy można ponowić w ustawieniach.</string>
+    <string name="vm_export_perm_unreadable">Nie można odczytać uprawnień Health Connect. Spróbuj ponownie.</string>
+    <string name="vm_export_hc_unavailable">Health Connect nie jest dostępny. Pomiary pozostały zapisane lokalnie.</string>
+    <string name="vm_export_nothing">Nie ma pomiarów oczekujących na eksport.</string>
+    <string name="hc_status_unavailable">Health Connect nie jest dostępny na tym urządzeniu.</string>
+    <string name="hc_status_update">Zaktualizuj lub zainstaluj Health Connect w sklepie Google Play.</string>
+    <string name="hc_status_available" formatted="true">Dostępny; zapis %1$s/%2$s, odczyt diagnostyczny %3$s/%4$s. Brakujące zgody są raportowane per typ.</string>
+    <string name="vm_kl_remove_failed" formatted="true">Nie udało się usunąć KL (%1$s).</string>
+    <string name="vm_kl_removed_status">Klucz usunięty. Wprowadź go ponownie przed synchronizacją.</string>
+    <string name="vm_kl_removed">Usunięto zapisany KL i jego klucz Android Keystore.</string>
+    <string name="status_ready">Gotowa do synchronizacji.</string>
+    <string name="set_delete_confirm">Usuń historię</string>
+    <string name="set_delete_body" formatted="true">Zostanie usuniętych %1$s pomiarów z tego telefonu. Profile, mapowania, KL oraz kopie w Health Connect pozostaną. Tej operacji nie można cofnąć.</string>
+    <string name="set_delete_title">Usunąć lokalną historię?</string>
+    <string name="set_about_privacy">Prywatność: dane pozostają lokalnie, chyba że samodzielnie eksportujesz je do CSV lub zatwierdzisz eksport w Health Connect.</string>
+    <string name="set_about_license">Licencja: MIT. Projekt niezależny; nie jest oficjalnym produktem Withings ani nie jest sponsorowany lub zatwierdzony przez Withings.</string>
+    <string name="set_about">O aplikacji</string>
+    <string name="set_data_delete_note">Usunięcie historii nie usuwa profili, mapowań WPP, KL ani danych wcześniej zapisanych w Health Connect.</string>
+    <string name="set_data_delete">Usuń lokalną historię</string>
+    <string name="set_data_export_csv">Eksportuj historię do CSV</string>
+    <string name="set_data_body" formatted="true">Lokalna historia: %1$s rekordów. Androidowe kopie zapasowe są wyłączone. Eksport CSV jest wykonywany wyłącznie po wybraniu pliku przez Ciebie; nie zawiera KL.</string>
+    <string name="set_data_title">Dane na tym urządzeniu</string>
+    <string name="set_diag_log_note">Dziennik pomija szczegóły obcych reklam; zapisuje tylko przydatne metadane WPP/Withings. Surowe payloady BLE i KL nie są logowane. Dziennik jest dziennikiem technicznym zapisywanym po angielsku.</string>
+    <string name="set_diag_known_note">Znana waga jest wyszukiwana najpierw po zamaskowanym UUID usługi WPP; po 12 s bez wyniku skaner przechodzi do skanowania bez filtra. Losowy adres BLE nie jest zapamiętywany ani używany do identyfikacji.</string>
+    <string name="set_diag_no_name">(brak nazwy)</string>
+    <string name="set_diag_recent">Ostatnie urządzenia WPP/Withings (szczegóły obcych urządzeń pominięto):</string>
+    <string name="set_diag_devices" formatted="true">Wykryte urządzenia: %1$s (unikalne adresy)</string>
+    <string name="set_diag_scanning_off">Skanowanie: nieaktywne</string>
+    <string name="set_diag_scanning_on">Skanowanie: aktywne</string>
+    <string name="set_diag_version" formatted="true">Wersja aplikacji: %1$s (%2$s)</string>
+    <string name="set_export_retry">Ponów eksport błędnych pomiarów</string>
+    <string name="set_export_pending">Eksportuj oczekujące pomiary</string>
+    <string name="set_export_check_last">Sprawdź ostatni zapis per typ</string>
+    <string name="set_export_readback">Zezwól na diagnostyczny odczyt zwrotny</string>
+    <string name="set_export_perms">Nadaj / ponów uprawnienia</string>
+    <string name="set_export_types">Eksport: masa ciała, procent tkanki tłuszczowej, masa beztłuszczowa, masa kostna, masa wody, BMR i tętno. Pozostałe wartości zostają lokalnie.</string>
+    <string name="set_export_counts" formatted="true">Oczekujące: %1$s · wyeksportowane: %2$s · błędy: %3$s</string>
+    <string name="set_export_older">Starsze rekordy pozostają w Room i historii ze statusem „pominięto automatycznie”; przycisk ręcznego eksportu może je ponownie wysłać.</string>
+    <string name="set_export_window_note">Czas oczekiwania jest przybliżony; WorkManager może wykonać pracę później.</string>
+    <string name="set_export_every">Każde ważenie</string>
+    <string name="set_export_policy">Polityka eksportu kolejnych ważeń</string>
+    <string name="set_export_auto_hint">Domyślnie wyłączony. Wymaga zgody eksportowej profilu, osobnej zgody przypisania rekordu, jednoznacznego mapowania WPP i uprawnień Health Connect.</string>
+    <string name="set_export_auto">Włącz automatyczny eksport</string>
+    <string name="set_battery_note">Zwolnienie z optymalizacji poprawia szanse działania w tle, ale nie gwarantuje synchronizacji po wymuszonym zatrzymaniu, wyłączeniu Bluetooth ani przy wszystkich ograniczeniach systemu.</string>
+    <string name="set_battery_hint">Jeśli producent telefonu ogranicza aplikacje w tle, ustaw dla Withings Bridge brak ograniczeń baterii. Nazwy menu zależą od wersji Androida i producenta.</string>
+    <string name="set_battery_open">Otwórz ustawienia optymalizacji baterii</string>
+    <string name="set_battery_on">Optymalizacja baterii: aktywna lub niedostępna; może opóźniać wykrycie i synchronizację.</string>
+    <string name="set_battery_off">Optymalizacja baterii: wyłączona dla Withings Bridge.</string>
+    <string name="set_auto_limits">Android może opóźniać lub zatrzymać pracę. Wymuszone zatrzymanie aplikacji, wyłączony Bluetooth lub ograniczenia systemu uniemożliwiają synchronizację.</string>
+    <string name="set_auto_explain">Skan systemowy używa maskowanego prefiksu UUID WPP, bez wiązania z identyfikatorem konkretnej wagi. BALANCED z krótkim raportowaniem jest przez Androida ograniczany w tle do trybu energooszczędnego. Po wykryciu API 31+ przekazuje odczyt do jednorazowej pracy WorkManager.</string>
+    <string name="set_auto_active_for" formatted="true">Czas od rejestracji zaakceptowanej przez system: %1$s min %2$s s.</string>
+    <string name="set_auto_bg_counts" formatted="true">Tło: odbiorniki=%1$s; wyniki=%2$s; rozpoznane WBS13=%3$s</string>
+    <string name="set_auto_last_error" formatted="true">Ostatni błąd synchronizacji: %1$s</string>
+    <string name="set_auto_needs_kl">Po wykryciu wagi synchronizacja wymaga zapisanego KL.</string>
+    <string name="set_auto_checking_real">Sprawdzam rzeczywistą rejestrację BLE po uruchomieniu aplikacji…</string>
+    <string name="set_auto_inactive" formatted="true">Nasłuchiwanie nieaktywne: %1$s</string>
+    <string name="set_auto_checking">Sprawdzam systemową rejestrację BLE po uruchomieniu aplikacji…</string>
+    <string name="set_auto_registered">Android zaakceptował rejestrację skanu BLE; oczekuję na reklamę WBS13.</string>
+    <string name="set_auto_off">Nasłuchiwanie wyłączone.</string>
+    <string name="set_auto_switch">Włącz nasłuchiwanie BLE</string>
+    <string name="set_auto_title">Automatyczna synchronizacja w tle</string>
+    <string name="set_kl_protected">Klucz jest szyfrowany kluczem AES z Android Keystore. Nie pojawia się w dzienniku ani bazie pomiarów.</string>
+    <string name="set_kl_remove">Usuń zapisany klucz</string>
+    <string name="set_kl_save">Zapisz klucz</string>
+    <string name="kl_input_label">Dokładnie 32 znaki ASCII</string>
+    <string name="set_kl_remove_short">Usuń klucz</string>
+    <string name="set_kl_change">Zmień klucz KL</string>
+    <string name="set_kl_hidden">Sekret pozostaje zaszyfrowany. Formularz jest ukryty, dopóki nie wybierzesz zmiany klucza.</string>
+    <string name="set_kl_title">Klucz wagi (KL)</string>
+    <string name="set_detect_sync">Wykryj i synchronizuj</string>
+    <string name="set_device_body">Obsługa zweryfikowana: BLE GATT i WPP. Pozostałe modele nie są obecnie deklarowane jako obsługiwane.</string>
+    <string name="set_device">Urządzenie</string>
+    <string name="prof_archive_confirm">Wycofaj profil</string>
+    <string name="prof_archive_body">Profil zniknie z aktywnych wyborów, a jego ID WPP zostaną odłączone. Zapisane pomiary, przypisania historyczne, zgody i statusy eksportu pozostaną w bazie.</string>
+    <string name="prof_archive_title" formatted="true">Wycofać profil %1$s?</string>
+    <string name="prof_move_confirm">Przenieś ID</string>
+    <string name="prof_move_body" formatted="true">ID %1$s jest obecnie przypisane do %2$s. Przeniesienie przypisze kolejne pomiary do %3$s. Zapisane wcześniej pomiary i ich zgody pozostaną bez zmian.</string>
+    <string name="prof_move_title">Przenieść mapowanie ID WPP?</string>
+    <string name="prof_move_to" formatted="true">Przenieś ID do %1$s</string>
+    <string name="prof_no_unique_id">Nie znaleziono rekordu z dokładnie jednym ważnym ID WPP. Ponowna synchronizacja pomoże tylko wtedy, gdy waga nadal przechowuje pomiar; w przeciwnym razie potrzebne będzie nowe ważenie.</string>
+    <string name="prof_apply_existing">Zastosuj też do dotychczasowych nieprzypisanych pomiarów</string>
+    <string name="prof_add_first">Dodaj lokalny profil, aby móc przypisywać ID WPP.</string>
+    <string name="prof_pick_target">Wybierz profil docelowy dla ID WPP:</string>
+    <string name="prof_add">Dodaj profil</string>
+    <string name="prof_new_hint">Nowy profil, np. User 1 lub własna nazwa</string>
+    <string name="prof_archive">Usuń profil z aktywnych</string>
+    <string name="prof_auto_export_paused">Autoeksport jest wstrzymany do czasu udzielenia zgody profilu.</string>
+    <string name="prof_auto_export">Automatyczny eksport profilu</string>
+    <string name="prof_consent_for" formatted="true">Zgoda eksportowa dla %1$s</string>
+    <string name="prof_height_hint">Pozostaw puste, jeśli nie chcesz pokazywać BMI. Zakres 100–250 cm.</string>
+    <string name="prof_save_name">Zapisz nazwę profilu</string>
+    <string name="prof_name_label">Nazwa profilu</string>
+    <string name="prof_local_title">Profile lokalne</string>
+    <string name="prof_wpp_body">WPP przekazuje numeryczne ID, nie nazwę z wyświetlacza. Mapowania są lokalne dla tego telefonu. ID musi być jednoznaczne; goście pozostają nieprzypisani.</string>
+    <string name="prof_wpp_title">Profile WPP</string>
+    <string name="set_log_copied">Skopiowano dziennik diagnostyczny bez klucza KL i pełnych adresów BT.</string>
+    <string name="perm_nearby_to_auto">Nadaj uprawnienie „Urządzenia w pobliżu”, aby włączyć automatyczne wykrywanie.</string>
+    <string name="perm_nearby_to_read">Nadaj aplikacji uprawnienie „Urządzenia w pobliżu” w ustawieniach Androida, aby odczytywać wagę.</string>
+    <string name="prof_counts" formatted="true">Zapisanych pomiarów: %1$d</string>
+    <string name="prof_no_mapping">brak mapowania WPP</string>
+    <string name="prof_active">Aktywny</string>
+    <string name="value_none_word">brak</string>
+    <string name="yes">tak</string>
+    <string name="no">nie</string>
+    <string name="state_started">uruchomiony</string>
+    <string name="state_not_started">nieuruchomiony</string>
+    <string name="set_auto_last_sync" formatted="true">Ostatnia udana synchronizacja: %1$s</string>
+    <string name="set_diag_title">Diagnostyka BLE</string>
+    <string name="set_diag_recognized" formatted="true">Rozpoznane WPP/Withings: %1$d; WBS13: %2$d</string>
+    <string name="set_diag_callbacks" formatted="true">Callbacki BLE: %1$d; onScanResult=%2$d; onBatchScanResults=%3$d (wyników=%4$d); onScanFailed=%5$d; rekordów wyników=%6$d</string>
+    <string name="set_diag_in_progress">w toku</string>
+    <string name="set_diag_start" formatted="true">Start: %1$s</string>
+    <string name="set_diag_end" formatted="true">Koniec: %1$s</string>
+    <string name="set_diag_duration" formatted="true">Czas skanowania: %1$s</string>
+    <string name="set_diag_last_result" formatted="true">Ostatni wynik: %1$s</string>
+    <string name="set_diag_android_error" formatted="true">Błąd Android BLE: %1$s</string>
+    <string name="set_diag_filter" formatted="true">Filtr: %1$s; skan zapasowy: %2$s; zapamiętana WBS13: %3$s</string>
+    <string name="set_diag_environment" formatted="true">Bluetooth i uprawnienia: %1$s</string>
+    <string name="set_diag_copy">Kopiuj dziennik</string>
+    <string name="diag_clip_label">Withings Bridge — diagnostyka</string>
+    <string name="prof_height_label">Wzrost do obliczenia BMI (cm, opcjonalnie)</string>
+    <string name="prof_save_height">Zapisz wzrost</string>
+    <string name="prof_id_mapped" formatted="true">ID WPP %1$s — mapowane na %2$s</string>
+    <string name="prof_id_unmapped" formatted="true">ID WPP %1$s — bez mapowania</string>
+    <string name="prof_apply_mapping">Zapisz / zastosuj mapowanie</string>
+    <string name="prof_map_to" formatted="true">Mapuj ID na %1$s</string>
+    <string name="set_status_line" formatted="true">Status: %1$s</string>
+    <string name="set_auto_last_event" formatted="true">Ostatnie zdarzenie BLE: %1$s</string>
+    <string name="set_battery_title">Optymalizacja baterii i praca w tle</string>
+    <string name="set_export_title">Automatyczny eksport do Health Connect</string>
+    <string name="set_export_latest">Najnowsze w oknie</string>
+    <string name="minutes_short" formatted="true">%1$d min</string>
+    <string name="set_about_author">Autor: Mateusz „aliense44”</string>
+    <string name="set_about_desc">Niezależny projekt open source do lokalnej synchronizacji zgodnych wag Withings z Androidem i Health Connect.</string>
+    <string name="cd_logo">Logo Withings Bridge</string>
+    <string name="profiles_title">Profile lokalne</string>
+    <string name="profiles_intro">Utwórz profile lokalne i jawnie mapuj numeryczne identyfikatory zwracane przez wagę. Wartości pomiarów nie są używane do rozpoznawania osób.</string>
+    <string name="sync_now">Synchronizuj teraz</string>
+    <string name="scale_word">Waga</string>
+    <string name="last_sync_line" formatted="true">Ostatnia synchronizacja · %1$s</string>
+    <string name="cancel">Anuluj</string>
+    <string name="kl_saved_verified">KL zapisany i zweryfikowany</string>
+    <string name="privacy_title">Prywatność danych zdrowotnych</string>
+    <string name="privacy_body">Withings Bridge odczytuje pomiary lokalnie przez Bluetooth, zapisuje je na tym telefonie i może przekazać obsługiwane typy do Health Connect. Nie łączy się z chmurą Withings. Dane gościa nie są eksportowane bez ręcznego przypisania profilu. Możesz cofnąć uprawnienia w ustawieniach Health Connect.</string>
+    <string name="export_skipped_policy_text">Pominięto zgodnie z polityką kolejnych ważeń.</string>
 </resources>

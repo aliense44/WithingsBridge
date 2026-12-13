@@ -97,7 +97,7 @@ internal class DiagnosticsStore(
         const val MAX_MESSAGE_LENGTH = 900
         private const val REWRITE_FACTOR = 1.5
         private const val LEGACY_PREFERENCES = "bridge_diagnostics"
-        const val EMPTY_TEXT = "Brak wpisów diagnostycznych."
+        const val EMPTY_TEXT = "No diagnostic entries."
 
         @Volatile private var instance: DiagnosticsStore? = null
 

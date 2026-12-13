@@ -1,5 +1,6 @@
 package pl.local.withingsbridge.ui
 
+import androidx.compose.ui.platform.LocalContext
 import android.content.Context
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -145,7 +146,7 @@ internal fun SetupWizardScreen(
                             }
                             PrimaryButton("Zapisz i zweryfikuj KL", onSaveKey, Modifier.fillMaxWidth(), enabled = validKey)
                             Text(
-                                keyMessage ?: klStatus.userMessage(),
+                                keyMessage ?: klStatus.userMessage(LocalContext.current),
                                 color = if (klStatus.usable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }

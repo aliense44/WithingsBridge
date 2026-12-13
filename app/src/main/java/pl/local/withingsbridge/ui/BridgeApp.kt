@@ -54,6 +54,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.ui.res.stringResource
 import pl.local.withingsbridge.R
+import pl.local.withingsbridge.ls
 import pl.local.withingsbridge.data.DiagnosticsRedactor
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -147,7 +148,7 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
     val bluetoothPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         if (result.values.all { it }) viewModel.startSync()
         else {
-            viewModel.reportStatus("Nadaj aplikacji uprawnienie „Urządzenia w pobliżu” w ustawieniach Androida, aby odczytywać wagę.")
+            viewModel.reportStatus(context.ls(R.string.perm_nearby_to_read))
             viewModel.reportSyncFailure(pl.local.withingsbridge.sync.SyncFailure.PERMISSION)
         }
     }
@@ -159,7 +160,7 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
             viewModel.setAutoBleEnabled(true)
         } else {
             viewModel.setAutoBleEnabled(false)
-            viewModel.reportStatus("Nadaj uprawnienie „Urządzenia w pobliżu”, aby włączyć automatyczne wykrywanie.")
+            viewModel.reportStatus(context.ls(R.string.perm_nearby_to_auto))
         }
     }
     val healthPermissionLauncher = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) {
@@ -174,7 +175,7 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
 
     val requestSync = {
         if (!hasKl) {
-            viewModel.reportStatus(klStatus.userMessage())
+            viewModel.reportStatus(klStatus.userMessage(context))
         } else {
             val missing = bluetoothPermissions.filter {
                 androidx.core.content.ContextCompat.checkSelfPermission(context, it) != android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -342,8 +343,8 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                                 scope.launch {
                                     val text = viewModel.diagnosticsText()
                                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    clipboard.setPrimaryClip(ClipData.newPlainText("Withings Bridge — diagnostyka", text))
-                                    viewModel.reportStatus("Skopiowano dziennik diagnostyczny bez klucza KL i pełnych adresów BT.")
+                                    clipboard.setPrimaryClip(ClipData.newPlainText(context.ls(R.string.diag_clip_label), text))
+                                    viewModel.reportStatus(context.ls(R.string.set_log_copied))
                                 }
                             },
                         )
@@ -421,38 +422,38 @@ internal fun WppProfileMappingCard(
     var pendingArchive by remember { mutableStateOf<String?>(null) }
     BridgeCard(Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Profile WPP", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text("WPP przekazuje numeryczne ID, nie nazwę z wyświetlacza. Mapowania są lokalne dla tego telefonu. ID musi być jednoznaczne; goście pozostają nieprzypisani.", style = MaterialTheme.typography.bodySmall)
-            Text("Profile lokalne", fontWeight = FontWeight.Medium)
+            Text(stringResource(R.string.prof_wpp_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.prof_wpp_body), style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.prof_local_title), fontWeight = FontWeight.Medium)
             profiles.forEach { profile ->
                 ProfileCard {
                     if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.15f) {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(profile.name, style = MaterialTheme.typography.titleLarge)
-                            StatusBadge("Aktywny", positive = true)
+                            StatusBadge(stringResource(R.string.prof_active), positive = true)
                         }
                     } else {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(profile.name, style = MaterialTheme.typography.titleLarge)
-                        StatusBadge("Aktywny", positive = true)
+                        StatusBadge(stringResource(R.string.prof_active), positive = true)
                         }
                     }
                     Text(
-                        "${profileMeasurementCounts[profile.name] ?: 0} zapisanych pomiarów · " +
-                            (mappings.filter { it.localProfile.equals(profile.name, true) }.joinToString { "ID ${it.sourceUserId}" }.ifBlank { "brak mapowania WPP" }),
+                        stringResource(R.string.prof_counts, profileMeasurementCounts[profile.name] ?: 0) + " · " +
+                            (mappings.filter { it.localProfile.equals(profile.name, true) }.joinToString { "ID ${it.sourceUserId}" }.ifBlank { stringResource(R.string.prof_no_mapping) }),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     OutlinedTextField(
                         value = editedNames[profile.name] ?: profile.name,
                         onValueChange = { editedNames = editedNames + (profile.name to it) },
-                        label = { Text("Nazwa profilu") },
+                        label = { Text(stringResource(R.string.prof_name_label)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     if ((editedNames[profile.name] ?: profile.name).trim() != profile.name) {
                         PrimaryButton(
-                            "Zapisz nazwę profilu",
+                            stringResource(R.string.prof_save_name),
                             onClick = { onSaveProfile(profile.name, editedNames[profile.name].orEmpty()) },
                             modifier = Modifier.fillMaxWidth(),
                             enabled = editedNames[profile.name].orEmpty().isNotBlank(),
@@ -461,8 +462,8 @@ internal fun WppProfileMappingCard(
                     OutlinedTextField(
                         value = editedHeights[profile.name].orEmpty(),
                         onValueChange = { editedHeights = editedHeights + (profile.name to it.filter(Char::isDigit).take(3)) },
-                        label = { Text("Wzrost do obliczenia BMI (cm, opcjonalnie)") },
-                        supportingText = { Text("Pozostaw puste, jeśli nie chcesz pokazywać BMI. Zakres 100–250 cm.") },
+                        label = { Text(stringResource(R.string.prof_height_label)) },
+                        supportingText = { Text(stringResource(R.string.prof_height_hint)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth(),
@@ -472,11 +473,11 @@ internal fun WppProfileMappingCard(
                             onClick = { onProfileHeight(profile.name, editedHeights[profile.name].orEmpty()) },
                             enabled = editedHeights[profile.name].isNullOrBlank() || pl.local.withingsbridge.data.ProfileHeight.parse(editedHeights[profile.name].orEmpty()) != null,
                             modifier = Modifier.fillMaxWidth(),
-                        ) { Text("Zapisz wzrost") }
+                        ) { Text(stringResource(R.string.prof_save_height)) }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(profile.exportConsent, { onProfileConsent(profile.name, it) })
-                        Text("Zgoda eksportowa dla ${profile.name}", style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.prof_consent_for, profile.name), style = MaterialTheme.typography.bodySmall)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(
@@ -484,13 +485,13 @@ internal fun WppProfileMappingCard(
                             onCheckedChange = { onProfileAutoExport(profile.name, it) },
                             enabled = profile.exportConsent,
                         )
-                        Text("Automatyczny eksport profilu", style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.prof_auto_export), style = MaterialTheme.typography.bodySmall)
                     }
                     if (!profile.exportConsent && profile.autoExportEnabled) {
-                        Text("Autoeksport jest wstrzymany do czasu udzielenia zgody profilu.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        Text(stringResource(R.string.prof_auto_export_paused), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     }
                     TextButton(onClick = { pendingArchive = profile.name }, modifier = Modifier.align(Alignment.End)) {
-                        Text("Usuń profil z aktywnych")
+                        Text(stringResource(R.string.prof_archive))
                     }
                     androidx.compose.material3.HorizontalDivider()
                 }
@@ -499,14 +500,14 @@ internal fun WppProfileMappingCard(
                 OutlinedTextField(
                     value = newProfileName,
                     onValueChange = { newProfileName = it },
-                    label = { Text("Nowy profil, np. User 1 lub własna nazwa") },
+                    label = { Text(stringResource(R.string.prof_new_hint)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                PrimaryButton("Dodaj profil", onClick = { onSaveProfile(null, newProfileName); newProfileName = "" }, enabled = newProfileName.isNotBlank(), modifier = Modifier.fillMaxWidth())
+                PrimaryButton(stringResource(R.string.prof_add), onClick = { onSaveProfile(null, newProfileName); newProfileName = "" }, enabled = newProfileName.isNotBlank(), modifier = Modifier.fillMaxWidth())
             }
-            Text("Wybierz profil docelowy dla ID WPP:", fontWeight = FontWeight.Medium)
-            if (profiles.isEmpty()) Text("Dodaj lokalny profil, aby móc przypisywać ID WPP.")
+            Text(stringResource(R.string.prof_pick_target), fontWeight = FontWeight.Medium)
+            if (profiles.isEmpty()) Text(stringResource(R.string.prof_add_first))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 profiles.forEach { profile ->
                     FilterChip(
@@ -518,15 +519,15 @@ internal fun WppProfileMappingCard(
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = applyToExisting, onCheckedChange = { applyToExisting = it })
-                Text("Zastosuj też do dotychczasowych nieprzypisanych pomiarów", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.prof_apply_existing), style = MaterialTheme.typography.bodySmall)
             }
             if (sourceUserIds.isEmpty()) {
-                Text("Nie znaleziono rekordu z dokładnie jednym ważnym ID WPP. Ponowna synchronizacja pomoże tylko wtedy, gdy waga nadal przechowuje pomiar; w przeciwnym razie potrzebne będzie nowe ważenie.")
+                Text(stringResource(R.string.prof_no_unique_id))
             } else {
                 sourceUserIds.forEach { sourceId ->
                     val mappedTo = mappings.firstOrNull { it.sourceUserId == sourceId }?.localProfile
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("ID WPP $sourceId — ${mappedTo?.let { "mapowane na $it" } ?: "bez mapowania"}")
+                        Text(if (mappedTo != null) stringResource(R.string.prof_id_mapped, sourceId, mappedTo) else stringResource(R.string.prof_id_unmapped, sourceId))
                         Button(
                             onClick = {
                                 if (mappedTo != null && !mappedTo.equals(targetProfile, ignoreCase = true)) pendingMove = sourceId to targetProfile
@@ -534,7 +535,7 @@ internal fun WppProfileMappingCard(
                             },
                             enabled = targetProfile.isNotBlank(),
                             modifier = Modifier.fillMaxWidth(),
-                        ) { Text(if (mappedTo == targetProfile) "Zapisz / zastosuj mapowanie" else if (mappedTo == null) "Mapuj ID na $targetProfile" else "Przenieś ID do $targetProfile") }
+                        ) { Text(if (mappedTo == targetProfile) stringResource(R.string.prof_apply_mapping) else if (mappedTo == null) stringResource(R.string.prof_map_to, targetProfile) else stringResource(R.string.prof_move_to, targetProfile)) }
                     }
                 }
             }
@@ -544,21 +545,21 @@ internal fun WppProfileMappingCard(
         val oldProfile = mappings.firstOrNull { it.sourceUserId == id }?.localProfile.orEmpty()
         AlertDialog(
             onDismissRequest = { pendingMove = null },
-            title = { Text("Przenieść mapowanie ID WPP?") },
-            text = { Text("ID $id jest obecnie przypisane do $oldProfile. Przeniesienie przypisze kolejne pomiary do $newProfile. Zapisane wcześniej pomiary i ich zgody pozostaną bez zmian.") },
+            title = { Text(stringResource(R.string.prof_move_title)) },
+            text = { Text(stringResource(R.string.prof_move_body, id, oldProfile, newProfile)) },
             confirmButton = {
-                TextButton(onClick = { onMap(id, newProfile, applyToExisting, true); pendingMove = null }) { Text("Przenieś ID") }
+                TextButton(onClick = { onMap(id, newProfile, applyToExisting, true); pendingMove = null }) { Text(stringResource(R.string.prof_move_confirm)) }
             },
-            dismissButton = { TextButton(onClick = { pendingMove = null }) { Text("Anuluj") } },
+            dismissButton = { TextButton(onClick = { pendingMove = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
     pendingArchive?.let { name ->
         AlertDialog(
             onDismissRequest = { pendingArchive = null },
-            title = { Text("Wycofać profil $name?") },
-            text = { Text("Profil zniknie z aktywnych wyborów, a jego ID WPP zostaną odłączone. Zapisane pomiary, przypisania historyczne, zgody i statusy eksportu pozostaną w bazie.") },
-            confirmButton = { TextButton(onClick = { onArchiveProfile(name); pendingArchive = null }) { Text("Wycofaj profil") } },
-            dismissButton = { TextButton(onClick = { pendingArchive = null }) { Text("Anuluj") } },
+            title = { Text(stringResource(R.string.prof_archive_title, name)) },
+            text = { Text(stringResource(R.string.prof_archive_body)) },
+            confirmButton = { TextButton(onClick = { onArchiveProfile(name); pendingArchive = null }) { Text(stringResource(R.string.prof_archive_confirm)) } },
+            dismissButton = { TextButton(onClick = { pendingArchive = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
@@ -603,151 +604,165 @@ private fun SettingsPage(
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Urządzenie", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.set_device), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text("${pl.local.withingsbridge.devices.Wbs13ScaleAdapter.descriptor.displayName} · ${pl.local.withingsbridge.devices.Wbs13ScaleAdapter.descriptor.model}")
-                Text("Obsługa zweryfikowana: BLE GATT i WPP. Pozostałe modele nie są obecnie deklarowane jako obsługiwane.", style = MaterialTheme.typography.bodySmall)
-                Text("Status: $status", style = MaterialTheme.typography.bodySmall)
-                Button(onClick = onManualSync, modifier = Modifier.fillMaxWidth()) { Text("Wykryj i synchronizuj") }
+                Text(stringResource(R.string.set_device_body), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.set_status_line, status), style = MaterialTheme.typography.bodySmall)
+                Button(onClick = onManualSync, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_detect_sync)) }
             }
         }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Klucz wagi (KL)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.set_kl_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 if (hasKl && !editingKl) {
-                    StatusBadge("KL zapisany i zweryfikowany", positive = true)
-                    Text("Sekret pozostaje zaszyfrowany. Formularz jest ukryty, dopóki nie wybierzesz zmiany klucza.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    SecondaryButton("Zmień klucz KL", onClick = { editingKl = true; onKeyInput("") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedButton(onClick = onRemoveKey, modifier = Modifier.fillMaxWidth()) { Text("Usuń klucz") }
+                    StatusBadge(stringResource(R.string.kl_saved_verified), positive = true)
+                    Text(stringResource(R.string.set_kl_hidden), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    SecondaryButton(stringResource(R.string.set_kl_change), onClick = { editingKl = true; onKeyInput("") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedButton(onClick = onRemoveKey, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_kl_remove_short)) }
                 } else {
-                    Text(klStatus.userMessage())
+                    Text(klStatus.userMessage(LocalContext.current))
                     SecureKlTextField(
                         value = keyInput,
                         onValueChange = onKeyInput,
-                        label = "Dokładnie 32 znaki ASCII",
+                        label = stringResource(R.string.kl_input_label),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    PrimaryButton("Zapisz klucz", onSaveKey, Modifier.fillMaxWidth(), enabled = KlInput.isValid(keyInput))
-                    if (hasKl) OutlinedButton(onClick = onRemoveKey, modifier = Modifier.fillMaxWidth()) { Text("Usuń zapisany klucz") }
+                    PrimaryButton(stringResource(R.string.set_kl_save), onSaveKey, Modifier.fillMaxWidth(), enabled = KlInput.isValid(keyInput))
+                    if (hasKl) OutlinedButton(onClick = onRemoveKey, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_kl_remove)) }
                 }
                 keyMessage?.takeIf { !hasKl || editingKl }?.let { Text(it, color = MaterialTheme.colorScheme.secondary) }
-                Text("Klucz jest szyfrowany kluczem AES z Android Keystore. Nie pojawia się w dzienniku ani bazie pomiarów.", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.set_kl_protected), style = MaterialTheme.typography.bodySmall)
             }
         }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Automatyczna synchronizacja w tle", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.set_auto_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Włącz nasłuchiwanie BLE", modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.set_auto_switch), modifier = Modifier.weight(1f))
                     Switch(checked = autoBle.enabled, onCheckedChange = onAutoBleEnabled)
                 }
                 Text(
                     when {
-                        !autoBle.enabled -> "Nasłuchiwanie wyłączone."
-                        autoBle.registered -> "Android zaakceptował rejestrację skanu BLE; oczekuję na reklamę WBS13."
-                        autoBle.reconciliationPending -> "Sprawdzam systemową rejestrację BLE po uruchomieniu aplikacji…"
-                        else -> "Nasłuchiwanie nieaktywne: ${autoBle.message}"
+                        !autoBle.enabled -> stringResource(R.string.set_auto_off)
+                        autoBle.registered -> stringResource(R.string.set_auto_registered)
+                        autoBle.reconciliationPending -> stringResource(R.string.set_auto_checking)
+                        else -> stringResource(R.string.set_auto_inactive, autoBle.message)
                     },
                     color = if (autoBle.enabled && !autoBle.registered && !autoBle.reconciliationPending) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,
                 )
-                if (autoBle.reconciliationPending) Text("Sprawdzam rzeczywistą rejestrację BLE po uruchomieniu aplikacji…", color = MaterialTheme.colorScheme.secondary)
-                if (!klStatus.usable) Text("Po wykryciu wagi synchronizacja wymaga zapisanego KL.", color = MaterialTheme.colorScheme.error)
-                Text("Ostatnia udana synchronizacja: ${autoBle.lastSyncMillis?.let(::formatDate) ?: "brak"}")
-                autoBle.lastError?.takeIf(String::isNotBlank)?.let { Text("Ostatni błąd synchronizacji: $it", color = MaterialTheme.colorScheme.error) }
-                Text("Tło: odbiorniki=${autoBle.backgroundReceiverCount}; wyniki=${autoBle.backgroundScanResultCount}; rozpoznane WBS13=${autoBle.backgroundWbs13MatchCount}")
-                autoBle.lastBackgroundEvent?.let { Text("Ostatnie zdarzenie BLE: $it", style = MaterialTheme.typography.bodySmall) }
-                Text("Czas od rejestracji zaakceptowanej przez system: ${autoBle.activeDurationMillis / 60_000} min ${autoBle.activeDurationMillis / 1_000 % 60} s.", style = MaterialTheme.typography.bodySmall)
-                Text("Skan systemowy używa maskowanego prefiksu UUID WPP, bez wiązania z identyfikatorem konkretnej wagi. BALANCED z krótkim raportowaniem jest przez Androida ograniczany w tle do trybu energooszczędnego. Po wykryciu API 31+ przekazuje odczyt do jednorazowej pracy WorkManager.", style = MaterialTheme.typography.bodySmall)
-                Text("Android może opóźniać lub zatrzymać pracę. Wymuszone zatrzymanie aplikacji, wyłączony Bluetooth lub ograniczenia systemu uniemożliwiają synchronizację.", style = MaterialTheme.typography.bodySmall)
+                if (autoBle.reconciliationPending) Text(stringResource(R.string.set_auto_checking_real), color = MaterialTheme.colorScheme.secondary)
+                if (!klStatus.usable) Text(stringResource(R.string.set_auto_needs_kl), color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.set_auto_last_sync, autoBle.lastSyncMillis?.let(::formatDate) ?: stringResource(R.string.value_none_word)))
+                autoBle.lastError?.takeIf(String::isNotBlank)?.let { Text(stringResource(R.string.set_auto_last_error, it), color = MaterialTheme.colorScheme.error) }
+                Text(stringResource(R.string.set_auto_bg_counts, autoBle.backgroundReceiverCount, autoBle.backgroundScanResultCount, autoBle.backgroundWbs13MatchCount))
+                autoBle.lastBackgroundEvent?.let { Text(stringResource(R.string.set_auto_last_event, it), style = MaterialTheme.typography.bodySmall) }
+                Text(stringResource(R.string.set_auto_active_for, autoBle.activeDurationMillis / 60_000, autoBle.activeDurationMillis / 1_000 % 60), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.set_auto_explain), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.set_auto_limits), style = MaterialTheme.typography.bodySmall)
             }
         }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Optymalizacja baterii i praca w tle", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(if (batteryOptimizationIgnored) "Optymalizacja baterii: wyłączona dla Withings Bridge." else "Optymalizacja baterii: aktywna lub niedostępna; może opóźniać wykrycie i synchronizację.")
-                OutlinedButton(onClick = onOpenBatterySettings, modifier = Modifier.fillMaxWidth()) { Text("Otwórz ustawienia optymalizacji baterii") }
-                Text("Jeśli producent telefonu ogranicza aplikacje w tle, ustaw dla Withings Bridge brak ograniczeń baterii. Nazwy menu zależą od wersji Androida i producenta.", style = MaterialTheme.typography.bodySmall)
-                Text("Zwolnienie z optymalizacji poprawia szanse działania w tle, ale nie gwarantuje synchronizacji po wymuszonym zatrzymaniu, wyłączeniu Bluetooth ani przy wszystkich ograniczeniach systemu.", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.set_battery_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(if (batteryOptimizationIgnored) stringResource(R.string.set_battery_off) else stringResource(R.string.set_battery_on))
+                OutlinedButton(onClick = onOpenBatterySettings, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_battery_open)) }
+                Text(stringResource(R.string.set_battery_hint), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.set_battery_note), style = MaterialTheme.typography.bodySmall)
             }
         }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Automatyczny eksport do Health Connect", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.set_export_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Włącz automatyczny eksport", modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.set_export_auto), modifier = Modifier.weight(1f))
                     Switch(checked = autoExportSettings.enabled, onCheckedChange = onAutoExportEnabled)
                 }
-                Text("Domyślnie wyłączony. Wymaga zgody eksportowej profilu, osobnej zgody przypisania rekordu, jednoznacznego mapowania WPP i uprawnień Health Connect.", style = MaterialTheme.typography.bodySmall)
-                Text("Polityka eksportu kolejnych ważeń", fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.set_export_auto_hint), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.set_export_policy), fontWeight = FontWeight.Medium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = autoExportSettings.policy == RepeatedWeighInPolicy.EVERY_WEIGH_IN,
                         onClick = { onExportPolicy(RepeatedWeighInPolicy.EVERY_WEIGH_IN, autoExportSettings.windowMinutes) },
-                        label = { Text("Każde ważenie") },
+                        label = { Text(stringResource(R.string.set_export_every)) },
                     )
                     FilterChip(
                         selected = autoExportSettings.policy == RepeatedWeighInPolicy.LATEST_IN_WINDOW,
                         onClick = { onExportPolicy(RepeatedWeighInPolicy.LATEST_IN_WINDOW, autoExportSettings.windowMinutes) },
-                        label = { Text("Najnowsze w oknie") },
+                        label = { Text(stringResource(R.string.set_export_latest)) },
                     )
                 }
                 if (autoExportSettings.policy == RepeatedWeighInPolicy.LATEST_IN_WINDOW) {
-                    Text("Czas oczekiwania jest przybliżony; WorkManager może wykonać pracę później.", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.set_export_window_note), style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(5, 10, 15).forEach { minutes ->
                             FilterChip(
                                 selected = autoExportSettings.windowMinutes == minutes,
                                 onClick = { onExportPolicy(RepeatedWeighInPolicy.LATEST_IN_WINDOW, minutes) },
-                                label = { Text("$minutes min") },
+                                label = { Text(stringResource(R.string.minutes_short, minutes)) },
                             )
                         }
                     }
                 }
-                Text("Starsze rekordy pozostają w Room i historii ze statusem „pominięto automatycznie”; przycisk ręcznego eksportu może je ponownie wysłać.", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.set_export_older), style = MaterialTheme.typography.bodySmall)
             }
         }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Health Connect", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(healthStatus)
-                Text("Oczekujące: $pendingCount · wyeksportowane: $exportedCount · błędy: $exportErrorCount")
-                Text("Eksport: masa ciała, procent tkanki tłuszczowej, masa beztłuszczowa, masa kostna, masa wody, BMR i tętno. Pozostałe wartości zostają lokalnie.", style = MaterialTheme.typography.bodySmall)
-                Button(onClick = onHealthPermission, modifier = Modifier.fillMaxWidth()) { Text("Nadaj / ponów uprawnienia") }
-                OutlinedButton(onClick = onHealthReadPermission, modifier = Modifier.fillMaxWidth()) { Text("Zezwól na diagnostyczny odczyt zwrotny") }
-                OutlinedButton(onClick = onVerifyHealthReadback, modifier = Modifier.fillMaxWidth()) { Text("Sprawdź ostatni zapis per typ") }
+                Text(stringResource(R.string.set_export_counts, pendingCount, exportedCount, exportErrorCount))
+                Text(stringResource(R.string.set_export_types), style = MaterialTheme.typography.bodySmall)
+                Button(onClick = onHealthPermission, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_export_perms)) }
+                OutlinedButton(onClick = onHealthReadPermission, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_export_readback)) }
+                OutlinedButton(onClick = onVerifyHealthReadback, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_export_check_last)) }
                 healthReadback.forEach { (type, result) -> Text("$type: $result", style = MaterialTheme.typography.bodySmall) }
-                OutlinedButton(onClick = onExport, modifier = Modifier.fillMaxWidth()) { Text("Eksportuj oczekujące pomiary") }
-                OutlinedButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text("Ponów eksport błędnych pomiarów") }
+                OutlinedButton(onClick = onExport, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_export_pending)) }
+                OutlinedButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_export_retry)) }
             }
         }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Diagnostyka BLE", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text("Wersja aplikacji: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
-                Text(if (bleScanDiagnostics.scanning) "Skanowanie: aktywne" else "Skanowanie: nieaktywne")
-                Text("Wykryte urządzenia: ${bleScanDiagnostics.allDetectedDevices} (unikalne adresy)")
-                Text("Rozpoznane WPP/Withings: ${bleScanDiagnostics.recognizedWithingsDevices}; WBS13: ${bleScanDiagnostics.recognizedWbs13Devices}")
+                Text(stringResource(R.string.set_diag_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.set_diag_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE))
+                Text(if (bleScanDiagnostics.scanning) stringResource(R.string.set_diag_scanning_on) else stringResource(R.string.set_diag_scanning_off))
+                Text(stringResource(R.string.set_diag_devices, bleScanDiagnostics.allDetectedDevices))
+                Text(stringResource(R.string.set_diag_recognized, bleScanDiagnostics.recognizedWithingsDevices, bleScanDiagnostics.recognizedWbs13Devices))
                 Text(
-                    "Callbacki BLE: ${bleScanDiagnostics.callbackCount}; onScanResult=${bleScanDiagnostics.singleResultCallbackCount}; " +
-                        "onBatchScanResults=${bleScanDiagnostics.batchCallbackCount} (wyników=${bleScanDiagnostics.batchResultCount}); " +
-                        "onScanFailed=${bleScanDiagnostics.scanFailedCallbackCount}; rekordów wyników=${bleScanDiagnostics.scanResultCount}",
+                    stringResource(
+                        R.string.set_diag_callbacks,
+                        bleScanDiagnostics.callbackCount, bleScanDiagnostics.singleResultCallbackCount,
+                        bleScanDiagnostics.batchCallbackCount, bleScanDiagnostics.batchResultCount,
+                        bleScanDiagnostics.scanFailedCallbackCount, bleScanDiagnostics.scanResultCount,
+                    ),
                 )
-                Text("Start: ${bleScanDiagnostics.scanStartedAtMillis?.let(::formatDate) ?: "—"}")
-                Text("Koniec: ${bleScanDiagnostics.scanEndedAtMillis?.let(::formatDate) ?: if (bleScanDiagnostics.scanning) "w toku" else "—"}")
+                val inProgress = stringResource(R.string.set_diag_in_progress)
+                Text(stringResource(R.string.set_diag_start, bleScanDiagnostics.scanStartedAtMillis?.let(::formatDate) ?: "—"))
+                Text(stringResource(R.string.set_diag_end, bleScanDiagnostics.scanEndedAtMillis?.let(::formatDate) ?: if (bleScanDiagnostics.scanning) inProgress else "—"))
                 Text(
-                    "Czas skanowania: ${bleScanDiagnostics.scanDurationMillis?.let { "%.1f s".format(Locale.ROOT, it / 1000.0) } ?: if (bleScanDiagnostics.scanning) "w toku" else "—"}",
+                    stringResource(
+                        R.string.set_diag_duration,
+                        bleScanDiagnostics.scanDurationMillis?.let { "%.1f s".format(Locale.ROOT, it / 1000.0) } ?: if (bleScanDiagnostics.scanning) inProgress else "—",
+                    ),
                 )
-                Text("Ostatni wynik: ${bleScanDiagnostics.lastScanResult}")
-                Text("Błąd Android BLE: ${bleScanDiagnostics.androidError ?: "brak"}")
-                Text("Filtr: ${bleScanDiagnostics.scanFilterMode}; skan zapasowy: ${if (bleScanDiagnostics.fallbackUsed) "uruchomiony" else "nieuruchomiony"}; zapamiętana WBS13: ${if (bleScanDiagnostics.knownWbs13Configured) "tak" else "nie"}")
+                Text(stringResource(R.string.set_diag_last_result, bleScanDiagnostics.lastScanResult))
+                Text(stringResource(R.string.set_diag_android_error, bleScanDiagnostics.androidError ?: stringResource(R.string.value_none_word)))
+                Text(
+                    stringResource(
+                        R.string.set_diag_filter,
+                        bleScanDiagnostics.scanFilterMode,
+                        stringResource(if (bleScanDiagnostics.fallbackUsed) R.string.state_started else R.string.state_not_started),
+                        stringResource(if (bleScanDiagnostics.knownWbs13Configured) R.string.yes else R.string.no),
+                    ),
+                )
                 if (bleScanDiagnostics.environment.isNotBlank()) {
-                    Text("Bluetooth i uprawnienia: ${bleScanDiagnostics.environment}", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.set_diag_environment, bleScanDiagnostics.environment), style = MaterialTheme.typography.bodySmall)
                 }
                 if (bleScanDiagnostics.devices.isNotEmpty()) {
-                    Text("Ostatnie urządzenia WPP/Withings (szczegóły obcych urządzeń pominięto):", fontWeight = FontWeight.Medium)
+                    Text(stringResource(R.string.set_diag_recent), fontWeight = FontWeight.Medium)
                     bleScanDiagnostics.devices.takeLast(12).asReversed().forEach { device ->
                         Text(
                             buildString {
-                                append(device.name ?: "(brak nazwy)")
+                                append(device.name ?: stringResource(R.string.set_diag_no_name))
                                 append(" • ").append(DiagnosticsRedactor.redactAddress(device.address))
                                 append(" • ").append(device.addressType)
                                 append(" • ").append(device.rssi).append(" dBm")
@@ -761,28 +776,28 @@ private fun SettingsPage(
                         )
                     }
                 }
-                Text("Znana waga jest wyszukiwana najpierw po zamaskowanym UUID usługi WPP; po 12 s bez wyniku skaner przechodzi do skanowania bez filtra. Losowy adres BLE nie jest zapamiętywany ani używany do identyfikacji.", style = MaterialTheme.typography.bodySmall)
-                Text("Dziennik pomija szczegóły obcych reklam; zapisuje tylko przydatne metadane WPP/Withings. Surowe payloady BLE i KL nie są logowane.", style = MaterialTheme.typography.bodySmall)
-                OutlinedButton(onClick = onCopyDiagnostics, modifier = Modifier.fillMaxWidth()) { Text("Kopiuj dziennik") }
+                Text(stringResource(R.string.set_diag_known_note), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.set_diag_log_note), style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(onClick = onCopyDiagnostics, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_diag_copy)) }
             }
         }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Dane na tym urządzeniu", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text("Lokalna historia: $measurementCount rekordów. Androidowe kopie zapasowe są wyłączone. Eksport CSV jest wykonywany wyłącznie po wybraniu pliku przez Ciebie; nie zawiera KL.", style = MaterialTheme.typography.bodySmall)
-                OutlinedButton(onClick = onExportLocalData, enabled = measurementCount > 0, modifier = Modifier.fillMaxWidth()) { Text("Eksportuj historię do CSV") }
-                OutlinedButton(onClick = { confirmDeleteHistory = true }, enabled = measurementCount > 0, modifier = Modifier.fillMaxWidth()) { Text("Usuń lokalną historię") }
-                Text("Usunięcie historii nie usuwa profili, mapowań WPP, KL ani danych wcześniej zapisanych w Health Connect.", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.set_data_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.set_data_body, measurementCount), style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(onClick = onExportLocalData, enabled = measurementCount > 0, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_data_export_csv)) }
+                OutlinedButton(onClick = { confirmDeleteHistory = true }, enabled = measurementCount > 0, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_data_delete)) }
+                Text(stringResource(R.string.set_data_delete_note), style = MaterialTheme.typography.bodySmall)
             }
         }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("O aplikacji", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.set_about), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text("Withings Bridge ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
-                Text("Created by Mateusz “aliense44”")
-                Text("Independent open-source project for local synchronization of compatible Withings scales with Android and Health Connect.", style = MaterialTheme.typography.bodySmall)
-                Text("Licencja: MIT. Projekt niezależny; nie jest oficjalnym produktem Withings ani nie jest sponsorowany lub zatwierdzony przez Withings.", style = MaterialTheme.typography.bodySmall)
-                Text("Prywatność: dane pozostają lokalnie, chyba że samodzielnie eksportujesz je do CSV lub zatwierdzisz eksport w Health Connect.", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.set_about_author))
+                Text(stringResource(R.string.set_about_desc), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.set_about_license), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.set_about_privacy), style = MaterialTheme.typography.bodySmall)
             }
         }
         Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
@@ -791,12 +806,12 @@ private fun SettingsPage(
     if (confirmDeleteHistory) {
         AlertDialog(
             onDismissRequest = { confirmDeleteHistory = false },
-            title = { Text("Usunąć lokalną historię?") },
-            text = { Text("Zostanie usuniętych $measurementCount pomiarów z tego telefonu. Profile, mapowania, KL oraz kopie w Health Connect pozostaną. Tej operacji nie można cofnąć.") },
+            title = { Text(stringResource(R.string.set_delete_title)) },
+            text = { Text(stringResource(R.string.set_delete_body, measurementCount)) },
             confirmButton = {
-                TextButton(onClick = { confirmDeleteHistory = false; onDeleteLocalHistory() }) { Text("Usuń historię") }
+                TextButton(onClick = { confirmDeleteHistory = false; onDeleteLocalHistory() }) { Text(stringResource(R.string.set_delete_confirm)) }
             },
-            dismissButton = { TextButton(onClick = { confirmDeleteHistory = false }) { Text("Anuluj") } },
+            dismissButton = { TextButton(onClick = { confirmDeleteHistory = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }

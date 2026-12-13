@@ -3,6 +3,8 @@ package pl.local.withingsbridge.health
 import android.content.Context
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import pl.local.withingsbridge.R
+import pl.local.withingsbridge.ls
 import pl.local.withingsbridge.data.BridgeDatabase
 import pl.local.withingsbridge.data.Diagnostics
 import pl.local.withingsbridge.data.MeasurementEntity
@@ -31,11 +33,13 @@ internal data class ExportOutcome(
  * the caller built its list is honoured; nothing unapproved is exported.
  */
 internal class HealthExportService(
+    private val context: Context,
     private val bridge: HealthConnectBridge,
     private val repository: MeasurementRepository,
     private val diagnostics: Diagnostics,
 ) {
     constructor(context: Context) : this(
+        context.applicationContext,
         HealthConnectBridge(context.applicationContext),
         MeasurementRepository(BridgeDatabase.get(context.applicationContext)),
         Diagnostics(context.applicationContext),
@@ -52,7 +56,7 @@ internal class HealthExportService(
         val granted = try {
             bridge.grantedPermissions()
         } catch (e: Exception) {
-            diagnostics.add("Health Connect: nie można odczytać uprawnień (${e.javaClass.simpleName}); eksport odroczony.")
+            diagnostics.add("Health Connect: could not read the permissions (${e.javaClass.simpleName}); export deferred.")
             return@withLock ExportOutcome(permissionsUnreadable = true, ineligible = ineligible)
         }
         var outcome = ExportOutcome(ineligible = ineligible)
@@ -68,7 +72,7 @@ internal class HealthExportService(
         } catch (e: SecurityException) {
             null
         } catch (e: Exception) {
-            diagnostics.add("Health Connect: zapis wsadowy nieudany (${e.javaClass.simpleName}); ponawiam pojedynczo.")
+            diagnostics.add("Health Connect: batch write failed (${e.javaClass.simpleName}); retrying one by one.")
             null
         }
         var outcome = ExportOutcome()
@@ -81,10 +85,10 @@ internal class HealthExportService(
                 try {
                     record(measurement, bridge.export(measurement, granted))
                 } catch (_: SecurityException) {
-                    repository.setExportStatus(measurement.id, ExportStatus.ERROR, "Brak uprawnienia Health Connect.")
+                    repository.setExportStatus(measurement.id, ExportStatus.ERROR, context.ls(R.string.hc_err_no_permission))
                     ExportOutcome(errors = 1)
                 } catch (e: Exception) {
-                    repository.setExportStatus(measurement.id, ExportStatus.ERROR, "Health Connect odrzucił zapis (${e.javaClass.simpleName}); można ponowić.")
+                    repository.setExportStatus(measurement.id, ExportStatus.ERROR, context.ls(R.string.hc_err_rejected, e.javaClass.simpleName))
                     ExportOutcome(errors = 1)
                 },
             )
@@ -103,7 +107,7 @@ internal class HealthExportService(
                 repository.setExportStatus(
                     measurement.id,
                     ExportStatus.PENDING,
-                    "Brak uprawnień Health Connect dla ${result.missingPermissions.size} typu(ów); zapisano ${result.insertedRecordCount}/${result.supportedRecordCount}.",
+                    context.ls(R.string.hc_err_missing_types, result.missingPermissions.size, result.insertedRecordCount, result.supportedRecordCount),
                 )
                 ExportOutcome(waitingForPermissions = 1, exportedValues = result.insertedRecordCount)
             }
@@ -112,7 +116,7 @@ internal class HealthExportService(
                 ExportOutcome(unsupported = 1)
             }
             else -> {
-                repository.setExportStatus(measurement.id, ExportStatus.ERROR, "Health Connect nie potwierdził zapisu wszystkich wartości.")
+                repository.setExportStatus(measurement.id, ExportStatus.ERROR, context.ls(R.string.hc_err_not_confirmed))
                 ExportOutcome(errors = 1)
             }
         }

@@ -12,7 +12,7 @@ internal object BackgroundBleTrace {
     private const val TAG = "WithingsBridgeBLE"
 
     fun log(context: Context, correlationId: String, stage: String, details: String) {
-        val safeId = correlationId.takeIf { it.matches(CORRELATION_ID) } ?: "brak-id"
+        val safeId = correlationId.takeIf { it.matches(CORRELATION_ID) } ?: "no-id"
         val safeStage = stage.filter { it.isLetterOrDigit() || it == '_' }.take(48)
         val safeDetails = pl.local.withingsbridge.data.DiagnosticsRedactor.sanitizeLine(details, 700)
         val event = "$safeStage attempt=$safeId $safeDetails"

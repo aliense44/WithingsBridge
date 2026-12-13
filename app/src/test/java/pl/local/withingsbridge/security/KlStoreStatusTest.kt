@@ -1,8 +1,10 @@
 package pl.local.withingsbridge.security
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import pl.local.withingsbridge.R
 
 class KlStoreStatusTest {
     @Test
@@ -21,7 +23,8 @@ class KlStoreStatusTest {
             readBackStage = KlStoreStage.DECRYPTION_FAILED,
         )
 
-        assertTrue(status.userMessage().contains("kontrolny odczyt"))
+        assertEquals(R.string.kl_status_read_back_failed, status.messageRes())
+        assertTrue(status.messageDetail().contains("DECRYPTION_FAILED"))
         assertTrue(status.diagnosticMessage().contains("AEADBadTagException"))
         assertFalse(status.diagnosticMessage().contains("0123456789ABCDEF"))
     }

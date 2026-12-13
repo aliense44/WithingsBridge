@@ -171,4 +171,303 @@
     <string name="export_type_water">body water mass</string>
     <string name="export_type_heart_rate">heart rate</string>
     <string name="export_type_bmr">BMR</string>
+    <string name="ble_status_read_done">Read finished. You can check the history and export status.</string>
+    <string name="ble_fail_write_permission">Missing permission to write over Bluetooth.</string>
+    <string name="ble_fail_send">Could not send the request to the scale.</string>
+    <string name="ble_fail_conn_closed">The connection to the scale is closed.</string>
+    <string name="ble_fail_no_channel">No communication channel to the scale.</string>
+    <string name="ble_fail_request_rejected">The scale rejected the read request. Try again after the next weigh-in.</string>
+    <string name="ble_fail_auth_rejected">The scale rejected authentication. Check the key configuration and the Bluetooth pairing.</string>
+    <string name="ble_fail_kl_mismatch">The KL key does not match the scale. Check it in settings.</string>
+    <string name="ble_fail_kl_read" formatted="true">Reading the KL key failed (%1$s).</string>
+    <string name="ble_fail_save">Could not save the measurements locally. Data on the scale is unchanged.</string>
+    <string name="ble_status_found_records" formatted="true">Found %1$s stored measurements. Saving locally…</string>
+    <string name="ble_fail_list_unterminated">The measurement list did not end correctly.</string>
+    <string name="ble_fail_list_unsafe">Could not safely read the measurement list.</string>
+    <string name="ble_status_authenticated">Authenticated. Reading stored measurements…</string>
+    <string name="ble_fail_auth_not_confirmed">The scale did not confirm authentication.</string>
+    <string name="ble_status_authenticating">Authenticating the connection…</string>
+    <string name="ble_fail_bad_challenge">Could not read the scale\'s challenge.</string>
+    <string name="ble_fail_no_challenge">The scale\'s response did not contain a challenge.</string>
+    <string name="ble_fail_no_auth_start">The scale did not start WPP authentication.</string>
+    <string name="ble_fail_bad_packet">A corrupted packet was received from the scale.</string>
+    <string name="ble_fail_bad_response">An invalid response was received from the scale.</string>
+    <string name="ble_fail_services_permission">Missing permission to read Bluetooth services.</string>
+    <string name="ble_fail_pairing_denied">Android did not allow pairing with the scale.</string>
+    <string name="ble_fail_pairing_start">Could not start pairing with the scale.</string>
+    <string name="ble_status_confirm_pairing">Confirm the pairing code shown on the scale in the Android system dialog.</string>
+    <string name="ble_fail_secure_rejected">The scale rejected the secured Bluetooth channel.</string>
+    <string name="ble_fail_pairing_permission">Missing permission to pair over Bluetooth.</string>
+    <string name="ble_fail_resume_channel">Could not resume the Bluetooth channel.</string>
+    <string name="ble_fail_channel_permission">Missing permission to configure the Bluetooth channel.</string>
+    <string name="ble_fail_cccd_start">Android rejected the start of the CCCD write.</string>
+    <string name="ble_fail_cccd_start_code" formatted="true">Android rejected the start of the CCCD write (code %1$s).</string>
+    <string name="ble_fail_no_cccd">The scale did not expose the CCCD descriptor (0x2902).</string>
+    <string name="ble_fail_local_notify">Android did not enable local Bluetooth notifications.</string>
+    <string name="ble_fail_no_notify">The scale\'s WPP channel does not support notifications.</string>
+    <string name="ble_fail_discover">Android did not start the scale service discovery.</string>
+    <string name="ble_status_checking">Connected to the scale. Checking available measurements…</string>
+    <string name="ble_fail_cccd_rejected" formatted="true">The scale rejected the CCCD write (GATT %1$s: %2$s).</string>
+    <string name="ble_fail_no_wpp">The scale did not expose the WPP channel.</string>
+    <string name="ble_fail_services" formatted="true">Could not read the scale\'s services (GATT %1$s).</string>
+    <string name="ble_fail_connection_lost">The connection to the scale was interrupted.</string>
+    <string name="ble_status_connected">Connected. Preparing the read channel…</string>
+    <string name="ble_fail_gatt" formatted="true">Could not connect to the scale (GATT %1$s).</string>
+    <string name="ble_fail_gatt_retry" formatted="true">The Bluetooth connection failed after a limited retry (%1$s: %2$s). Start the synchronization again.</string>
+    <string name="ble_status_reconnecting">The Bluetooth connection was interrupted. Detecting the scale again before reconnecting…</string>
+    <string name="ble_fail_connect_denied">Android did not allow the Bluetooth connection.</string>
+    <string name="ble_fail_gatt_not_started">Android did not start the GATT connection.</string>
+    <string name="ble_fail_connect_permission">Allow the app to connect to Bluetooth devices.</string>
+    <string name="ble_status_found">Scale detected. Connecting…</string>
+    <string name="ble_status_sync_stopped">Synchronization stopped.</string>
+    <string name="ble_status_not_found_uuid">The scale was not found by UUID. Continuing the search without a filter…</string>
+    <string name="ble_fail_scanner_unavailable_short">Bluetooth LE scanning is unavailable.</string>
+    <string name="ble_fail_bt_busy">Bluetooth is temporarily busy. Try again in a moment.</string>
+    <string name="ble_fail_scanner_config">Android rejected the Bluetooth scanner configuration.</string>
+    <string name="ble_fail_scan_permission">Missing permission to scan for Bluetooth devices.</string>
+    <string name="ble_fail_scan_start">Could not start the Bluetooth scan. Check that Bluetooth is on.</string>
+    <string name="ble_status_searching">Looking for the Withings Body Smart scale…</string>
+    <string name="ble_fail_scanner_unavailable">Bluetooth LE scanning is unavailable. Check the phone\'s Bluetooth settings.</string>
+    <string name="ble_fail_bt_off">Turn on Bluetooth in the phone settings and start scanning again.</string>
+    <string name="ble_fail_no_ble">This phone does not support Bluetooth LE.</string>
+    <string name="ble_scan_need_location">Grant the app the location permission that Android requires for BLE scanning.</string>
+    <string name="ble_scan_need_nearby">Grant the app the \"Nearby devices\" permission to scan for and connect to the scale.</string>
+    <string name="ble_fail_scan_restarted">The previous scan was interrupted by a new start.</string>
+    <string name="ble_fail_nearby_permission">The \"Nearby devices\" permission is missing, so the app cannot connect to the scale.</string>
+    <string name="ble_fail_auto_no_kl">Automatic synchronization: save the KL key in settings.</string>
+    <string name="ble_status_adv_skipped">A synchronization is already running; the repeated advertisement was skipped in this session.</string>
+    <string name="ble_status_sync_running">A synchronization is already running. Wait for it to finish or stop it before trying again.</string>
+    <string name="ble_fail_pairing_failed">Pairing failed. Confirm the code shown on the scale in the Android system dialog.</string>
+    <string name="ble_status_pairing_done">Pairing finished. Resuming the read.</string>
+    <string name="ble_fail_scan_timeout">The scale was not detected within the scan time limit.</string>
+    <string name="ble_fail_not_found">The scale was not detected. Place it nearby and start scanning again.</string>
+    <string name="ble_fail_pairing_timeout">Pairing timed out. Confirm the code on the phone and start the synchronization again.</string>
+    <string name="ble_fail_save_timeout">Saving the measurements took too long. Data on the scale is unchanged.</string>
+    <string name="ble_fail_gatt_timeout" formatted="true">Android BLE timed out at stage: %1$s.</string>
+    <string name="ble_fail_kl_unreadable" formatted="true">Could not read the KL key: %1$s Re-enter the KL key only if it is missing or damaged.</string>
+    <string name="ble_kl_not_saved">the key has not been saved.</string>
+    <string name="ble_kl_keystore_missing">the Android Keystore key is missing.</string>
+    <string name="ble_kl_keystore_unavailable">the Android Keystore key is unavailable or invalidated.</string>
+    <string name="ble_kl_invalid_format">the stored key has an invalid format.</string>
+    <string name="ble_kl_decrypt_failed" formatted="true">decryption failed (%1$s).</string>
+    <string name="auto_msg_bt_off">Bluetooth is off.</string>
+    <string name="auto_msg_recheck">Re-checking the BLE scanner registration.</string>
+    <string name="auto_err_bg_start" formatted="true">Could not start background BLE synchronization (%1$s).</string>
+    <string name="auto_msg_no_nearby">The \"Nearby devices\" permission is missing.</string>
+    <string name="auto_msg_scan_error" formatted="true">Android reported a BLE scan error (%1$s).</string>
+    <string name="auto_err_system_scan" formatted="true">The system BLE scan returned error %1$s.</string>
+    <string name="auto_err_register_code" formatted="true">The BLE scan registration returned code %1$s.</string>
+    <string name="auto_msg_rejected" formatted="true">Android rejected the BLE scan (code %1$s).</string>
+    <string name="auto_msg_registered">Android accepted the BLE scan registration; waiting for the callback.</string>
+    <string name="auto_msg_already_registered">The BLE scan is already registered in Android; waiting for the callback.</string>
+    <string name="auto_err_scan" formatted="true">BLE scan: %1$s.</string>
+    <string name="auto_msg_register_failed" formatted="true">Could not register the BLE scan (%1$s).</string>
+    <string name="auto_msg_no_scanner">The system BLE scanner is unavailable.</string>
+    <string name="auto_msg_syncing">WBS13 detected; BLE synchronization in progress.</string>
+    <string name="auto_msg_disabled_by_user">Listening turned off by the user.</string>
+    <string name="auto_msg_reconciling">Checking the system BLE scan registration after the app started.</string>
+    <string name="auto_msg_disabled">Listening is turned off.</string>
+    <string name="auto_msg_no_permission_nearby">Missing Bluetooth permission: Nearby devices.</string>
+    <string name="auto_msg_no_permission_location">Missing Bluetooth permission: location.</string>
+    <string name="notif_channel_description">Shown only while connected to the scale and reading measurements.</string>
+    <string name="notif_channel_name">Scale synchronization</string>
+    <string name="auto_status_found_reading">Scale detected. Starting the read…</string>
+    <string name="auto_err_service_stopped">The BLE synchronization service was stopped by the system.</string>
+    <string name="auto_err_sync_failed">Automatic synchronization failed.</string>
+    <string name="auto_err_connect" formatted="true">Automatic BLE connection failed (%1$s).</string>
+    <string name="auto_msg_sync_running">Automatic WBS13 synchronization in progress.</string>
+    <string name="auto_err_no_device">The system did not pass the device from the BLE scan result.</string>
+    <string name="auto_err_connect_start" formatted="true">Could not start the BLE connection (%1$s).</string>
+    <string name="auto_err_ble_sync_failed">Automatic BLE synchronization failed.</string>
+    <string name="auto_err_bg_failed_ex" formatted="true">Automatic BLE synchronization failed (%1$s).</string>
+    <string name="auto_err_bg_timeout">BLE synchronization exceeded the background work limit.</string>
+    <string name="auto_err_nearby_missing_sync">The \"Nearby devices\" permission is missing for BLE synchronization.</string>
+    <string name="hc_auto_saved" formatted="true">Saved %1$s Health Connect values.</string>
+    <string name="hc_auto_waiting" formatted="true">%1$s measurements are waiting for missing Health Connect permissions.</string>
+    <string name="hc_auto_failed" formatted="true">Health Connect export failed for %1$s measurements.</string>
+    <string name="hc_auto_partial" formatted="true">Partial export: errors=%1$s, waiting for permissions=%2$s.</string>
+    <string name="hc_auto_permissions_unreadable">Could not read the Health Connect permissions; the export will be retried.</string>
+    <string name="hc_auto_unavailable">Health Connect is unavailable; the export was left pending.</string>
+    <string name="hc_err_not_confirmed">Health Connect did not confirm writing all values.</string>
+    <string name="hc_err_missing_types" formatted="true">Missing Health Connect permissions for %1$s type(s); saved %2$s/%3$s.</string>
+    <string name="hc_err_rejected" formatted="true">Health Connect rejected the write (%1$s); you can retry.</string>
+    <string name="hc_err_no_permission">Missing Health Connect permission.</string>
+    <string name="kl_status_not_saved">The KL key has not been saved yet. Enter it and tap \"Save key\".</string>
+    <string name="kl_status_invalid_format">The KL key has an invalid format. Exactly 32 ASCII characters are required.</string>
+    <string name="kl_status_encryption_failed" formatted="true">Encrypting the KL key failed%1$s.</string>
+    <string name="kl_status_write_failed" formatted="true">Writing the encrypted data failed%1$s.</string>
+    <string name="kl_status_keystore_missing">The Android Keystore key needed to read the stored data is missing. The ciphertext was kept; enter the KL key again and save it.</string>
+    <string name="kl_status_keystore_unavailable" formatted="true">The Android Keystore key is unavailable or invalidated%1$s. The stored ciphertext was kept.</string>
+    <string name="kl_status_decryption_failed" formatted="true">Decrypting the stored KL data failed%1$s.</string>
+    <string name="kl_status_read_back_failed" formatted="true">The data was saved, but the verification read after saving failed%1$s.</string>
+    <string name="kl_status_verified">The KL key was saved and verified successfully.</string>
+    <string name="vm_profile_not_found">Profile not found.</string>
+    <string name="vm_profile_archived">Profile removed from lists and mappings. History and export statuses were kept.</string>
+    <string name="vm_height_failed">Could not save the profile height.</string>
+    <string name="vm_height_saved">Profile height saved. BMI will be calculated for its measurements.</string>
+    <string name="vm_height_removed">The stored profile height was removed.</string>
+    <string name="vm_height_invalid">Height must be a whole number from 100 to 250 cm.</string>
+    <string name="vm_profile_enter_name">Enter a profile name.</string>
+    <string name="vm_profile_gone">The profile is no longer available.</string>
+    <string name="vm_profile_exists">A profile with this name already exists.</string>
+    <string name="vm_profile_saved">Profile saved.</string>
+    <string name="vm_map_pick_profile">Choose an active local profile.</string>
+    <string name="vm_map_conflict">This WPP ID is already assigned to another profile. Confirm the move.</string>
+    <string name="vm_map_saved_future">Mapping saved for future measurements; history was left unchanged.</string>
+    <string name="vm_map_saved_applied" formatted="true">Mapping saved and %1$s unassigned measurements assigned.</string>
+    <string name="vm_assign_saved" formatted="true">Profile assignment saved for %1$s records.</string>
+    <string name="vm_assign_removed">Profile assignment removed.</string>
+    <string name="vm_csv_failed" formatted="true">Could not export the CSV (%1$s).</string>
+    <string name="vm_csv_done" formatted="true">Exported %1$s records to the selected CSV file.</string>
+    <string name="vm_csv_cannot_open">Could not open the selected file.</string>
+    <string name="vm_history_deleted">Local history deleted. Profiles, mappings, the KL key and Health Connect data were left unchanged.</string>
+    <string name="vm_export_unsupported">These measurements contain no types supported by Health Connect. They were kept locally.</string>
+    <string name="vm_export_skipped">Skipped measurements that are no longer approved for export.</string>
+    <string name="vm_export_done" formatted="true">Export to Health Connect finished. Saved %1$s values.</string>
+    <string name="vm_export_partial_perms">Partial export. Grant the missing permissions and export again; the available types were saved.</string>
+    <string name="vm_export_partial_errors">Export partially completed. Failed records can be retried in settings.</string>
+    <string name="vm_export_perm_unreadable">Could not read the Health Connect permissions. Try again.</string>
+    <string name="vm_export_hc_unavailable">Health Connect is not available. The measurements remain saved locally.</string>
+    <string name="vm_export_nothing">There are no measurements waiting for export.</string>
+    <string name="hc_status_unavailable">Health Connect is not available on this device.</string>
+    <string name="hc_status_update">Update or install Health Connect from Google Play.</string>
+    <string name="hc_status_available" formatted="true">Available; write %1$s/%2$s, diagnostic read %3$s/%4$s. Missing permissions are reported per type.</string>
+    <string name="vm_kl_remove_failed" formatted="true">Could not remove the KL key (%1$s).</string>
+    <string name="vm_kl_removed_status">Key removed. Enter it again before synchronizing.</string>
+    <string name="vm_kl_removed">The stored KL key and its Android Keystore key were removed.</string>
+    <string name="status_ready">Ready to synchronize.</string>
+    <string name="set_delete_confirm">Delete history</string>
+    <string name="set_delete_body" formatted="true">%1$s measurements will be removed from this phone. Profiles, mappings, the KL key and copies in Health Connect remain. This cannot be undone.</string>
+    <string name="set_delete_title">Delete the local history?</string>
+    <string name="set_about_privacy">Privacy: data stays local unless you export it to CSV yourself or approve the export to Health Connect.</string>
+    <string name="set_about_license">License: MIT. An independent project; not an official Withings product and not sponsored or endorsed by Withings.</string>
+    <string name="set_about">About</string>
+    <string name="set_data_delete_note">Deleting the history does not delete profiles, WPP mappings, the KL key or data previously saved in Health Connect.</string>
+    <string name="set_data_delete">Delete local history</string>
+    <string name="set_data_export_csv">Export history to CSV</string>
+    <string name="set_data_body" formatted="true">Local history: %1$s records. Android backups are turned off. CSV export happens only after you choose a file; it does not contain the KL key.</string>
+    <string name="set_data_title">Data on this device</string>
+    <string name="set_diag_log_note">The log omits details of foreign advertisements and records only useful WPP/Withings metadata. Raw BLE payloads and the KL key are not logged. The log is a technical log written in English.</string>
+    <string name="set_diag_known_note">A known scale is first searched by the masked WPP service UUID; after 12 s without a result the scanner falls back to an unfiltered scan. The random BLE address is not remembered or used for identification.</string>
+    <string name="set_diag_no_name">(no name)</string>
+    <string name="set_diag_recent">Recent WPP/Withings devices (details of foreign devices are omitted):</string>
+    <string name="set_diag_devices" formatted="true">Detected devices: %1$s (unique addresses)</string>
+    <string name="set_diag_scanning_off">Scanning: inactive</string>
+    <string name="set_diag_scanning_on">Scanning: active</string>
+    <string name="set_diag_version" formatted="true">App version: %1$s (%2$s)</string>
+    <string name="set_export_retry">Retry failed measurements</string>
+    <string name="set_export_pending">Export pending measurements</string>
+    <string name="set_export_check_last">Check the last write per type</string>
+    <string name="set_export_readback">Allow diagnostic read-back</string>
+    <string name="set_export_perms">Grant / renew permissions</string>
+    <string name="set_export_types">Export: body weight, body fat percentage, lean mass, bone mass, water mass, BMR and heart rate. Other values stay local.</string>
+    <string name="set_export_counts" formatted="true">Pending: %1$s · exported: %2$s · errors: %3$s</string>
+    <string name="set_export_older">Older records stay in Room and in the history with the \"skipped automatically\" status; the manual export button can send them again.</string>
+    <string name="set_export_window_note">The wait time is approximate; WorkManager may run the work later.</string>
+    <string name="set_export_every">Every weigh-in</string>
+    <string name="set_export_policy">Repeated weigh-in export policy</string>
+    <string name="set_export_auto_hint">Off by default. Requires the profile export consent, a separate record assignment consent, an unambiguous WPP mapping and Health Connect permissions.</string>
+    <string name="set_export_auto">Turn on automatic export</string>
+    <string name="set_battery_note">Exempting the app from optimization improves the chances of background operation, but does not guarantee synchronization after a force stop, with Bluetooth off, or under all system restrictions.</string>
+    <string name="set_battery_hint">If the phone manufacturer restricts background apps, set Withings Bridge to no battery restrictions. Menu names depend on the Android version and manufacturer.</string>
+    <string name="set_battery_open">Open battery optimization settings</string>
+    <string name="set_battery_on">Battery optimization: active or unavailable; it may delay detection and synchronization.</string>
+    <string name="set_battery_off">Battery optimization: turned off for Withings Bridge.</string>
+    <string name="set_auto_limits">Android may delay or stop the work. Force-stopping the app, turning Bluetooth off or system restrictions prevent synchronization.</string>
+    <string name="set_auto_explain">The system scan uses a masked WPP UUID prefix and is not bound to the identifier of a specific scale. Android limits BALANCED with short reporting to a power-saving mode in the background. After detection, API 31+ hands the read over to a one-off WorkManager job.</string>
+    <string name="set_auto_active_for" formatted="true">Time since the registration accepted by the system: %1$s min %2$s s.</string>
+    <string name="set_auto_bg_counts" formatted="true">Background: receivers=%1$s; results=%2$s; recognized WBS13=%3$s</string>
+    <string name="set_auto_last_error" formatted="true">Last synchronization error: %1$s</string>
+    <string name="set_auto_needs_kl">After the scale is detected, synchronization needs a stored KL key.</string>
+    <string name="set_auto_checking_real">Checking the actual BLE registration after the app started…</string>
+    <string name="set_auto_inactive" formatted="true">Listening inactive: %1$s</string>
+    <string name="set_auto_checking">Checking the system BLE registration after the app started…</string>
+    <string name="set_auto_registered">Android accepted the BLE scan registration; waiting for a WBS13 advertisement.</string>
+    <string name="set_auto_off">Listening is turned off.</string>
+    <string name="set_auto_switch">Turn on BLE listening</string>
+    <string name="set_auto_title">Automatic background synchronization</string>
+    <string name="set_kl_protected">The key is encrypted with an AES key from Android Keystore. It does not appear in the log or the measurement database.</string>
+    <string name="set_kl_remove">Remove stored key</string>
+    <string name="set_kl_save">Save key</string>
+    <string name="kl_input_label">Exactly 32 ASCII characters</string>
+    <string name="set_kl_remove_short">Remove key</string>
+    <string name="set_kl_change">Change KL key</string>
+    <string name="set_kl_hidden">The secret stays encrypted. The form is hidden until you choose to change the key.</string>
+    <string name="set_kl_title">Scale key (KL)</string>
+    <string name="set_detect_sync">Detect and synchronize</string>
+    <string name="set_device_body">Verified support: BLE GATT and WPP. Other models are not currently declared as supported.</string>
+    <string name="set_device">Device</string>
+    <string name="prof_archive_confirm">Remove profile</string>
+    <string name="prof_archive_body">The profile will disappear from active choices and its WPP IDs will be unlinked. Saved measurements, historical assignments, consents and export statuses remain in the database.</string>
+    <string name="prof_archive_title" formatted="true">Remove profile %1$s?</string>
+    <string name="prof_move_confirm">Move ID</string>
+    <string name="prof_move_body" formatted="true">ID %1$s is currently assigned to %2$s. Moving it will assign future measurements to %3$s. Previously saved measurements and their consents stay unchanged.</string>
+    <string name="prof_move_title">Move the WPP ID mapping?</string>
+    <string name="prof_move_to" formatted="true">Move ID to %1$s</string>
+    <string name="prof_no_unique_id">No record with exactly one valid WPP ID was found. Syncing again helps only if the scale still stores a measurement; otherwise a new weigh-in is needed.</string>
+    <string name="prof_apply_existing">Also apply to existing unassigned measurements</string>
+    <string name="prof_add_first">Add a local profile to be able to assign WPP IDs.</string>
+    <string name="prof_pick_target">Choose the target profile for the WPP ID:</string>
+    <string name="prof_add">Add profile</string>
+    <string name="prof_new_hint">New profile, e.g. User 1 or your own name</string>
+    <string name="prof_archive">Remove profile from active</string>
+    <string name="prof_auto_export_paused">Automatic export is paused until the profile consent is given.</string>
+    <string name="prof_auto_export">Automatic profile export</string>
+    <string name="prof_consent_for" formatted="true">Export consent for %1$s</string>
+    <string name="prof_height_hint">Leave empty if you do not want BMI shown. Range 100–250 cm.</string>
+    <string name="prof_save_name">Save profile name</string>
+    <string name="prof_name_label">Profile name</string>
+    <string name="prof_local_title">Local profiles</string>
+    <string name="prof_wpp_body">WPP sends a numeric ID, not the name shown on the display. Mappings are local to this phone. The ID must be unambiguous; guests stay unassigned.</string>
+    <string name="prof_wpp_title">WPP profiles</string>
+    <string name="set_log_copied">Copied the diagnostic log without the KL key and full Bluetooth addresses.</string>
+    <string name="perm_nearby_to_auto">Grant the \"Nearby devices\" permission to enable automatic detection.</string>
+    <string name="perm_nearby_to_read">Grant the app the \"Nearby devices\" permission in Android settings to read the scale.</string>
+    <string name="prof_counts" formatted="true">%1$d saved measurements</string>
+    <string name="prof_no_mapping">no WPP mapping</string>
+    <string name="prof_active">Active</string>
+    <string name="value_none_word">none</string>
+    <string name="yes">yes</string>
+    <string name="no">no</string>
+    <string name="state_started">started</string>
+    <string name="state_not_started">not started</string>
+    <string name="set_auto_last_sync" formatted="true">Last successful synchronization: %1$s</string>
+    <string name="set_diag_title">BLE diagnostics</string>
+    <string name="set_diag_recognized" formatted="true">Recognized WPP/Withings: %1$d; WBS13: %2$d</string>
+    <string name="set_diag_callbacks" formatted="true">BLE callbacks: %1$d; onScanResult=%2$d; onBatchScanResults=%3$d (results=%4$d); onScanFailed=%5$d; result records=%6$d</string>
+    <string name="set_diag_in_progress">in progress</string>
+    <string name="set_diag_start" formatted="true">Start: %1$s</string>
+    <string name="set_diag_end" formatted="true">End: %1$s</string>
+    <string name="set_diag_duration" formatted="true">Scan duration: %1$s</string>
+    <string name="set_diag_last_result" formatted="true">Last result: %1$s</string>
+    <string name="set_diag_android_error" formatted="true">Android BLE error: %1$s</string>
+    <string name="set_diag_filter" formatted="true">Filter: %1$s; fallback scan: %2$s; remembered WBS13: %3$s</string>
+    <string name="set_diag_environment" formatted="true">Bluetooth and permissions: %1$s</string>
+    <string name="set_diag_copy">Copy log</string>
+    <string name="diag_clip_label">Withings Bridge — diagnostics</string>
+    <string name="prof_height_label">Height for BMI calculation (cm, optional)</string>
+    <string name="prof_save_height">Save height</string>
+    <string name="prof_id_mapped" formatted="true">WPP ID %1$s — mapped to %2$s</string>
+    <string name="prof_id_unmapped" formatted="true">WPP ID %1$s — not mapped</string>
+    <string name="prof_apply_mapping">Save / apply mapping</string>
+    <string name="prof_map_to" formatted="true">Map ID to %1$s</string>
+    <string name="set_status_line" formatted="true">Status: %1$s</string>
+    <string name="set_auto_last_event" formatted="true">Last BLE event: %1$s</string>
+    <string name="set_battery_title">Battery optimization and background work</string>
+    <string name="set_export_title">Automatic export to Health Connect</string>
+    <string name="set_export_latest">Newest in the window</string>
+    <string name="minutes_short" formatted="true">%1$d min</string>
+    <string name="set_about_author">Created by Mateusz “aliense44”</string>
+    <string name="set_about_desc">Independent open-source project for local synchronization of compatible Withings scales with Android and Health Connect.</string>
+    <string name="cd_logo">Withings Bridge logo</string>
+    <string name="profiles_title">Local profiles</string>
+    <string name="profiles_intro">Create local profiles and explicitly map the numeric identifiers returned by the scale. Measurement values are never used to recognize people.</string>
+    <string name="sync_now">Synchronize now</string>
+    <string name="scale_word">Scale</string>
+    <string name="last_sync_line" formatted="true">Last synchronization · %1$s</string>
+    <string name="cancel">Cancel</string>
+    <string name="kl_saved_verified">KL saved and verified</string>
+    <string name="privacy_title">Health data privacy</string>
+    <string name="privacy_body">Withings Bridge reads measurements locally over Bluetooth, stores them on this phone and can pass supported types to Health Connect. It does not connect to the Withings cloud. Guest data is not exported without manual profile assignment. You can revoke permissions in Health Connect settings.</string>
+    <string name="export_skipped_policy_text">Skipped according to the repeated weigh-in policy.</string>
 </resources>

@@ -16,6 +16,7 @@ import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.BroadcastReceiver
 import android.content.Context
+import androidx.annotation.StringRes
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
@@ -37,6 +38,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import pl.local.withingsbridge.R
 import pl.local.withingsbridge.data.Diagnostics
 import pl.local.withingsbridge.data.MeasurementRepository
 import pl.local.withingsbridge.data.SaveSummary
@@ -68,6 +70,10 @@ internal class ScaleBleClient(
     private val onPhase: (SyncPhase, SyncFailure) -> Unit = { _, _ -> },
 ) {
     private val appContext = context.applicationContext
+
+    /** User-visible text in the app language (also valid from services and workers). */
+    private fun str(@StringRes id: Int, vararg args: Any?): String =
+        pl.local.withingsbridge.AppLanguage.localized(appContext).getString(id, *args)
     private val bluetoothManager = appContext.getSystemService(BluetoothManager::class.java)
     private val adapter: BluetoothAdapter? get() = bluetoothManager?.adapter
     private val main = Handler(Looper.getMainLooper())
@@ -77,7 +83,7 @@ internal class ScaleBleClient(
     private val scanDevices = linkedMapOf<String, BleScanDeviceReport>()
     private val scanMetrics = BleScanMetrics()
     private var scanEnvironment = ""
-    private var scanLastResult = "Skanowanie jeszcze nie zostało uruchomione."
+    private var scanLastResult = "Scanning has not been started yet."
     private var scanError: String? = null
     private var scanMode = BleScanMode.UNFILTERED
     private var fallbackUsed = false
@@ -142,28 +148,28 @@ internal class ScaleBleClient(
     private val replyTimeout = Runnable {
         diagnostics.add("BLE: timeout; etap=$gattStage")
         backgroundEvent("BG_GATT_TIMEOUT", "stage=$gattStage")
-        fail("Upłynął limit czasu Android BLE na etapie: $gattStage.", SyncFailure.TIMEOUT)
+        fail(str(R.string.ble_fail_gatt_timeout, gattStage), SyncFailure.TIMEOUT)
     }
     private val saveTimeout = Runnable {
         if (state != State.SAVING) return@Runnable
         diagnostics.add("BLE: watchdog zapisu lokalnego; przerwano po ${SAVE_TIMEOUT_MS / 1000} s.")
         saveJob?.cancel()
-        fail("Zapis pomiarów trwał zbyt długo. Dane na wadze pozostają bez zmian.", SyncFailure.SAVE_FAILED)
+        fail(str(R.string.ble_fail_save_timeout), SyncFailure.SAVE_FAILED)
     }
     private val bondTimeout = Runnable {
         if (!waitingForBond) return@Runnable
         waitingForBond = false
         diagnostics.add("BLE: limit czasu parowania.")
-        fail("Upłynął limit czasu parowania. Potwierdź kod na telefonie i uruchom synchronizację ponownie.", SyncFailure.PAIRING_FAILED)
+        fail(str(R.string.ble_fail_pairing_timeout), SyncFailure.PAIRING_FAILED)
     }
     private val scanTimeout = Runnable {
         stopScanning(
-            message = "Nie wykryto wagi. Połóż ją w pobliżu i uruchom skanowanie ponownie.",
-            result = "Osiągnięto limit 90 s bez wykrycia rozpoznanego WBS13.",
+            message = str(R.string.ble_fail_not_found),
+            result = "The 90 s limit was reached without detecting a recognized WBS13.",
         )
         lastFailure = SyncFailure.SCALE_NOT_FOUND
         state = State.FAILED
-        reportFinished(false, "Nie wykryto wagi w limicie czasu skanowania.")
+        reportFinished(false, str(R.string.ble_fail_scan_timeout))
     }
     private val filteredScanTimeout = Runnable {
         if (BleScanStrategy.shouldFallback(
@@ -172,7 +178,7 @@ internal class ScaleBleClient(
                 SystemClock.elapsedRealtime() - scanStartedElapsedMillis,
             ) && state == State.SCANNING
         ) {
-            startUnfilteredFallback("po 12 s nie znaleziono WBS13 po UUID")
+            startUnfilteredFallback("no WBS13 found by UUID after 12 s")
         }
     }
 
@@ -197,14 +203,14 @@ internal class ScaleBleClient(
                     waitingForBond = false
                     main.removeCallbacks(bondTimeout)
                     val session = activeGattSession ?: return
-                    diagnostics.add("Bluetooth: parowanie zakończone.")
-                    onStatus("Parowanie zakończone. Wznawiam odczyt.")
+                    diagnostics.add("Bluetooth: pairing finished.")
+                    onStatus(str(R.string.ble_status_pairing_done))
                     main.postDelayed({ rediscoverAfterBond(session) }, 500)
                 }
                 BluetoothDevice.BOND_NONE -> if (waitingForBond) {
                     waitingForBond = false
                     main.removeCallbacks(bondTimeout)
-                    fail("Nie udało się sparować. Potwierdź kod wyświetlony na wadze w systemowym oknie Androida.", SyncFailure.PAIRING_FAILED)
+                    fail(str(R.string.ble_fail_pairing_failed), SyncFailure.PAIRING_FAILED)
                 }
             }
         }
@@ -214,7 +220,7 @@ internal class ScaleBleClient(
 
     private fun startScanOnMain() {
         if (state !in setOf(State.IDLE, State.COMPLETE, State.FAILED)) {
-            onStatus("Synchronizacja już trwa. Poczekaj na jej zakończenie albo zatrzymaj ją przed ponowną próbą.")
+            onStatus(str(R.string.ble_status_sync_running))
             return
         }
         // This build is configured for the confirmed WBS13 target; persist model/service data, never its rotating address.
@@ -231,7 +237,7 @@ internal class ScaleBleClient(
 
     private fun startFromDetectedDeviceOnMain(device: BluetoothDevice) {
         if (state !in setOf(State.IDLE, State.COMPLETE, State.FAILED)) {
-            onStatus("Synchronizacja już trwa; pominięto powtórną reklamę w tej sesji.")
+            onStatus(str(R.string.ble_status_adv_skipped))
             return
         }
         finishReported = false
@@ -249,22 +255,22 @@ internal class ScaleBleClient(
         fallbackUsed = false
         scanMode = BleScanMode.WPP_UUID_FILTERED
         scanEnvironment = scanEnvironmentDescription(adapter)
-        scanLastResult = "WBS13 wykryto przez skanowanie systemowe; połączono z aktualnego wyniku BLE."
+        scanLastResult = "WBS13 detected by the system scan; connected from the current BLE result."
         lastSaveSummary = null
         storedPayloads.clear()
         frameDecoder.reset()
-        diagnostics.add("BLE background: rozpoczęto sesję z bieżącego wyniku WBS13; adres rotujący nie został zapisany.")
+        diagnostics.add("BLE background: session started from the current WBS13 result; the rotating address was not stored.")
         // Cheap presence check only: decrypting here would touch the Keystore on the main thread. The key is
         // validated off-main when the scale sends its challenge, and failures are classified there.
-        if (!secretStore.hasStoredKl()) return fail("Automatyczna synchronizacja: zapisz KL w ustawieniach.", SyncFailure.KL_MISSING)
-        if (!hasPermission(Manifest.permission.BLUETOOTH_CONNECT)) return fail("Brak uprawnienia „Urządzenia w pobliżu” do połączenia z wagą.", SyncFailure.PERMISSION)
+        if (!secretStore.hasStoredKl()) return fail(str(R.string.ble_fail_auto_no_kl), SyncFailure.KL_MISSING)
+        if (!hasPermission(Manifest.permission.BLUETOOTH_CONNECT)) return fail(str(R.string.ble_fail_nearby_permission), SyncFailure.PERMISSION)
         connect(device)
     }
 
     private fun startScanInternal() {
         retryScanRunnable?.let(main::removeCallbacks)
         retryScanRunnable = null
-        stopScanning(null, "Poprzednie skanowanie przerwano przez ponowne uruchomienie.")
+        stopScanning(null, str(R.string.ble_fail_scan_restarted))
         closeGatt()
         val bluetoothAdapter = adapter
         scanDevices.clear()
@@ -273,8 +279,8 @@ internal class ScaleBleClient(
         fallbackUsed = false
         scanMode = BleScanStrategy.initialMode(knownScaleStore.isWbs13Configured)
         scanEnvironment = scanEnvironmentDescription(bluetoothAdapter)
-        diagnostics.add("BLE: stan skanera: $scanEnvironment")
-        scanLastResult = "Przygotowywanie skanowania."
+        diagnostics.add("BLE: scanner state: $scanEnvironment")
+        scanLastResult = "Preparing the scan."
         publishScanSnapshot()
 
         val scanPermissionGranted = if (Build.VERSION.SDK_INT >= 31) {
@@ -284,50 +290,50 @@ internal class ScaleBleClient(
         }
         if (!scanPermissionGranted || !hasPermission(Manifest.permission.BLUETOOTH_CONNECT)) {
             val message = if (Build.VERSION.SDK_INT >= 31) {
-                "Nadaj aplikacji uprawnienie „Urządzenia w pobliżu”, aby skanować i łączyć się z wagą."
+                str(R.string.ble_scan_need_nearby)
             } else {
-                "Nadaj aplikacji uprawnienie lokalizacji, wymagane przez Androida do skanowania BLE."
+                str(R.string.ble_scan_need_location)
             }
-            scanLastResult = "Skanowania nie uruchomiono: brak wymaganego uprawnienia."
+            scanLastResult = "Scan not started: a required permission is missing."
             publishScanSnapshot()
             diagnostics.add("BLE: $scanLastResult")
             rejectStart(message, SyncFailure.PERMISSION)
             return
         }
         if (bluetoothAdapter == null) {
-            scanLastResult = "Skanowania nie uruchomiono: brak adaptera Bluetooth."
+            scanLastResult = "Scan not started: no Bluetooth adapter."
             publishScanSnapshot()
-            diagnostics.add("BLE: ten telefon nie udostępnia adaptera Bluetooth.")
-            rejectStart("Ten telefon nie udostępnia Bluetooth LE.", SyncFailure.BLUETOOTH_OFF)
+            diagnostics.add("BLE: this phone has no Bluetooth adapter.")
+            rejectStart(str(R.string.ble_fail_no_ble), SyncFailure.BLUETOOTH_OFF)
             return
         }
         if (!bluetoothAdapter.isEnabled) {
-            scanLastResult = "Skanowania nie uruchomiono: Bluetooth jest wyłączony."
+            scanLastResult = "Scan not started: Bluetooth is off."
             publishScanSnapshot()
-            diagnostics.add("BLE: Bluetooth jest wyłączony.")
-            rejectStart("Włącz Bluetooth w ustawieniach telefonu i uruchom skanowanie ponownie.", SyncFailure.BLUETOOTH_OFF)
+            diagnostics.add("BLE: Bluetooth is off.")
+            rejectStart(str(R.string.ble_fail_bt_off), SyncFailure.BLUETOOTH_OFF)
             return
         }
         val scanner = bluetoothAdapter.bluetoothLeScanner
         if (scanner == null) {
-            scanLastResult = "Skanowania nie uruchomiono: skaner BLE jest niedostępny."
+            scanLastResult = "Scan not started: the BLE scanner is unavailable."
             publishScanSnapshot()
-            diagnostics.add("BLE: skaner Bluetooth LE jest niedostępny.")
-            rejectStart("Skanowanie Bluetooth LE jest niedostępne. Sprawdź ustawienia Bluetooth telefonu.", SyncFailure.BLUETOOTH_OFF)
+            diagnostics.add("BLE: the Bluetooth LE scanner is unavailable.")
+            rejectStart(str(R.string.ble_fail_scanner_unavailable), SyncFailure.BLUETOOTH_OFF)
             return
         }
         state = State.SCANNING
         scanMetrics.begin(System.currentTimeMillis(), SystemClock.elapsedRealtime())
         scanStartedElapsedMillis = SystemClock.elapsedRealtime()
-        scanLastResult = "Przygotowano skanowanie ${scanMode.label()}; okno 90 s."
+        scanLastResult = "Scan prepared: ${scanMode.label()}; window 90 s."
         publishScanSnapshot()
-        onStatus("Szukam wagi Withings Body Smart…")
+        onStatus(str(R.string.ble_status_searching))
         lastSaveSummary = null
         storedPayloads.clear()
         frameDecoder.reset()
         diagnostics.add(
-            "BLE: rozpoczęto skanowanie; tryb=${scanMode.label()}; start=${formatScanTime(scanMetrics.snapshot().scanStartedAtMillis)}; " +
-                "limit=${BleScanMetrics.SCAN_WINDOW_MS} ms; środowisko=$scanEnvironment; " +
+            "BLE: scan started; mode=${scanMode.label()}; start=${formatScanTime(scanMetrics.snapshot().scanStartedAtMillis)}; " +
+                "limit=${BleScanMetrics.SCAN_WINDOW_MS} ms; environment=$scanEnvironment; " +
                 "zapisana_konfiguracja_WBS13=${knownScaleStore.isWbs13Configured}",
         )
         main.postDelayed(scanTimeout, BleScanMetrics.SCAN_WINDOW_MS)
@@ -338,8 +344,8 @@ internal class ScaleBleClient(
         if (state != State.SCANNING) return
         scanMode = mode
         scanLastResult = when (mode) {
-            BleScanMode.WPP_UUID_FILTERED -> "Skanowanie WPP po zamaskowanym UUID usługi; limit 90 s."
-            BleScanMode.UNFILTERED -> "Skanowanie zapasowe bez filtra UUID ani nazwy; limit 90 s."
+            BleScanMode.WPP_UUID_FILTERED -> "WPP scan by masked service UUID; 90 s limit."
+            BleScanMode.UNFILTERED -> "Fallback scan without UUID or name filter; 90 s limit."
         }
         publishScanSnapshot()
         val callback = object : ScanCallback() {
@@ -364,15 +370,15 @@ internal class ScaleBleClient(
                     scanMetrics.recordScanFailedCallback()
                     val reason = scanErrorDescription(errorCode)
                     if (mode == BleScanMode.WPP_UUID_FILTERED && !fallbackUsed) {
-                        diagnostics.add("BLE: filtrowane skanowanie zakończone błędem $reason; uruchamiam skanowanie zapasowe.")
-                        startUnfilteredFallback("błąd filtrowanego skanowania $reason")
+                        diagnostics.add("BLE: filtered scan failed with error $reason; starting the fallback scan.")
+                        startUnfilteredFallback("filtered scan error $reason")
                     } else {
                         scanError = reason
                         stopScanning(
-                            message = "Nie można rozpocząć skanowania Bluetooth. Sprawdź, czy Bluetooth jest włączony.",
-                            result = "Skanowanie zakończone błędem Android BLE: $scanError",
+                            message = str(R.string.ble_fail_scan_start),
+                            result = "Scan failed with Android BLE error: $scanError",
                         )
-                        fail("Nie można rozpocząć skanowania Bluetooth. Sprawdź, czy Bluetooth jest włączony.", SyncFailure.BLUETOOTH_OFF)
+                        fail(str(R.string.ble_fail_scan_start), SyncFailure.BLUETOOTH_OFF)
                     }
                 }
             }
@@ -392,31 +398,31 @@ internal class ScaleBleClient(
                 main.removeCallbacks(filteredScanTimeout)
                 main.postDelayed(filteredScanTimeout, BleScanStrategy.FILTERED_SCAN_WINDOW_MS)
             }
-            diagnostics.add("BLE: rozpoczęto skanowanie ${mode.label()}.")
+            diagnostics.add("BLE: scan started ${mode.label()}.")
         } catch (_: SecurityException) {
             scanError = "SecurityException"
             stopScanning(
-                message = "Brak uprawnienia do skanowania Bluetooth.",
-                result = "Android odrzucił startScan: SecurityException.",
+                message = str(R.string.ble_fail_scan_permission),
+                result = "Android rejected startScan: SecurityException.",
             )
-            fail("Brak uprawnienia do skanowania Bluetooth.", SyncFailure.PERMISSION)
+            fail(str(R.string.ble_fail_scan_permission), SyncFailure.PERMISSION)
         } catch (_: IllegalArgumentException) {
             if (mode == BleScanMode.WPP_UUID_FILTERED && !fallbackUsed) {
-                diagnostics.add("BLE: Android odrzucił filtr UUID; uruchamiam skanowanie zapasowe.")
-                startUnfilteredFallback("filtr UUID nieobsługiwany przez skaner")
+                diagnostics.add("BLE: Android rejected the UUID filter; starting the fallback scan.")
+                startUnfilteredFallback("UUID filter not supported by the scanner")
             } else {
                 scanError = "IllegalArgumentException"
-                stopScanning(null, "Android odrzucił konfigurację skanera BLE.")
-                fail("Android odrzucił konfigurację skanera Bluetooth.")
+                stopScanning(null, "Android rejected the BLE scanner configuration.")
+                fail(str(R.string.ble_fail_scanner_config))
             }
         } catch (e: IllegalStateException) {
             if (mode == BleScanMode.WPP_UUID_FILTERED && !fallbackUsed) {
-                diagnostics.add("BLE: Android nie uruchomił filtrowanego skanowania; uruchamiam skanowanie zapasowe.")
-                startUnfilteredFallback("Android nie uruchomił filtrowanego skanowania")
+                diagnostics.add("BLE: Android did not start the filtered scan; starting the fallback scan.")
+                startUnfilteredFallback("Android did not start the filtered scan")
             } else {
                 scanError = "IllegalStateException"
-                stopScanning(null, "Android nie uruchomił skanowania BLE: IllegalStateException.")
-                fail("Bluetooth jest chwilowo zajęty. Spróbuj ponownie za chwilę.")
+                stopScanning(null, "Android did not start the BLE scan: IllegalStateException.")
+                fail(str(R.string.ble_fail_bt_busy))
             }
         }
     }
@@ -428,12 +434,12 @@ internal class ScaleBleClient(
         stopActiveScanCallback()
         val scanner = adapter?.bluetoothLeScanner
         if (scanner == null) {
-            scanError = "BluetoothLeScanner niedostępny po filtrze"
-            stopScanning("Skanowanie Bluetooth LE jest niedostępne.", "Skanowanie zapasowe nie mogło wystartować.")
+            scanError = "BluetoothLeScanner unavailable after the filter"
+            stopScanning(str(R.string.ble_fail_scanner_unavailable_short), "The fallback scan could not start.")
             return
         }
-        diagnostics.add("BLE: skan filtrowany nie wykrył WBS13; tryb zapasowy bez filtra ($reason).")
-        onStatus("Nie znaleziono wagi po UUID. Szukam dalej bez filtra…")
+        diagnostics.add("BLE: filtered scan did not find a WBS13; unfiltered fallback mode ($reason).")
+        onStatus(str(R.string.ble_status_not_found_uuid))
         startScanner(scanner, BleScanMode.UNFILTERED)
     }
 
@@ -462,10 +468,10 @@ internal class ScaleBleClient(
         val wasScanning = state == State.SCANNING
         retryScanRunnable?.let(main::removeCallbacks)
         retryScanRunnable = null
-        stopScanning(null, if (wasScanning) "Skanowanie zatrzymano ręcznie." else null)
+        stopScanning(null, if (wasScanning) "Scan stopped manually." else null)
         closeGatt()
         state = State.IDLE
-        if (wasActive) reportFinished(false, "Synchronizację zatrzymano.")
+        if (wasActive) reportFinished(false, str(R.string.ble_status_sync_stopped))
     }
 
     /** Serialized with every other entry point on the main thread; later calls become no-ops. */
@@ -503,7 +509,7 @@ internal class ScaleBleClient(
         val serviceData = record?.serviceData.orEmpty().mapKeys { it.key.uuid.toString().lowercase(Locale.ROOT) }
         val manufacturerIds = record?.manufacturerSpecificData.orEmptyIds()
         val identity = WppAdvertisementMatcher.classify(serviceUuids, serviceData)
-        val address = try { device.address } catch (_: SecurityException) { "adres-niedostępny-${result.timestampNanos}" }
+        val address = try { device.address } catch (_: SecurityException) { "address-unavailable-${result.timestampNanos}" }
         scanMetrics.recordDevice(address, identity.kind)
         if (identity.kind == AdvertisementKind.OTHER) {
             publishScanSnapshot()
@@ -525,7 +531,7 @@ internal class ScaleBleClient(
         val previous = scanDevices[address]
         val merged = if (previous == null) observation else previous.copy(
             name = observation.name ?: previous.name,
-            addressType = observation.addressType.takeUnless { it.startsWith("niedostępny") } ?: previous.addressType,
+            addressType = observation.addressType.takeUnless { it.startsWith("unavailable") } ?: previous.addressType,
             rssi = observation.rssi,
             serviceUuids = (previous.serviceUuids + observation.serviceUuids).distinct().sorted(),
             manufacturerIds = (previous.manufacturerIds + observation.manufacturerIds).distinct().sorted(),
@@ -542,15 +548,15 @@ internal class ScaleBleClient(
 
         if (!identity.hasSupportedWbs13GattService) return
         knownScaleStore.rememberWbs13()
-        stopScanning(null, "WBS13/WPP wykryto; rozpoczęto połączenie GATT z bieżącej reklamy.")
-        diagnostics.add("BLE: rozpoznano WBS13 na podstawie UUID usługi WPP; nawiązuję GATT.")
-        onStatus("Wykryto wagę. Nawiązuję połączenie…")
+        stopScanning(null, "WBS13/WPP detected; GATT connection started from the current advertisement.")
+        diagnostics.add("BLE: WBS13 recognized by the WPP service UUID; connecting GATT.")
+        onStatus(str(R.string.ble_status_found))
         connect(device)
     }
 
     private fun connect(device: BluetoothDevice) {
         if (!hasPermission(Manifest.permission.BLUETOOTH_CONNECT)) {
-            rejectStart("Zezwól aplikacji na łączenie z urządzeniami Bluetooth.", SyncFailure.PERMISSION)
+            rejectStart(str(R.string.ble_fail_connect_permission), SyncFailure.PERMISSION)
             return
         }
         state = State.CONNECTING
@@ -566,11 +572,11 @@ internal class ScaleBleClient(
                 @Suppress("DEPRECATION")
                 device.connectGatt(appContext, false, createGattCallback(session))
             }
-            if (gatt == null) return fail("Android nie uruchomił połączenia GATT.", SyncFailure.DISCONNECTED)
+            if (gatt == null) return fail(str(R.string.ble_fail_gatt_not_started), SyncFailure.DISCONNECTED)
             armTimeout()
-            diagnostics.add("BLE: rozpoczęto połączenie GATT.")
+            diagnostics.add("BLE: GATT connection started.")
         } catch (_: SecurityException) {
-            fail("Android nie zezwolił na połączenie Bluetooth.", SyncFailure.PERMISSION)
+            fail(str(R.string.ble_fail_connect_denied), SyncFailure.PERMISSION)
         }
     }
 
@@ -583,7 +589,7 @@ internal class ScaleBleClient(
                         closeDetachedGatt(g)
                         return@post
                     }
-                    diagnostics.add("BLE: callback połączenia GATT nieudany; status=$status ($statusName); newState=$newState; etap=$gattStage.")
+                    diagnostics.add("BLE: GATT connection callback failed; status=$status ($statusName); newState=$newState; stage=$gattStage.")
                     backgroundEvent("BG_GATT_CONNECTION_FAILED", "status=$status; classification=$statusName; newState=$newState; stage=$gattStage")
                     GattRecoveryPolicy.handleConnectionFailure(
                         status = status,
@@ -592,8 +598,8 @@ internal class ScaleBleClient(
                         rescan = {
                             gattRetryCount++
                             state = State.IDLE
-                            diagnostics.add("BLE: przejściowy błąd GATT $status ($statusName); zamknięto sesję i ponawiam skanowanie jeden raz.")
-                            onStatus("Połączenie Bluetooth przerwano. Ponownie wykrywam wagę przed próbą połączenia…")
+                            diagnostics.add("BLE: transient GATT error $status ($statusName); session closed, scanning again once.")
+                            onStatus(str(R.string.ble_status_reconnecting))
                             val retry = Runnable {
                                 retryScanRunnable = null
                                 if (state == State.IDLE) startScanInternal()
@@ -603,9 +609,9 @@ internal class ScaleBleClient(
                         },
                         fail = {
                             fail(if (GattRecoveryPolicy.isTransient(status)) {
-                                "Połączenie Bluetooth nie powiodło się po ograniczonym ponowieniu ($status: $statusName). Uruchom synchronizację ponownie."
+                                str(R.string.ble_fail_gatt_retry, status, statusName)
                             } else {
-                                "Nie udało się połączyć z wagą (GATT $status)."
+                                str(R.string.ble_fail_gatt, status)
                             }, if (GattRecoveryPolicy.isTransient(status)) SyncFailure.TIMEOUT else SyncFailure.DISCONNECTED)
                         },
                     )
@@ -618,7 +624,7 @@ internal class ScaleBleClient(
                     cancelTimeout()
                     gattStage = "GATT_CONNECTED"
                     backgroundEvent("BG_GATT_CONNECTED", "session=$session; status=GATT_SUCCESS")
-                    onStatus("Połączono. Przygotowuję kanał odczytu…")
+                    onStatus(str(R.string.ble_status_connected))
                     val requested = try {
                         if (Build.VERSION.SDK_INT >= 21) {
                             gattStage = "MTU_REQUEST"
@@ -630,14 +636,14 @@ internal class ScaleBleClient(
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                 main.post {
                     if (!isCurrentGatt(g, session)) return@post
-                    diagnostics.add("BLE: callback rozłączenia GATT; status=$status (${GattRecoveryPolicy.connectionStatusName(status)}); etap=$gattStage.")
+                    diagnostics.add("BLE: GATT disconnect callback; status=$status (${GattRecoveryPolicy.connectionStatusName(status)}); stage=$gattStage.")
                     backgroundEvent("BG_GATT_DISCONNECTED", "status=$status; stage=$gattStage")
                     if (state == State.SAVING) {
                         // The local save keeps running; it reports the result when it finishes.
-                        diagnostics.add("BLE: rozłączono podczas zapisu lokalnego; zapis jest kontynuowany.")
+                        diagnostics.add("BLE: disconnected while saving locally; the save continues.")
                         closeGatt()
                     } else if (state !in setOf(State.COMPLETE, State.FAILED, State.IDLE)) {
-                        fail("Połączenie z wagą zostało przerwane.", SyncFailure.DISCONNECTED)
+                        fail(str(R.string.ble_fail_connection_lost), SyncFailure.DISCONNECTED)
                     }
                 }
             }
@@ -654,13 +660,13 @@ internal class ScaleBleClient(
         override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
             main.post {
                 if (!isCurrentGatt(g, session)) return@post
-                diagnostics.add("BLE: callback odkrywania usług; status=$status (${GattRecoveryPolicy.connectionStatusName(status)}).")
-                if (status != BluetoothGatt.GATT_SUCCESS) return@post fail("Nie udało się odczytać usług wagi (GATT $status).", SyncFailure.DISCONNECTED)
+                diagnostics.add("BLE: service discovery callback; status=$status (${GattRecoveryPolicy.connectionStatusName(status)}).")
+                if (status != BluetoothGatt.GATT_SUCCESS) return@post fail(str(R.string.ble_fail_services, status), SyncFailure.DISCONNECTED)
                 val targetService = g.services.firstOrNull { Wpp.isScaleServiceUuid(it.uuid.toString()) }
                 val target = targetService?.characteristics?.firstOrNull {
                     it.uuid.toString().startsWith("00000024-5749-5448-0010-", ignoreCase = true)
                 }
-                if (target == null) return@post fail("Waga nie udostępniła kanału WPP.", SyncFailure.PROTOCOL)
+                if (target == null) return@post fail(str(R.string.ble_fail_no_wpp), SyncFailure.PROTOCOL)
                 characteristic = target
                 enableNotifications(g, target, session)
             }
@@ -675,12 +681,12 @@ internal class ScaleBleClient(
                 if (status == BluetoothGatt.GATT_INSUFFICIENT_AUTHENTICATION || status == BluetoothGatt.GATT_INSUFFICIENT_ENCRYPTION) {
                     requestBond(g, session)
                 } else if (status != BluetoothGatt.GATT_SUCCESS) {
-                    fail("Waga odrzuciła zapis CCCD (GATT $status: ${GattRecoveryPolicy.descriptorStatusName(status)}).")
+                    fail(str(R.string.ble_fail_cccd_rejected, status, GattRecoveryPolicy.descriptorStatusName(status)))
                 } else {
                     gattStage = "WPP_PROBE"
                     diagnostics.add("BLE: CCCD zapisany; powiadomienia zdalne aktywne.")
                     state = State.WAIT_PROBE
-                    onStatus("Połączono z wagą. Sprawdzam dostępne pomiary…")
+                    onStatus(str(R.string.ble_status_checking))
                     send(Wpp.probeFrame())
                 }
             }
@@ -713,15 +719,15 @@ internal class ScaleBleClient(
         gattStage = "SERVICE_DISCOVERY_START"
         try {
             if (!g.discoverServices()) {
-                diagnostics.add("BLE: Android odrzucił rozpoczęcie discoverServices().")
-                fail("Android nie rozpoczął wyszukiwania usług wagi.")
+                diagnostics.add("BLE: Android rejected the start of discoverServices().")
+                fail(str(R.string.ble_fail_discover))
             } else {
-                diagnostics.add("BLE: rozpoczęto discoverServices().")
+                diagnostics.add("BLE: discoverServices() started.")
                 gattStage = "SERVICE_DISCOVERY_CALLBACK"
                 armTimeout()
             }
         } catch (_: SecurityException) {
-            fail("Brak uprawnienia do odczytu usług Bluetooth.")
+            fail(str(R.string.ble_fail_services_permission))
         }
     }
 
@@ -729,19 +735,19 @@ internal class ScaleBleClient(
         if (!isCurrentGatt(g, session)) return
         val notify = c.properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY != 0
         if (!notify) {
-            diagnostics.add("BLE: wybrana charakterystyka WPP nie ma PROPERTY_NOTIFY.")
-            return fail("Kanał WPP wagi nie obsługuje powiadomień.")
+            diagnostics.add("BLE: the selected WPP characteristic has no PROPERTY_NOTIFY.")
+            return fail(str(R.string.ble_fail_no_notify))
         }
         try {
             gattStage = "LOCAL_NOTIFICATION_REGISTRATION"
             val localNotificationsEnabled = g.setCharacteristicNotification(c, true)
             diagnostics.add("BLE: setCharacteristicNotification(enabled=true)=${if (localNotificationsEnabled) "true" else "false"}.")
             backgroundEvent("BG_GATT_LOCAL_NOTIFICATIONS", "accepted=$localNotificationsEnabled")
-            if (!localNotificationsEnabled) return fail("Android nie włączył lokalnych powiadomień Bluetooth.")
+            if (!localNotificationsEnabled) return fail(str(R.string.ble_fail_local_notify))
             val descriptor = c.getDescriptor(CCCD_UUID)
             if (descriptor == null) {
-                diagnostics.add("BLE: brak CCCD (0x2902) na kanale WPP.")
-                return fail("Waga nie udostępniła deskryptora CCCD (0x2902).")
+                diagnostics.add("BLE: no CCCD (0x2902) on the WPP channel.")
+                return fail(str(R.string.ble_fail_no_cccd))
             }
             state = State.SUBSCRIBING
             gattStage = "CCCD_WRITE_START"
@@ -750,7 +756,7 @@ internal class ScaleBleClient(
                 val accepted = platformStatus == BluetoothStatusCodes.SUCCESS
                 diagnostics.add("BLE: CCCD write start API 33+; Android status=$platformStatus; accepted=$accepted.")
                 backgroundEvent("BG_GATT_CCCD_START", "api=33+; platformStatus=$platformStatus; accepted=$accepted")
-                if (!accepted) return fail("Android odrzucił rozpoczęcie zapisu CCCD (kod $platformStatus).")
+                if (!accepted) return fail(str(R.string.ble_fail_cccd_start_code, platformStatus))
                 gattStage = "CCCD_WRITE_CALLBACK"
                 armTimeout()
             } else {
@@ -760,52 +766,52 @@ internal class ScaleBleClient(
                 val accepted = g.writeDescriptor(descriptor)
                 diagnostics.add("BLE: CCCD write start legacy; accepted=$accepted.")
                 backgroundEvent("BG_GATT_CCCD_START", "api=legacy; accepted=$accepted")
-                if (!accepted) return fail("Android odrzucił rozpoczęcie zapisu CCCD.")
+                if (!accepted) return fail(str(R.string.ble_fail_cccd_start))
                 gattStage = "CCCD_WRITE_CALLBACK"
                 armTimeout()
             }
         } catch (_: SecurityException) {
-            fail("Brak uprawnienia do konfiguracji kanału Bluetooth.")
+            fail(str(R.string.ble_fail_channel_permission))
         }
     }
 
     private fun retryNotificationSetup(session: Long) {
         if (activeGattSession != session) return
         val current = gatt ?: return
-        val c = characteristic ?: return fail("Nie można wznowić kanału Bluetooth.")
+        val c = characteristic ?: return fail(str(R.string.ble_fail_resume_channel))
         enableNotifications(current, c, session)
     }
 
     private fun requestBond(current: BluetoothGatt, session: Long) {
         if (!isCurrentGatt(current, session)) return
         val device = current.device
-        if (device == null) return fail("Nie można rozpocząć parowania z wagą.")
+        if (device == null) return fail(str(R.string.ble_fail_pairing_start))
         if (Build.VERSION.SDK_INT >= 31 &&
             ContextCompat.checkSelfPermission(appContext, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
-        ) return fail("Brak uprawnienia do parowania Bluetooth.")
+        ) return fail(str(R.string.ble_fail_pairing_permission))
         // The permission can be revoked between the check above and this read.
         val bondState = try {
             device.bondState
         } catch (_: SecurityException) {
-            return fail("Brak uprawnienia do parowania Bluetooth.", SyncFailure.PERMISSION)
+            return fail(str(R.string.ble_fail_pairing_permission), SyncFailure.PERMISSION)
         }
-        if (bondState == BluetoothDevice.BOND_BONDED) return fail("Waga odrzuciła zabezpieczony kanał Bluetooth.", SyncFailure.PAIRING_FAILED)
+        if (bondState == BluetoothDevice.BOND_BONDED) return fail(str(R.string.ble_fail_secure_rejected), SyncFailure.PAIRING_FAILED)
         if (waitingForBond) return
         waitingForBond = true
         cancelTimeout()
         main.removeCallbacks(bondTimeout)
         main.postDelayed(bondTimeout, BOND_TIMEOUT_MS)
         onPhase(SyncPhase.PAIRING, SyncFailure.NONE)
-        onStatus("Potwierdź kod parowania wyświetlony na wadze w systemowym oknie Androida.")
-        diagnostics.add("BLE: urządzenie wymaga parowania; przekazano je systemowemu oknu Androida.")
+        onStatus(str(R.string.ble_status_confirm_pairing))
+        diagnostics.add("BLE: the device requires pairing; handed over to the Android system dialog.")
         try {
             if (device.bondState == BluetoothDevice.BOND_BONDING) {
-                diagnostics.add("BLE: parowanie już trwa; czekam na wynik.")
+                diagnostics.add("BLE: pairing already in progress; waiting for the result.")
                 return
             }
-            if (!device.createBond()) fail("Nie można rozpocząć parowania z wagą.", SyncFailure.PAIRING_FAILED)
+            if (!device.createBond()) fail(str(R.string.ble_fail_pairing_start), SyncFailure.PAIRING_FAILED)
         } catch (_: SecurityException) {
-            fail("Android nie zezwolił na parowanie z wagą.", SyncFailure.PERMISSION)
+            fail(str(R.string.ble_fail_pairing_denied), SyncFailure.PERMISSION)
         }
     }
 
@@ -818,14 +824,14 @@ internal class ScaleBleClient(
         try {
             characteristic = null
             if (current.discoverServices()) {
-                diagnostics.add("BLE: ponowne odkrywanie usług po sparowaniu.")
+                diagnostics.add("BLE: rediscovering services after pairing.")
                 armTimeout()
             } else {
                 characteristic = previous
                 retryNotificationSetup(session)
             }
         } catch (_: SecurityException) {
-            fail("Brak uprawnienia do odczytu usług Bluetooth.", SyncFailure.PERMISSION)
+            fail(str(R.string.ble_fail_services_permission), SyncFailure.PERMISSION)
         }
     }
 
@@ -846,7 +852,7 @@ internal class ScaleBleClient(
         try {
             frameDecoder.feed(bytes).forEach(::handleFrame)
         } catch (_: IllegalArgumentException) {
-            fail("Otrzymano nieprawidłową odpowiedź z wagi.", SyncFailure.PROTOCOL)
+            fail(str(R.string.ble_fail_bad_response), SyncFailure.PROTOCOL)
         }
     }
 
@@ -854,17 +860,17 @@ internal class ScaleBleClient(
         cancelTimeout()
         val command = Wpp.baseCommand(frame.command)
         val objects = runCatching { Wpp.parseTlvs(frame.payload) }.getOrElse {
-            return fail("Otrzymano uszkodzony pakiet z wagi.", SyncFailure.PROTOCOL)
+            return fail(str(R.string.ble_fail_bad_packet), SyncFailure.PROTOCOL)
         }
         if (command == Wpp.CMD_ERROR) return handleProtocolError(objects)
         when (state) {
             State.WAIT_PROBE -> {
-                if (command != Wpp.CMD_PROBE_CHALLENGE) return fail("Waga nie rozpoczęła uwierzytelniania WPP.", SyncFailure.PROTOCOL)
+                if (command != Wpp.CMD_PROBE_CHALLENGE) return fail(str(R.string.ble_fail_no_auth_start), SyncFailure.PROTOCOL)
                 val challengeTlv = objects.firstOrNull { it.type == Wpp.T_PROBE_CHALLENGE }
-                    ?: return fail("Odpowiedź wagi nie zawierała challenge.", SyncFailure.PROTOCOL)
-                val parsed = parseChallenge(challengeTlv.value) ?: return fail("Nie można odczytać challenge wagi.", SyncFailure.PROTOCOL)
+                    ?: return fail(str(R.string.ble_fail_no_challenge), SyncFailure.PROTOCOL)
+                val parsed = parseChallenge(challengeTlv.value) ?: return fail(str(R.string.ble_fail_bad_challenge), SyncFailure.PROTOCOL)
                 state = State.WAIT_AUTH
-                onStatus("Uwierzytelniam połączenie…")
+                onStatus(str(R.string.ble_status_authenticating))
                 val authSession = activeGattSession
                 armTimeout()
                 scope.launch {
@@ -875,18 +881,18 @@ internal class ScaleBleClient(
                         return@launch
                     }
                     val response = try { Wpp.answerChallenge(parsed.first, parsed.second, kl) } finally { kl.fill('\u0000') }
-                    diagnostics.add("BLE: wysłano odpowiedź challenge; klucz nie trafia do dziennika.")
+                    diagnostics.add("BLE: challenge response sent; the key is never written to the log.")
                     send(response)
                     armTimeout()
                 }
                 return
             }
             State.WAIT_AUTH -> {
-                if (command != Wpp.CMD_PROBE) return fail("Waga nie potwierdziła uwierzytelnienia.", SyncFailure.AUTH_REJECTED)
+                if (command != Wpp.CMD_PROBE) return fail(str(R.string.ble_fail_auth_not_confirmed), SyncFailure.AUTH_REJECTED)
                 state = State.WAIT_TIME
-                diagnostics.add("BLE: uwierzytelnienie zakończone powodzeniem.")
+                diagnostics.add("BLE: authentication succeeded.")
                 backgroundEvent("BG_WPP_AUTH_SUCCESS", "status=authenticated")
-                onStatus("Uwierzytelniono. Odczytuję zapisane pomiary…")
+                onStatus(str(R.string.ble_status_authenticated))
                 send(Wpp.timeSetFrame(System.currentTimeMillis() / 1000L))
             }
             State.WAIT_TIME -> {
@@ -896,14 +902,14 @@ internal class ScaleBleClient(
             State.WAIT_CONNECT_REASON -> {
                 val reason = objects.firstOrNull { it.type == Wpp.T_CONNECT_REASON }?.value
                 val label = reason?.takeIf { it.size >= 2 }?.let { Wpp.readU16(it, 0) }
-                diagnostics.add("BLE: typ połączenia wagi: ${when (label) { 1 -> "przycisk"; 2 -> "ważenie"; else -> "niepodany" }}.")
+                diagnostics.add("BLE: scale connection type: ${when (label) { 1 -> "button"; 2 -> "weigh-in"; else -> "not provided" }}.")
                 state = State.WAIT_STORED_STATUS
                 send(Wpp.storedActionFrame(0))
             }
             State.WAIT_STORED_STATUS -> {
                 val status = objects.firstOrNull { it.type == Wpp.T_STORED_STATUS }?.value
                 val count = status?.takeIf { it.size >= 7 }?.let { Wpp.readU16(it, 0).toShort().toInt() }
-                if (count != null) diagnostics.add("BLE: waga zgłasza $count zapisanych pomiarów.")
+                if (count != null) diagnostics.add("BLE: the scale reports $count stored measurements.")
                 storedPayloads.clear()
                 state = State.WAIT_STORED_LIST
                 send(Wpp.storedActionFrame(1))
@@ -912,19 +918,19 @@ internal class ScaleBleClient(
                 storedPayloads += frame.payload.copyOf()
                 if (objects.any { it.type == Wpp.T_NULL }) {
                     val parsed = runCatching { WppMeasurementParser.parsePayloads(storedPayloads) }
-                        .getOrElse { return fail("Nie można bezpiecznie odczytać listy pomiarów.") }
-                    if (!parsed.endedWithNull) return fail("Lista pomiarów nie została poprawnie zakończona.")
+                        .getOrElse { return fail(str(R.string.ble_fail_list_unsafe)) }
+                    if (!parsed.endedWithNull) return fail(str(R.string.ble_fail_list_unterminated))
                     backgroundEvent("BG_MEASUREMENTS_READ", "records=${parsed.records.size}; terminator=valid")
                     state = State.SAVING
-                    onStatus("Znaleziono ${parsed.records.size} zapisanych pomiarów. Zapisuję lokalnie…")
+                    onStatus(str(R.string.ble_status_found_records, parsed.records.size))
                     startLocalSave(parsed.records)
                 }
             }
             State.WAIT_SYNC_ACK -> {
                 // WPP replies are matched by the active request state; the reply frame command is not stable.
                 state = State.COMPLETE
-                diagnostics.add("BLE: waga potwierdziła koniec sesji odczytu.")
-                onStatus("Odczyt zakończony. Możesz sprawdzić historię i status eksportu.")
+                diagnostics.add("BLE: the scale confirmed the end of the read session.")
+                onStatus(str(R.string.ble_status_read_done))
                 deliverSavedResult()
                 closeGatt()
                 reportFinished(true, null)
@@ -959,9 +965,9 @@ internal class ScaleBleClient(
                     "matched=${saved.recordsMatchedToProfile}; unmappedSourceIds=${saved.recordsWithUnmappedSourceId}; " +
                         "guest=${saved.guestRecords}; missingUserId=${saved.recordsWithoutUserId}",
                 )
-                diagnostics.add("BLE: zapis lokalny — nowe: ${saved.inserted}, duplikaty: ${saved.duplicates}.")
+                diagnostics.add("BLE: local save — new: ${saved.inserted}, duplicates: ${saved.duplicates}.")
                 diagnostics.add(
-                    "WPP profile IDs: rekordy_z_waznym_ID=${saved.recordsWithAnyValidUserId}; " +
+                    "WPP profile IDs: records_with_valid_ID=${saved.recordsWithAnyValidUserId}; " +
                         "rozne_ID_z_wagi=${saved.distinctScaleUserIds}; rekordy_z_jednym_ID=${saved.recordsWithSourceUserId}; " +
                         "dopasowane_do_profilu=${saved.recordsMatchedToProfile}; goscie=${saved.guestRecords}; " +
                         "brak_ID=${saved.recordsWithoutUserId}; niejednoznaczne=${saved.ambiguousUserRecords}; " +
@@ -977,7 +983,7 @@ internal class ScaleBleClient(
                 } else {
                     // The link dropped while saving; the data is safe locally, so the sync counts as successful.
                     state = State.COMPLETE
-                    onStatus("Odczyt zakończony. Możesz sprawdzić historię i status eksportu.")
+                    onStatus(str(R.string.ble_status_read_done))
                     reportFinished(true, null)
                 }
             } catch (e: CancellationException) {
@@ -985,7 +991,7 @@ internal class ScaleBleClient(
             } catch (_: Exception) {
                 main.removeCallbacks(saveTimeout)
                 if (state == State.SAVING) {
-                    fail("Nie udało się zapisać pomiarów lokalnie. Dane na wadze pozostają bez zmian.", SyncFailure.SAVE_FAILED)
+                    fail(str(R.string.ble_fail_save), SyncFailure.SAVE_FAILED)
                 }
             }
         }
@@ -1005,22 +1011,23 @@ internal class ScaleBleClient(
         } catch (e: CancellationException) {
             throw e
         } catch (e: KlStoreFailure) {
-            diagnostics.add("KL: etap=${e.stage.name}; wyjątek=${e.exceptionType ?: e.javaClass.simpleName}")
+            diagnostics.add("KL: stage=${e.stage.name}; exception=${e.exceptionType ?: e.javaClass.simpleName}")
             val reason = when (e.stage) {
                 KlStoreStage.NOT_SAVED -> SyncFailure.KL_MISSING
                 else -> SyncFailure.KL_UNREADABLE
             }
-            fail("Nie można odczytać KL: ${when (e.stage) {
-                KlStoreStage.NOT_SAVED -> "klucz nie został zapisany."
-                KlStoreStage.KEYSTORE_KEY_MISSING -> "brakuje klucza Android Keystore."
-                KlStoreStage.KEYSTORE_KEY_UNAVAILABLE -> "klucz Android Keystore jest niedostępny lub unieważniony."
-                KlStoreStage.INVALID_FORMAT -> "zapisany klucz ma nieprawidłowy format."
-                else -> "odszyfrowanie nie powiodło się (${e.exceptionType ?: e.javaClass.simpleName})."
-            }} Wprowadź KL ponownie tylko wtedy, gdy jest brakujący lub uszkodzony.", reason)
+            val detail = when (e.stage) {
+                KlStoreStage.NOT_SAVED -> str(R.string.ble_kl_not_saved)
+                KlStoreStage.KEYSTORE_KEY_MISSING -> str(R.string.ble_kl_keystore_missing)
+                KlStoreStage.KEYSTORE_KEY_UNAVAILABLE -> str(R.string.ble_kl_keystore_unavailable)
+                KlStoreStage.INVALID_FORMAT -> str(R.string.ble_kl_invalid_format)
+                else -> str(R.string.ble_kl_decrypt_failed, e.exceptionType ?: e.javaClass.simpleName)
+            }
+            fail(str(R.string.ble_fail_kl_unreadable, detail), reason)
             null
         } catch (e: Exception) {
-            diagnostics.add("KL: etap=READ_FAILED; wyjątek=${e.javaClass.simpleName}")
-            fail("Odczyt KL nie powiódł się (${e.javaClass.simpleName}).", SyncFailure.KL_UNREADABLE)
+            diagnostics.add("KL: stage=READ_FAILED; exception=${e.javaClass.simpleName}")
+            fail(str(R.string.ble_fail_kl_read, e.javaClass.simpleName), SyncFailure.KL_UNREADABLE)
             null
         }
     }
@@ -1046,11 +1053,11 @@ internal class ScaleBleClient(
             else -> SyncFailure.PROTOCOL
         }
         val reason = when (code) {
-            -6 -> "Klucz KL nie pasuje do wagi. Sprawdź go w ustawieniach."
-            -5 -> "Waga odrzuciła uwierzytelnienie. Sprawdź konfigurację klucza i parowanie Bluetooth."
-            else -> "Waga odrzuciła żądanie odczytu. Spróbuj ponownie po kolejnym ważeniu."
+            -6 -> str(R.string.ble_fail_kl_mismatch)
+            -5 -> str(R.string.ble_fail_auth_rejected)
+            else -> str(R.string.ble_fail_request_rejected)
         }
-        diagnostics.add("BLE: waga odrzuciła żądanie protokołu (kod ${code ?: "nieznany"}).")
+        diagnostics.add("BLE: the scale rejected the protocol request (code ${code ?: "unknown"}).")
         fail(reason, failure)
     }
 
@@ -1067,8 +1074,8 @@ internal class ScaleBleClient(
     }.getOrNull()
 
     private fun send(bytes: ByteArray) {
-        val c = characteristic ?: return fail("Brak kanału komunikacji z wagą.", SyncFailure.DISCONNECTED)
-        val current = gatt ?: return fail("Połączenie z wagą jest zamknięte.", SyncFailure.DISCONNECTED)
+        val c = characteristic ?: return fail(str(R.string.ble_fail_no_channel), SyncFailure.DISCONNECTED)
+        val current = gatt ?: return fail(str(R.string.ble_fail_conn_closed), SyncFailure.DISCONNECTED)
         tx = bytes
         txOffset = 0
         writeAttempts = 0
@@ -1097,11 +1104,11 @@ internal class ScaleBleClient(
                 if (WriteRetryPolicy.shouldRetry(result, writeAttempts)) {
                     val delay = WriteRetryPolicy.delayMillis(writeAttempts)
                     writeAttempts++
-                    diagnostics.add("BLE: zapis odrzucony (status=$result); ponowienie $writeAttempts/${WriteRetryPolicy.MAX_ATTEMPTS}.")
+                    diagnostics.add("BLE: write rejected (status=$result); retry $writeAttempts/${WriteRetryPolicy.MAX_ATTEMPTS}.")
                     main.postDelayed({ if (gatt === current) writeNextFragment(current, c) }, delay)
                     return
                 }
-                return fail("Nie udało się wysłać żądania do wagi.", SyncFailure.PROTOCOL)
+                return fail(str(R.string.ble_fail_send), SyncFailure.PROTOCOL)
             }
             writeAttempts = 0
             txOffset = end
@@ -1109,7 +1116,7 @@ internal class ScaleBleClient(
                 if (gatt === current) writeNextFragment(current, c)
             }, WRITE_GAP_MS)
         } catch (_: SecurityException) {
-            fail("Brak uprawnienia do zapisu Bluetooth.", SyncFailure.PERMISSION)
+            fail(str(R.string.ble_fail_write_permission), SyncFailure.PERMISSION)
         }
     }
 
@@ -1129,7 +1136,7 @@ internal class ScaleBleClient(
         if (wasScanning) state = State.IDLE
         if (wasScanning) {
             scanMetrics.finish(System.currentTimeMillis(), SystemClock.elapsedRealtime())
-            scanLastResult = result ?: message ?: "Skanowanie zatrzymano."
+            scanLastResult = result ?: message ?: "Scan stopped."
             diagnostics.add(scanEndDiagnostic())
             publishScanSnapshot()
             if (message != null) onStatus(message)
@@ -1155,42 +1162,42 @@ internal class ScaleBleClient(
     private fun scanCountsSummary(): String {
         val metrics = scanMetrics.snapshot()
         return "callbacks=${metrics.callbackCount} (pojedyncze=${metrics.singleResultCallbackCount}, " +
-            "batch=${metrics.batchCallbackCount}, wyników_batch=${metrics.batchResultCount}, " +
-            "błędy=${metrics.scanFailedCallbackCount}), wyniki=${metrics.scanResultCount}, " +
-            "urządzenia=${metrics.allDetectedDevices}, WPP/Withings=${metrics.recognizedWithingsDevices}, " +
+            "batch=${metrics.batchCallbackCount}, batch_results=${metrics.batchResultCount}, " +
+            "errors=${metrics.scanFailedCallbackCount}), results=${metrics.scanResultCount}, " +
+            "devices=${metrics.allDetectedDevices}, WPP/Withings=${metrics.recognizedWithingsDevices}, " +
             "WBS13=${metrics.recognizedWbs13Devices}"
     }
 
     private fun scanEndDiagnostic(): String {
         val metrics = scanMetrics.snapshot()
-        return "BLE: koniec skanowania; start=${formatScanTime(metrics.scanStartedAtMillis)}; " +
+        return "BLE: scan ended; start=${formatScanTime(metrics.scanStartedAtMillis)}; " +
             "koniec=${formatScanTime(metrics.scanEndedAtMillis)}; czas=${metrics.scanDurationMillis ?: 0} ms; " +
             "tryb=${scanMode.label()}; fallback=$fallbackUsed; ${scanCountsSummary()}; wynik=$scanLastResult"
     }
 
     private fun formatScanTime(epochMillis: Long?): String = epochMillis?.let {
         SCAN_TIME_FORMAT.format(Instant.ofEpochMilli(it))
-    } ?: "brak"
+    } ?: "none"
 
     private fun scanEnvironmentDescription(bluetoothAdapter: BluetoothAdapter?): String {
         val bluetoothState = try {
             when {
-                bluetoothAdapter == null -> "brak adaptera"
-                bluetoothAdapter.isEnabled -> "włączony"
-                else -> "wyłączony"
+                bluetoothAdapter == null -> "no adapter"
+                bluetoothAdapter.isEnabled -> "on"
+                else -> "off"
             }
         } catch (_: SecurityException) {
-            "brak dostępu do stanu (BLUETOOTH_CONNECT)"
+            "no access to the state (BLUETOOTH_CONNECT)"
         }
         val permissionState = if (Build.VERSION.SDK_INT >= 31) {
             "BLUETOOTH_SCAN=${runtimePermission(Manifest.permission.BLUETOOTH_SCAN)}, " +
-                "BLUETOOTH_CONNECT=${runtimePermission(Manifest.permission.BLUETOOTH_CONNECT)}, neverForLocation=ustawione"
+                "BLUETOOTH_CONNECT=${runtimePermission(Manifest.permission.BLUETOOTH_CONNECT)}, neverForLocation=set"
         } else {
             val locationManager = appContext.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
-            val locationEnabled = try { locationManager?.isLocationEnabled?.toString() ?: "niedostępne" }
-                catch (_: Exception) { "niedostępne" }
+            val locationEnabled = try { locationManager?.isLocationEnabled?.toString() ?: "unavailable" }
+                catch (_: Exception) { "unavailable" }
             "ACCESS_FINE_LOCATION=${runtimePermission(Manifest.permission.ACCESS_FINE_LOCATION)}, " +
-                "usługi_lokalizacji=$locationEnabled"
+                "location_services=$locationEnabled"
         }
         return "Android API ${Build.VERSION.SDK_INT}; Bluetooth=$bluetoothState; $permissionState"
     }
@@ -1199,7 +1206,7 @@ internal class ScaleBleClient(
         if (ContextCompat.checkSelfPermission(appContext, permission) == PackageManager.PERMISSION_GRANTED) "granted" else "denied"
 
     private fun deviceAddressType(device: BluetoothDevice): String {
-        if (Build.VERSION.SDK_INT < 35) return "niedostępny w Android API ${Build.VERSION.SDK_INT}"
+        if (Build.VERSION.SDK_INT < 35) return "unavailable on Android API ${Build.VERSION.SDK_INT}"
         return try {
             when (device.addressType) {
                 BluetoothDevice.ADDRESS_TYPE_PUBLIC -> "public"
@@ -1208,7 +1215,7 @@ internal class ScaleBleClient(
                 else -> "unknown"
             }
         } catch (_: SecurityException) {
-            "niedostępny (brak BLUETOOTH_CONNECT)"
+            "unavailable (no BLUETOOTH_CONNECT)"
         }
     }
 
@@ -1229,11 +1236,11 @@ internal class ScaleBleClient(
         if (state == State.FAILED || state == State.COMPLETE) return
         if (state == State.WAIT_SYNC_ACK && lastSaveSummary != null) {
             // Everything was saved locally; only the final acknowledgement is missing. That is not a failed sync.
-            diagnostics.add("BLE: brak potwierdzenia końca sesji ($message), ale pomiary zapisano lokalnie.")
+            diagnostics.add("BLE: no confirmation of the session end ($message), but the measurements were saved locally.")
             cancelTimeout()
             deliverSavedResult()
             state = State.COMPLETE
-            onStatus("Odczyt zakończony. Możesz sprawdzić historię i status eksportu.")
+            onStatus(str(R.string.ble_status_read_done))
             closeGatt()
             reportFinished(true, null)
             return
@@ -1323,13 +1330,13 @@ private fun strongerKind(first: AdvertisementKind, second: AdvertisementKind): A
 
 private fun BleScanDeviceReport.toDiagnosticLine(): String = buildString {
     append("BLE device: ")
-    append("name=").append(name?.let { "\"$it\"" } ?: "(brak)")
+    append("name=").append(name?.let { "\"$it\"" } ?: "(none)")
     append("; address=").append(pl.local.withingsbridge.data.DiagnosticsRedactor.redactAddress(address))
     append("; addressType=").append(addressType)
     append("; RSSI=").append(rssi).append(" dBm")
-    append("; services=").append(serviceUuids.ifEmpty { listOf("(brak)") }.joinToString(","))
-    append("; manufacturerIds=").append(manufacturerIds.ifEmpty { listOf("(brak)") }.joinToString(","))
-    append("; serviceDataUuids=").append(serviceDataUuids.ifEmpty { listOf("(brak)") }.joinToString(","))
+    append("; services=").append(serviceUuids.ifEmpty { listOf("(none)") }.joinToString(","))
+    append("; manufacturerIds=").append(manufacturerIds.ifEmpty { listOf("(none)") }.joinToString(","))
+    append("; serviceDataUuids=").append(serviceDataUuids.ifEmpty { listOf("(none)") }.joinToString(","))
     append("; detectedAt=").append(detectedAt)
     append("; match=").append(kind.name)
 }

@@ -55,7 +55,7 @@ internal fun BridgeHeader(title: String, onMore: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            BridgeLogo(Modifier.size(48.dp), "Logo Withings Bridge")
+            BridgeLogo(Modifier.size(48.dp), androidx.compose.ui.res.stringResource(R.string.cd_logo))
             Column(Modifier.weight(1f)) {
                 Text("Withings Bridge", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -97,8 +97,8 @@ internal fun ProfilesPage(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Profile lokalne", style = MaterialTheme.typography.headlineMedium)
-        Text("Utwórz profile lokalne i jawnie mapuj numeryczne identyfikatory zwracane przez wagę. Wartości pomiarów nie są używane do rozpoznawania osób.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(androidx.compose.ui.res.stringResource(R.string.profiles_title), style = MaterialTheme.typography.headlineMedium)
+        Text(androidx.compose.ui.res.stringResource(R.string.profiles_intro), color = MaterialTheme.colorScheme.onSurfaceVariant)
         WppProfileMappingCard(
             sourceUserIds = sourceUserIds,
             mappings = mappings,

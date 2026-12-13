@@ -102,7 +102,7 @@ class LocalSecretStore private constructor(
     }
 
     fun remove() {
-        check(storage.remove()) { "Nie udało się usunąć zapisanego szyfrogramu KL." }
+        check(storage.remove()) { "Could not delete the stored KL ciphertext." }
         val store = KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
         if (store.containsAlias(keyAlias)) store.deleteEntry(keyAlias)
     }

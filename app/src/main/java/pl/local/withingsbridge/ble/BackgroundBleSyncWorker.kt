@@ -13,6 +13,8 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.suspendCancellableCoroutine
+import pl.local.withingsbridge.R
+import pl.local.withingsbridge.ls
 import pl.local.withingsbridge.data.BridgeDatabase
 import pl.local.withingsbridge.data.Diagnostics
 import pl.local.withingsbridge.data.MeasurementRepository
@@ -113,16 +115,16 @@ class BackgroundBleSyncWorker(
         val sessionToken = AutoBleController.resumeAutoSync(applicationContext)
             // A manual session owns the radio; retry later instead of opening a second GATT connection.
             ?: return@withContext Result.retry()
-        state.setRegistration(false, "Trwa automatyczna synchronizacja WBS13.")
+        state.setRegistration(false, applicationContext.ls(R.string.auto_msg_sync_running))
         var completionStatus = "status=started"
         try {
             if (!AutoBleController.requiredPermissionGranted(applicationContext)) {
-                state.recordError("Brak uprawnienia Urządzenia w pobliżu do synchronizacji BLE.")
+                state.recordError(applicationContext.ls(R.string.auto_err_nearby_missing_sync))
                 completionStatus = "status=skipped; reason=bluetooth_permission_missing"
                 return@withContext Result.success()
             }
             if (!AutoBleController.isBluetoothEnabled(applicationContext)) {
-                state.recordError("Bluetooth jest wyłączony.")
+                state.recordError(applicationContext.ls(R.string.auto_msg_bt_off))
                 completionStatus = "status=skipped; reason=bluetooth_disabled"
                 return@withContext Result.success()
             }
@@ -131,8 +133,8 @@ class BackgroundBleSyncWorker(
                 runScaleSync(device, correlationId, sessionToken)
             }
             if (completed == null) {
-                state.recordError("Synchronizacja BLE przekroczyła limit pracy w tle.")
-                Diagnostics(applicationContext).add("BLE background: praca WorkManager przekroczyła limit czasu.")
+                state.recordError(applicationContext.ls(R.string.auto_err_bg_timeout))
+                Diagnostics(applicationContext).add("BLE background: the WorkManager job timed out.")
                 completionStatus = "status=timeout; limitMinutes=$MAX_RUNTIME_MINUTES"
                 if (runAttemptCount < MAX_AUTO_RETRIES) Result.retry() else Result.success()
             } else if (completed) {
@@ -146,8 +148,8 @@ class BackgroundBleSyncWorker(
             completionStatus = "status=cancelled"
             throw e
         } catch (e: Exception) {
-            state.recordError("Automatyczna synchronizacja BLE nie powiodła się (${e.javaClass.simpleName}).")
-            Diagnostics(applicationContext).add("BLE background: praca WorkManager nie powiodła się; wyjątek=${e.javaClass.simpleName}.")
+            state.recordError(applicationContext.ls(R.string.auto_err_bg_failed_ex, e.javaClass.simpleName))
+            Diagnostics(applicationContext).add("BLE background: the WorkManager job failed; exception=${e.javaClass.simpleName}.")
             completionStatus = "status=failed; exception=${e.javaClass.simpleName}; retry=${runAttemptCount < MAX_AUTO_RETRIES}"
             if (runAttemptCount < MAX_AUTO_RETRIES) Result.retry() else Result.success()
         } finally {
@@ -184,7 +186,7 @@ class BackgroundBleSyncWorker(
             onScanDiagnostics = {},
             onResult = { result ->
                 state.recordSyncSuccess()
-                diagnostics.add("BLE background: odczyt zakończony; odebrane=${result.received}; nowe=${result.saved}; duplikaty=${result.duplicates}.")
+                diagnostics.add("BLE background: read finished; received=${result.received}; new=${result.saved}; duplicates=${result.duplicates}.")
                 if (AutomaticExportSettingsStore(applicationContext).read().enabled) {
                     AutomaticExportScheduler.scheduleEnabledProfiles(applicationContext, correlationId)
                     BackgroundBleTrace.log(applicationContext, correlationId, "BG_AUTO_EXPORT_RESULT", "status=scheduled; records=${result.received}")
@@ -194,9 +196,9 @@ class BackgroundBleSyncWorker(
             },
             onFinished = { success, message ->
                 if (!success && !cancellationRequested.get()) {
-                    val error = message ?: "Automatyczna synchronizacja BLE nie powiodła się."
+                    val error = message ?: applicationContext.ls(R.string.auto_err_ble_sync_failed)
                     state.recordError(error)
-                    diagnostics.add("BLE background: synchronizacja nieudana; przyczyna=$error")
+                    diagnostics.add("BLE background: synchronization failed; reason=$error")
                 }
                 if (terminal.compareAndSet(false, true) && continuation.isActive) continuation.resume(success)
             },
@@ -212,14 +214,14 @@ class BackgroundBleSyncWorker(
         }
         try {
             if (device != null) {
-                diagnostics.add("BLE background: używam BluetoothDevice z bieżącego ScanResult; adres nie jest utrwalany.")
+                diagnostics.add("BLE background: using the BluetoothDevice from the current ScanResult; the address is not persisted.")
                 client.startFromDetectedDevice(device)
             } else {
-                diagnostics.add("BLE background: brak obiektu urządzenia po odtworzeniu procesu; ponawiam filtrowane wykrywanie BLE.")
+                diagnostics.add("BLE background: no device object after process recreation; retrying filtered BLE detection.")
                 client.startScan()
             }
         } catch (e: Exception) {
-            state.recordError("Nie udało się rozpocząć połączenia BLE (${e.javaClass.simpleName}).")
+            state.recordError(applicationContext.ls(R.string.auto_err_connect_start, e.javaClass.simpleName))
             if (terminal.compareAndSet(false, true) && continuation.isActive) continuation.resume(false)
         }
     }

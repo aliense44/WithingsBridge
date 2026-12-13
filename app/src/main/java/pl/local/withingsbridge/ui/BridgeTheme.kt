@@ -1,5 +1,6 @@
 package pl.local.withingsbridge.ui
 
+import pl.local.withingsbridge.R
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -184,7 +185,7 @@ internal fun DeviceCard(
     lastSync: String,
     onSync: () -> Unit,
     modifier: Modifier = Modifier,
-    syncLabel: String = "Synchronizuj teraz",
+    syncLabel: String = androidx.compose.ui.res.stringResource(R.string.sync_now),
     syncEnabled: Boolean = true,
     positive: Boolean = false,
 ) {
@@ -192,12 +193,12 @@ internal fun DeviceCard(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             ScaleGlyph(Modifier.size(52.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Waga", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(androidx.compose.ui.res.stringResource(R.string.scale_word), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(model, style = MaterialTheme.typography.titleLarge)
                 StatusBadge(status, positive = positive)
             }
         }
-        Text("Ostatnia synchronizacja · $lastSync", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(androidx.compose.ui.res.stringResource(R.string.last_sync_line, lastSync), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         PrimaryButton(syncLabel, onClick = onSync, enabled = syncEnabled, modifier = Modifier.fillMaxWidth())
     }
 }

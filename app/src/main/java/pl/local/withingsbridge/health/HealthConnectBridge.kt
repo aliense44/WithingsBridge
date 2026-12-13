@@ -64,7 +64,7 @@ class HealthConnectBridge(private val context: Context) {
     } else emptySet()
 
     internal suspend fun export(record: MeasurementEntity, granted: Set<String>): HealthExportResult {
-        check(sdkStatus == HealthConnectClient.SDK_AVAILABLE) { "Health Connect nie jest dostępny na tym urządzeniu." }
+        check(sdkStatus == HealthConnectClient.SDK_AVAILABLE) { "Health Connect is not available on this device." }
         val prepared = buildRecords(record)
         val selection = HealthExportPolicy.select(prepared, granted)
         val inserted = if (selection.permitted.isEmpty()) 0 else client.insertRecords(selection.permitted).recordIdsList.size
@@ -77,19 +77,19 @@ class HealthConnectBridge(private val context: Context) {
      * Callers fall back to [export] per measurement when this throws, to isolate the offending record.
      */
     internal suspend fun exportBatch(records: List<MeasurementEntity>, granted: Set<String>): List<HealthExportResult> {
-        check(sdkStatus == HealthConnectClient.SDK_AVAILABLE) { "Health Connect nie jest dostępny na tym urządzeniu." }
+        check(sdkStatus == HealthConnectClient.SDK_AVAILABLE) { "Health Connect is not available on this device." }
         val selections = records.map { HealthExportPolicy.select(buildRecords(it), granted) }
         val all = selections.flatMap { it.permitted }
         if (all.isNotEmpty()) {
             val stored = client.insertRecords(all).recordIdsList.size
-            check(stored == all.size) { "Health Connect potwierdził $stored z ${all.size} rekordów." }
+            check(stored == all.size) { "Health Connect confirmed $stored of ${all.size} records." }
         }
         return selections.map { HealthExportResult(it.permitted.size, it.missingPermissions, it.supportedRecordCount) }
     }
 
     /** Reads each type back separately. Requires the matching explicit Health Connect read permission. */
     internal suspend fun readBack(record: MeasurementEntity, granted: Set<String>): HealthReadbackResult {
-        check(sdkStatus == HealthConnectClient.SDK_AVAILABLE) { "Health Connect nie jest dostępny na tym urządzeniu." }
+        check(sdkStatus == HealthConnectClient.SDK_AVAILABLE) { "Health Connect is not available on this device." }
         val time = Instant.ofEpochMilli(record.measuredAtMillis)
         val start = time.minus(2, ChronoUnit.SECONDS)
         val end = time.plus(5, ChronoUnit.SECONDS)
@@ -118,7 +118,7 @@ class HealthConnectBridge(private val context: Context) {
                 else -> return@forEach
             }
             if (readPermission !in granted) {
-                results[name] = "brak zgody na odczyt"
+                results[name] = "no read permission"
             } else {
                 val clientId = r.metadata.clientRecordId
                 results[name] = try {
@@ -132,11 +132,11 @@ class HealthConnectBridge(private val context: Context) {
                         is BasalMetabolicRateRecord -> readRecords(BasalMetabolicRateRecord::class, start, end, dataOrigin).any { it.metadata.clientRecordId == clientId && it.metadata.dataOrigin.packageName == context.packageName }
                         else -> false
                     }
-                    if (found) "odczyt potwierdzony" else "nie znaleziono po zapisie"
+                    if (found) "read confirmed" else "not found after writing"
                 } catch (e: SecurityException) {
-                    "brak uprawnienia (${e.javaClass.simpleName})"
+                    "no permission (${e.javaClass.simpleName})"
                 } catch (e: Exception) {
-                    "błąd odczytu (${e.javaClass.simpleName})"
+                    "read error (${e.javaClass.simpleName})"
                 }
             }
         }

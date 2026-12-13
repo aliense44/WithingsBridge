@@ -6,7 +6,7 @@ internal enum class BleScanMode { WPP_UUID_FILTERED, UNFILTERED }
 
 internal fun BleScanMode.label(): String = when (this) {
     BleScanMode.WPP_UUID_FILTERED -> "WPP UUID filtered"
-    BleScanMode.UNFILTERED -> "bez filtra"
+    BleScanMode.UNFILTERED -> "unfiltered"
 }
 
 /** WBS13 keeps a device-specific tail in the WPP service UUID; that tail is deliberately masked. */

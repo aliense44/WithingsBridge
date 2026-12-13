@@ -227,7 +227,7 @@ internal fun MeasurementDetailPage(
                 val prefix = if (records.size > 1) stringResource(R.string.detail_source_n, index + 1) else stringResource(R.string.detail_status)
                 DetailLine(prefix, label)
                 if (!record.exportError.isNullOrBlank()) {
-                    Text(record.exportError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    Text(exportErrorText(record.exportError), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
@@ -382,3 +382,8 @@ internal fun profileLabelText(record: MeasurementEntity): String = when {
     record.validUserIdCount != null && record.validUserIdCount > 1 -> stringResource(R.string.profile_label_ambiguous)
     else -> stringResource(R.string.profile_label_none)
 }
+
+/** Persisted legacy Polish text written by the DAO policy query; shown in the current app language. */
+@Composable
+internal fun exportErrorText(stored: String): String =
+    if (stored == "Pominięto zgodnie z polityką kolejnych ważeń.") stringResource(R.string.export_skipped_policy_text) else stored

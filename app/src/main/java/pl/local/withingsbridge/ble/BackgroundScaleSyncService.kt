@@ -17,6 +17,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import pl.local.withingsbridge.MainActivity
 import pl.local.withingsbridge.R
+import pl.local.withingsbridge.ls
 import pl.local.withingsbridge.data.BridgeDatabase
 import pl.local.withingsbridge.data.Diagnostics
 import pl.local.withingsbridge.data.MeasurementRepository
@@ -65,11 +66,11 @@ class BackgroundScaleSyncService : Service() {
         }
         BackgroundBleTrace.log(this, attemptId, "BG_DEVICE_RESOLVED", "source=receiver_intent; deviceAvailable=${device != null}")
         if (device == null) {
-            finish(false, "System nie przekazał urządzenia z wyniku skanowania BLE.")
+            finish(false, ls(R.string.auto_err_no_device))
             return START_NOT_STICKY
         }
         val state = AutoBleStateStore(this)
-        state.setRegistration(false, "Trwa automatyczna synchronizacja WBS13.")
+        state.setRegistration(false, ls(R.string.auto_msg_sync_running))
         val repository = MeasurementRepository(BridgeDatabase.get(this))
         // A new session after a finished one must be able to report its own result.
         terminal = false
@@ -86,7 +87,7 @@ class BackgroundScaleSyncService : Service() {
             onScanDiagnostics = {},
             onResult = { result ->
                 state.recordSyncSuccess()
-                Diagnostics(this).add("BLE background: synchronizacja zakończona; odebrane=${result.received}; nowe=${result.saved}; duplikaty=${result.duplicates}.")
+                Diagnostics(this).add("BLE background: synchronization finished; received=${result.received}; new=${result.saved}; duplicates=${result.duplicates}.")
                 if (AutomaticExportSettingsStore(this).read().enabled) {
                     AutomaticExportScheduler.scheduleEnabledProfiles(this, attemptId)
                     BackgroundBleTrace.log(this, attemptId, "BG_AUTO_EXPORT_RESULT", "status=scheduled; records=${result.received}")
@@ -101,7 +102,7 @@ class BackgroundScaleSyncService : Service() {
         try {
             ble?.startFromDetectedDevice(device)
         } catch (e: Exception) {
-            finish(false, "Automatyczne połączenie BLE nie powiodło się (${e.javaClass.simpleName}).")
+            finish(false, ls(R.string.auto_err_connect, e.javaClass.simpleName))
         }
         return START_NOT_STICKY
     }
@@ -112,9 +113,9 @@ class BackgroundScaleSyncService : Service() {
         val attemptId = correlationId ?: AutoBleStateStore(this).correlationId() ?: UUID.randomUUID().toString()
         val state = AutoBleStateStore(this)
         if (!success) {
-            val error = message ?: "Automatyczna synchronizacja nie powiodła się."
+            val error = message ?: ls(R.string.auto_err_sync_failed)
             state.recordError(error)
-            Diagnostics(this).add("BLE background: synchronizacja nieudana; przyczyna=$error")
+            Diagnostics(this).add("BLE background: synchronization failed; reason=$error")
         }
         val client = ble
         val token = sessionToken
@@ -137,13 +138,13 @@ class BackgroundScaleSyncService : Service() {
     }
 
     override fun onDestroy() {
-        if (!terminal) finish(false, "Usługa synchronizacji BLE została zatrzymana przez system.")
+        if (!terminal) finish(false, ls(R.string.auto_err_service_stopped))
         super.onDestroy()
     }
 
     private fun startForegroundCompat() {
         createNotificationChannel()
-        val notification = buildNotification("Wykryto wagę. Rozpoczynam odczyt…")
+        val notification = buildNotification(ls(R.string.auto_status_found_reading))
         if (Build.VERSION.SDK_INT >= 29) {
             startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         } else {
@@ -186,8 +187,8 @@ class BackgroundScaleSyncService : Service() {
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
             getSystemService(NotificationManager::class.java)?.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "Synchronizacja wagi", NotificationManager.IMPORTANCE_LOW).apply {
-                    description = "Widoczna tylko podczas połączenia i odczytu pomiarów z wagi."
+                NotificationChannel(CHANNEL_ID, ls(R.string.notif_channel_name), NotificationManager.IMPORTANCE_LOW).apply {
+                    description = ls(R.string.notif_channel_description)
                 },
             )
         }

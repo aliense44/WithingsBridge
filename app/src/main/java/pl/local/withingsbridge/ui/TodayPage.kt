@@ -165,9 +165,9 @@ internal fun SyncSummaryCard(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        control.hint?.takeIf { !busy }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
+        control.hintStatus?.takeIf { !busy }?.let { Text(it.userMessage(androidx.compose.ui.platform.LocalContext.current), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
         PrimaryButton(
-            label = if (busy) stringResource(R.string.sync_action_cancel) else stringResource(R.string.sync_action_start),
+            label = stringResource(control.labelRes),
             onClick = if (busy) onCancel else onSync,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             enabled = control.enabled,
