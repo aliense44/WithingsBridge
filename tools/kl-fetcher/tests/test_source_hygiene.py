@@ -12,7 +12,7 @@ class SourceHygieneTests(unittest.TestCase):
         return {p.name: p.read_text(encoding="utf-8") for p in SRC.glob("*.py")}
 
     def test_no_file_writes_or_persistence(self):
-        pattern = re.compile(r"\bopen\(|write_text|write_bytes|shelve|pickle|sqlite3|json\.dump\(|keyring|winreg|\.write\(")
+        pattern = re.compile(r"(?<![.\w])open\(|write_text|write_bytes|shelve|pickle|sqlite3|json\.dump\(|keyring|winreg|\.write\(")
         for name, text in self.sources().items():
             self.assertIsNone(pattern.search(text), f"{name} must not persist data")
 

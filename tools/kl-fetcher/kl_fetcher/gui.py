@@ -12,6 +12,7 @@ from .api import FetcherError
 from .flow import KlFlow
 
 CLIPBOARD_CLEAR_MS = 60_000
+CLOSE_WAIT_S = 45.0  # time allowed for an in-flight sign-in to finish and be logged out when the window is closed
 
 WARNING = (
     "Unofficial tool. It uses undocumented Withings services that may change or stop working. "
@@ -194,11 +195,14 @@ class App(tk.Tk):
         self.password.delete(0, tk.END)
         self.email.delete(0, tk.END)
         self._hide()
+        self.withdraw()  # hide the window at once; logout may need a moment if a sign-in is still in flight
         flow, self._flow = self._flow, None
         if flow is not None:
-            t = threading.Thread(target=flow.close, daemon=True)
+            # close() cancels a pending sign-in; a session created after this point is logged out by the login thread,
+            # and waiting here keeps the process alive until that has happened (or the wait budget has run out).
+            t = threading.Thread(target=flow.close, args=(CLOSE_WAIT_S,), daemon=True)
             t.start()
-            t.join(timeout=5)  # log out of Withings and clear in-memory secrets
+            t.join(timeout=CLOSE_WAIT_S + 5)
         self.destroy()
 
 

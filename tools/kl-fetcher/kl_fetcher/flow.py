@@ -57,8 +57,9 @@ class KlFlow:
         self._revealed = True
         return kl
 
-    def close(self) -> None:
-        self._session.close()
+    def close(self, wait: float = 0.0) -> None:
+        """Cancels a running sign-in and logs out; wait > 0 blocks (up to that many seconds) for an in-flight request."""
+        self._session.close(wait)
         self._candidates = []
         self._selected = None
         self._revealed = False

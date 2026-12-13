@@ -5,8 +5,13 @@ https://github.com/pierosavi/withings-local (see NOTICE.md) and may change or st
 
 Security rules enforced here:
 * credentials are sent only to the fixed Withings HTTPS host, with certificate and host name verification;
+* HTTP redirects are only followed within https://scalews.withings.net; any other target is refused;
 * the password is never stored on any object and never logged; the Withings session id lives in memory only;
-* the KL key is never logged, never written to disk and never part of an exception message.
+* the KL key is never logged, never written to disk and never part of an exception message;
+* every Withings session that gets created is logged out, also when the window is closed during a request.
+
+Python strings are immutable and managed by the garbage collector, so this module can drop its references to
+secrets but cannot guarantee that their bytes are physically overwritten in process memory.
 """
 
 from __future__ import annotations
@@ -14,6 +19,7 @@ from __future__ import annotations
 import json
 import logging
 import ssl
+import threading
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -55,6 +61,11 @@ class UnsupportedLogin(FetcherError):
             "two-step verification). The tool does not bypass it. You may first need to set a Withings password "
             "for the account."
         )
+
+
+class LoginCancelled(FetcherError):
+    def __init__(self) -> None:
+        super().__init__("Sign-in was cancelled.")
 
 
 class UnexpectedResponse(FetcherError):
@@ -216,12 +227,52 @@ def parse_candidates(resp: dict, model_id: int = BODY_SMART_MODEL_ID) -> list[Sc
 
 # --- transport -------------------------------------------------------------------------------------------------
 
+class _SameHostHttpsRedirects(urllib.request.HTTPRedirectHandler):
+    """Follows a redirect only when it stays on https://scalews.withings.net (default port, no embedded credentials).
+
+    Applies to every redirect status. The standard library never re-sends a POST body for 307 and 308 (those end as
+    an HTTP error) and turns 301-303 into a body-less GET, so credentials are not replayed even on the trusted host.
+    The refusal message deliberately does not repeat the target URL.
+    """
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        try:
+            parts = urllib.parse.urlsplit(newurl)
+            port = parts.port
+        except ValueError:
+            raise NetworkError("Withings tried to redirect the request to an invalid address; refused.") from None
+        if (
+            parts.scheme != "https"
+            or parts.hostname != HOST
+            or port not in (None, 443)
+            or parts.username is not None
+            or parts.password is not None
+        ):
+            raise NetworkError("Withings tried to redirect the request to another address; refused.")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def build_opener(context: ssl.SSLContext, https_handler: Optional[urllib.request.BaseHandler] = None):
+    """HTTPS only (no http, ftp or file handlers) with the same-host redirect policy above."""
+    opener = urllib.request.OpenerDirector()
+    for handler in (
+        urllib.request.ProxyHandler(),
+        https_handler or urllib.request.HTTPSHandler(context=context),
+        urllib.request.HTTPDefaultErrorHandler(),
+        _SameHostHttpsRedirects(),
+        urllib.request.HTTPErrorProcessor(),
+    ):
+        opener.add_handler(handler)
+    return opener
+
+
 class HttpsTransport:
     """POSTs form fields to the fixed Withings host with the default, verifying TLS context."""
 
-    def __init__(self, timeout: float = 20.0) -> None:
+    def __init__(self, timeout: float = 20.0, opener=None) -> None:
         self._timeout = timeout
         self._context = ssl.create_default_context()  # certificate chain and host name verified
+        self._opener = opener or build_opener(self._context)
 
     def __call__(self, path: str, fields: dict) -> dict:
         url = f"{API}/{path.lstrip('/')}"
@@ -230,8 +281,10 @@ class HttpsTransport:
         data = urllib.parse.urlencode(fields).encode("utf-8")
         request = urllib.request.Request(url, data=data, method="POST", headers={"User-Agent": "WithingsBridgeKlFetcher/1"})
         try:
-            with urllib.request.urlopen(request, timeout=self._timeout, context=self._context) as response:
+            with self._opener.open(request, timeout=self._timeout) as response:
                 payload = response.read()
+        except FetcherError:
+            raise
         except urllib.error.HTTPError as exc:
             raise NetworkError(f"Withings answered with HTTP {exc.code}.") from None
         except (urllib.error.URLError, OSError, ssl.SSLError):
@@ -249,10 +302,19 @@ class HttpsTransport:
 # --- session ---------------------------------------------------------------------------------------------------
 
 class WithingsSession:
-    """Short-lived, memory-only session. Always call close(); it logs out and forgets everything."""
+    """Short-lived, memory-only session. Always call close(); it logs out and drops every reference to secrets.
+
+    close() may be called from another thread while login_and_list() is still waiting for a response. The session
+    id that arrives later is then logged out by the login thread itself, so no session outlives close().
+    """
 
     def __init__(self, transport: Optional[Transport] = None) -> None:
         self._transport: Transport = transport or HttpsTransport()
+        self._lock = threading.Lock()
+        self._closed = False
+        self._busy = False
+        self._idle = threading.Event()
+        self._idle.set()
         self._session: Optional[str] = None
         self._candidates: list[ScaleCandidate] = []
 
@@ -262,25 +324,67 @@ class WithingsSession:
 
     def login_and_list(self, email: str, password: str) -> list[ScaleCandidate]:
         """Signs in and returns the candidate scales. The password is used for this one request only."""
-        email = email.strip()
-        log.info("Signing in to Withings.")
-        self._session = parse_login(self._transport("auth", login_params(email, password)))
+        with self._lock:
+            if self._closed:
+                raise LoginCancelled()
+            if self._busy:
+                raise FetcherError("A sign-in is already in progress.")
+            self._busy = True
+            self._idle.clear()
         try:
-            account_id = parse_account_id(self._transport("account", account_params(self._session)), email)
-            resp = self._transport("association", association_params(self._session, account_id))
-            self._candidates = parse_candidates(resp)
-        except FetcherError:
+            return self._login_and_list(email.strip(), password)
+        finally:
+            with self._lock:
+                self._busy = False
+                self._idle.set()
+
+    def _login_and_list(self, email: str, password: str) -> list[ScaleCandidate]:
+        log.info("Signing in to Withings.")
+        session = parse_login(self._transport("auth", login_params(email, password)))
+        with self._lock:
+            cancelled = self._closed
+            if not cancelled:
+                self._session = session
+        if cancelled:  # window closed while the request was in flight: do not leave this login behind
+            self._logout(session)
+            raise LoginCancelled()
+        try:
+            self._checkpoint()
+            account_id = parse_account_id(self._transport("account", account_params(session)), email)
+            self._checkpoint()
+            resp = self._transport("association", association_params(session, account_id))
+            candidates = parse_candidates(resp)
+            with self._lock:
+                if self._closed:
+                    raise LoginCancelled()
+                self._candidates = candidates
+        except BaseException:  # API errors, malformed answers, cancellation or anything unexpected
             self.close()
             raise
-        log.info("Found %d Body Smart scale(s).", len(self._candidates))
-        return list(self._candidates)
+        log.info("Found %d Body Smart scale(s).", len(candidates))
+        return list(candidates)
 
-    def close(self) -> None:
-        """Logs out (best effort) and clears every secret held in memory."""
-        session, self._session = self._session, None
-        self._candidates = []
+    def _checkpoint(self) -> None:
+        if self._closed:
+            raise LoginCancelled()
+
+    def _logout(self, session: str) -> None:
+        try:
+            self._transport("auth", logout_params(session))
+        except Exception:  # best effort; never surface request details
+            log.info("Logout request failed; the login will expire on its own.")
+
+    def close(self, wait: float = 0.0) -> None:
+        """Cancels any sign-in, logs out (best effort) and drops references to secrets; it cannot wipe memory.
+
+        With wait > 0 it also waits up to that many seconds for an in-flight sign-in request to finish, so its
+        late session is logged out before the program exits.
+        """
+        with self._lock:
+            self._closed = True
+            session, self._session = self._session, None
+            self._candidates = []
         if session:
-            try:
-                self._transport("auth", logout_params(session))
-            except FetcherError:
-                log.info("Logout request failed; the login will expire on its own.")
+            self._logout(session)
+        if wait > 0:
+            self._idle.wait(wait)

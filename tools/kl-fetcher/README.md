@@ -18,7 +18,7 @@ Android app.
 5. Only after you press "Show KL key" is the key displayed; "Copy KL to clipboard" copies it. The key is then in the
    Windows clipboard. The tool clears the clipboard after 60 seconds if it is still open and the clipboard still holds
    the key; if you close the tool earlier the key stays in the clipboard until you replace or clear it (Win+V).
-6. Closing the window logs out from Withings and clears the e-mail, password and key from the window and memory.
+6. Closing the window cancels a running sign-in, logs out from Withings (also when the sign-in answer arrives after the window was closed, within a 45 second wait) and clears the e-mail, password and key fields. The tool drops its references to these values, but Python cannot guarantee that the bytes are physically overwritten in process memory; the tool does not claim that.
 
 ## What it never does
 
