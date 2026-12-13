@@ -1,0 +1,260 @@
+package pl.local.withingsbridge.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import pl.local.withingsbridge.R
+import pl.local.withingsbridge.data.AnalysisMetric
+import pl.local.withingsbridge.data.AnalysisPoint
+import pl.local.withingsbridge.data.AnalysisRange
+import pl.local.withingsbridge.data.LocalProfile
+import pl.local.withingsbridge.data.MeasurementAnalysis
+import pl.local.withingsbridge.data.MeasurementEntity
+
+@Composable
+private fun AnalysisMetric.title(): String = stringResource(
+    when (this) {
+        AnalysisMetric.WEIGHT -> R.string.metric_weight
+        AnalysisMetric.BMI -> R.string.metric_bmi
+        AnalysisMetric.BODY_FAT -> R.string.metric_body_fat
+        AnalysisMetric.FAT_MASS -> R.string.metric_fat_mass
+        AnalysisMetric.LEAN_MASS -> R.string.metric_lean
+        AnalysisMetric.MUSCLE_MASS -> R.string.metric_muscle
+        AnalysisMetric.BONE_MASS -> R.string.metric_bone
+        AnalysisMetric.WATER_MASS -> R.string.metric_water
+        AnalysisMetric.BMR -> R.string.metric_bmr
+        AnalysisMetric.HEART_RATE -> R.string.metric_heart_rate
+    },
+)
+
+@Composable
+private fun AnalysisRange.title(): String = stringResource(
+    when (this) {
+        AnalysisRange.DAYS_7 -> R.string.range_7d
+        AnalysisRange.DAYS_30 -> R.string.range_30d
+        AnalysisRange.DAYS_90 -> R.string.range_90d
+        AnalysisRange.YEAR_1 -> R.string.range_1y
+        AnalysisRange.ALL -> R.string.range_all
+    },
+)
+
+@Composable
+internal fun TrendsPage(
+    measurements: List<MeasurementEntity>,
+    profiles: List<LocalProfile>,
+    selection: ProfileSelection,
+    onSelectProfile: (ProfileSelection) -> Unit,
+) {
+    val records = remember(measurements, selection) { ProfileSelectionLogic.filter(measurements, selection) }
+    val heightCm = (selection as? ProfileSelection.Named)?.let { sel -> profiles.firstOrNull { it.name == sel.name }?.heightCm }
+    val available = remember(records, heightCm) { MeasurementAnalysis.availableMetrics(records, heightCm) }
+    var metricName by rememberSaveable { mutableStateOf(AnalysisMetric.WEIGHT.name) }
+    var rangeName by rememberSaveable { mutableStateOf(AnalysisRange.DAYS_30.name) }
+    val metric = available.firstOrNull { it.name == metricName } ?: available.firstOrNull()
+    val range = AnalysisRange.entries.firstOrNull { it.name == rangeName } ?: AnalysisRange.DAYS_30
+    // Ticks once a minute so range windows do not freeze at the moment the screen was first composed.
+    val now by produceState(System.currentTimeMillis()) {
+        while (true) { delay(60_000); value = System.currentTimeMillis() }
+    }
+    val allPoints = remember(records, metric, heightCm) {
+        if (metric == null) emptyList() else MeasurementAnalysis.points(records, metric, heightCm)
+    }
+    val points = remember(allPoints, range, now / 60_000) { MeasurementAnalysis.withinRange(allPoints, range, now) }
+
+    Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = BridgeSpacing.page, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Text(stringResource(R.string.trends_title), style = MaterialTheme.typography.headlineMedium)
+        ProfileSelector(profiles, selection, onSelectProfile)
+        if (records.isEmpty() || metric == null) {
+            BridgeCard(featured = true) {
+                Text(stringResource(R.string.trend_no_data), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            return@Column
+        }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            available.forEach { option ->
+                FilterChip(selected = option == metric, onClick = { metricName = option.name }, label = { Text(option.title(), maxLines = 1) })
+            }
+        }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AnalysisRange.entries.forEach { option ->
+                FilterChip(selected = option == range, onClick = { rangeName = option.name }, label = { Text(option.title(), maxLines = 1) })
+            }
+        }
+        BridgeCard(featured = true) {
+            Text(metric.title(), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val stats = ChartMath.stats(points)
+            when {
+                stats == null -> Text(stringResource(R.string.trend_no_points), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                else -> {
+                    TrendChart(points, metric.unit, Modifier.fillMaxWidth().height(220.dp))
+                    if (points.size == 1) Text(stringResource(R.string.trend_one_point), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    StatRow(
+                        listOf(
+                            stringResource(R.string.trend_min) to formatDecimal(stats.min),
+                            stringResource(R.string.trend_max) to formatDecimal(stats.max),
+                            stringResource(R.string.trend_avg) to formatDecimal(stats.average),
+                            stringResource(R.string.trend_change) to (stats.change?.let { formatSigned(it) } ?: "—"),
+                        ),
+                        unit = metric.unit,
+                    )
+                }
+            }
+            if (metric == AnalysisMetric.BMI) Text(stringResource(R.string.badge_derived_height), style = MaterialTheme.typography.labelSmall, color = BridgePalette.teal)
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun StatRow(items: List<Pair<String, String>>, unit: String) {
+    val perRow = if (isLargeText) 2 else 4
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        items.chunked(perRow).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { (label, value) ->
+                    Column(Modifier.weight(1f)) {
+                        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(value, style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+            }
+        }
+        Text(unit, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/**
+ * Time-proportional line chart with y-axis labels, grid, first/last date labels, tap-and-drag selection and a tooltip.
+ * Selection snaps to the nearest point (see [ChartMath.nearestIndex]). One point renders as a single marker.
+ */
+@Composable
+internal fun TrendChart(points: List<AnalysisPoint>, unit: String, modifier: Modifier = Modifier) {
+    if (points.isEmpty()) return
+    var selectedIndex by remember(points) { mutableIntStateOf(points.lastIndex) }
+    val measurer = rememberTextMeasurer()
+    val axisColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val gridColor = BridgePalette.outline.copy(alpha = 0.5f)
+    val labelStyle = TextStyle(color = axisColor, fontSize = 11.sp, fontFeatureSettings = "tnum")
+    val tooltipStyle = TextStyle(color = BridgePalette.text, fontSize = 12.sp, fontFeatureSettings = "tnum")
+    val selected = points[selectedIndex.coerceIn(points.indices)]
+    val description = stringResource(R.string.trend_chart_cd) + " " +
+        stringResource(R.string.trend_selected, formatDateLocal(selected.timestampMillis), "${formatDecimal(selected.value)} $unit")
+
+    fun xs(widthPx: Float, leftPx: Float, rightPx: Float): List<Float> {
+        val first = points.first().timestampMillis
+        val last = points.last().timestampMillis
+        return points.map { ChartMath.xFor(it.timestampMillis, first, last, leftPx, rightPx) }
+    }
+
+    Canvas(
+        modifier
+            .semantics { contentDescription = description }
+            .pointerInput(points) {
+                val left = 44.dp.toPx(); val right = size.width - 14.dp.toPx()
+                val positions = xs(size.width.toFloat(), left, right)
+                detectTapGestures { tap -> ChartMath.nearestIndex(tap.x, positions).takeIf { it >= 0 }?.let { selectedIndex = it } }
+            }
+            .pointerInput(points) {
+                val left = 44.dp.toPx(); val right = size.width - 14.dp.toPx()
+                val positions = xs(size.width.toFloat(), left, right)
+                detectHorizontalDragGestures { change, _ ->
+                    ChartMath.nearestIndex(change.position.x, positions).takeIf { it >= 0 }?.let { selectedIndex = it }
+                }
+            },
+    ) {
+        val left = 44.dp.toPx()
+        val right = size.width - 14.dp.toPx()
+        val top = 14.dp.toPx()
+        val bottom = size.height - 24.dp.toPx()
+        val min = points.minOf { it.value }
+        val max = points.maxOf { it.value }
+        val (axisMin, axisMax) = ChartMath.axisRange(min, max)
+        fun yFor(v: Double) = bottom - ((v - axisMin) / (axisMax - axisMin)).toFloat() * (bottom - top)
+
+        val digits = if (max - min >= 10) 0 else 1
+        ChartMath.niceTicks(axisMin, axisMax, 4).forEach { tick ->
+            val y = yFor(tick)
+            drawLine(gridColor, Offset(left, y), Offset(right, y), strokeWidth = 1.dp.toPx())
+            val layout = measurer.measure(formatDecimal(tick, digits), labelStyle)
+            drawText(layout, topLeft = Offset(left - layout.size.width - 6.dp.toPx(), y - layout.size.height / 2f))
+        }
+        val positions = xs(size.width, left, right)
+        // x labels: first and last date
+        val firstLabel = measurer.measure(formatDateLocal(points.first().timestampMillis), labelStyle)
+        drawText(firstLabel, topLeft = Offset(left, bottom + 6.dp.toPx()))
+        if (points.size > 1) {
+            val lastLabel = measurer.measure(formatDateLocal(points.last().timestampMillis), labelStyle)
+            drawText(lastLabel, topLeft = Offset(right - lastLabel.size.width, bottom + 6.dp.toPx()))
+        }
+        val coords = points.mapIndexed { i, p -> Offset(positions[i], yFor(p.value)) }
+        if (coords.size > 1) {
+            val line = Path().apply { coords.forEachIndexed { i, c -> if (i == 0) moveTo(c.x, c.y) else lineTo(c.x, c.y) } }
+            val area = Path().apply {
+                moveTo(coords.first().x, bottom); coords.forEach { lineTo(it.x, it.y) }; lineTo(coords.last().x, bottom); close()
+            }
+            drawPath(area, Brush.verticalGradient(listOf(BridgePalette.cyan.copy(alpha = 0.28f), Color.Transparent), top, bottom))
+            drawPath(line, Brush.horizontalGradient(listOf(BridgePalette.blue, BridgePalette.cyan, BridgePalette.teal)), style = Stroke(2.6.dp.toPx(), cap = StrokeCap.Round))
+        }
+        val dotRadius = if (coords.size > 60) 0f else 3.dp.toPx()
+        if (dotRadius > 0f) coords.forEach { drawCircle(BridgePalette.cyan, dotRadius, it) }
+
+        val idx = selectedIndex.coerceIn(coords.indices)
+        val sel = coords[idx]
+        drawLine(BridgePalette.cyan.copy(alpha = 0.4f), Offset(sel.x, top), Offset(sel.x, bottom), strokeWidth = 1.dp.toPx())
+        drawCircle(BridgePalette.cyanBright.copy(alpha = 0.35f), 9.dp.toPx(), sel)
+        drawCircle(Color.White, 4.5.dp.toPx(), sel)
+
+        val tip = measurer.measure("${formatDecimal(points[idx].value)} $unit\n${formatDateLocal(points[idx].timestampMillis)}", tooltipStyle)
+        val padPx = 6.dp.toPx()
+        val w = tip.size.width + padPx * 2
+        val h = tip.size.height + padPx * 2
+        val tx = (sel.x - w / 2f).coerceIn(left, (right - w).coerceAtLeast(left))
+        val ty = if (sel.y - h - 10.dp.toPx() >= 0f) sel.y - h - 10.dp.toPx() else sel.y + 10.dp.toPx()
+        drawRoundRect(BridgePalette.surfaceRaised, Offset(tx, ty), Size(w, h), CornerRadius(8.dp.toPx()))
+        drawRoundRect(BridgePalette.outline, Offset(tx, ty), Size(w, h), CornerRadius(8.dp.toPx()), style = Stroke(1.dp.toPx()))
+        drawText(tip, topLeft = Offset(tx + padPx, ty + padPx))
+    }
+}

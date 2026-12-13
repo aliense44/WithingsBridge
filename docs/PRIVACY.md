@@ -2,7 +2,7 @@
 
 ## Data location
 
-Measurements, profile names, WPP-ID mappings, export choices and diagnostics are stored locally by the app. The application does not add analytics, advertising SDKs, a developer-operated server or cloud synchronization. Android backup is disabled. User-selected exports go to Health Connect only after the required Android permissions and per-profile consent are granted.
+Measurements, profile names, WPP-ID mappings, export choices and diagnostics are stored locally by the app. The application does not add analytics, advertising SDKs, a developer-operated server or cloud synchronization. Android backup is disabled and, additionally, data-extraction and legacy backup rules exclude all app data (preferences, database, private files). User-selected exports go to Health Connect only after the required Android permissions and per-profile consent are granted.
 
 Diagnostics contain event stages, exception class names, timestamps, aggregate counts and non-secret BLE metadata. They must never contain KL, a KL substring, decrypted secret bytes, Withings passwords/tokens, raw WPP frames, raw BLE advertisement bytes, private databases or personal measurement values.
 
@@ -11,6 +11,8 @@ Diagnostics contain event stages, exception class names, timestamps, aggregate c
 KL is a 32-character ASCII secret used by the local WPP authentication exchange. It is stored as AES-GCM ciphertext in app-private preferences; its AES key is non-exportable Android Keystore material. The app does not put KL in Room, Android logs, diagnostics, clipboard or backups, and does not display it again after saving.
 
 The public Withings OAuth documentation describes authorization to access cloud health data, not a supported API for retrieving the local WPP association secret. Automatic login/KL retrieval is therefore not implemented. The user should obtain KL by a method they trust and enter it into the app’s protected field. Do not send a Withings password or KL to an issue tracker or maintainer.
+
+The optional [KL Fetcher](../tools/kl-fetcher/README.md) is a separate desktop tool, not part of the Android app. It signs in directly to Withings over HTTPS using unofficial, undocumented endpoints, never stores the password, the Withings session or the KL, never logs them, and has no intermediary server. When you copy the KL it sits in the Windows clipboard until it is cleared or replaced. The Android app itself still has no Withings login.
 
 Changing or removing KL affects only the locally stored encrypted credential. It does not reset or reconfigure the scale.
 
@@ -28,3 +30,10 @@ The app disables Android automatic backup. Users may export their own non-secret
 ## Reporting a vulnerability
 
 Use the private reporting instructions in [SECURITY.md](../SECURITY.md). Include app version, Android version, device model and redacted diagnostic stages. Remove KL, account credentials, health data, stable BLE identifiers, databases and raw captures before sharing.
+
+## Version 2.1 notes
+
+- The KL entry field uses a password keyboard with autocorrect and suggestions disabled, is never kept in saved instance state, is cleared when the screen stops or the field is closed, and the window is marked secure (no screenshots or recents thumbnail) while it is shown.
+- Diagnostics are stored in non-backed-up app storage and redact Bluetooth addresses to the last byte. The in-app device list also shows the redacted form. The diagnostic text is still user-visible; review it before sharing.
+- Health Connect export covers only measurements whose profile has export consent. The exporter re-checks eligibility immediately before writing. Values the app derived (fat percentage from fat mass and weight, lean mass from weight minus fat mass) stay local: they are shown in the app, marked as derived, and are not exported to Health Connect.
+- The Body screen shows whole-body values only. No segmental (arm, leg, torso) values exist in the data.

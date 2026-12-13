@@ -16,7 +16,7 @@ internal data class ExportDisposition(val status: String, val complete: Boolean)
 /** Selects each permitted type independently so one missing grant cannot suppress unrelated data. */
 internal object HealthExportPolicy {
     fun isEligible(record: MeasurementEntity): Boolean =
-        !record.guest && !record.manualProfile.isNullOrBlank() && record.exportApproved && record.exportStatus == "OCZEKUJE"
+        !record.guest && !record.manualProfile.isNullOrBlank() && record.exportApproved && record.exportStatus == ExportStatus.PENDING
 
     fun <T> select(records: List<PermissionBoundRecord<T>>, granted: Set<String>): PermissionSelection<T> {
         val permitted = records.filter { it.permission in granted }.map { it.record }
@@ -25,11 +25,11 @@ internal object HealthExportPolicy {
     }
 
     fun disposition(inserted: Int, supported: Int, missingPermissions: Set<String>): ExportDisposition = when {
-        supported == 0 -> ExportDisposition("NIEOBSŁUGIWANY", complete = false)
-        missingPermissions.isNotEmpty() -> ExportDisposition("OCZEKUJE", complete = false)
-        inserted == supported -> ExportDisposition("WYEKSPORTOWANO", complete = true)
-        else -> ExportDisposition("BŁĄD", complete = false)
+        supported == 0 -> ExportDisposition(ExportStatus.UNSUPPORTED, complete = false)
+        missingPermissions.isNotEmpty() -> ExportDisposition(ExportStatus.PENDING, complete = false)
+        inserted == supported -> ExportDisposition(ExportStatus.EXPORTED, complete = true)
+        else -> ExportDisposition(ExportStatus.ERROR, complete = false)
     }
 
-    fun writeFailureDisposition() = ExportDisposition("BŁĄD", complete = false)
+    fun writeFailureDisposition() = ExportDisposition(ExportStatus.ERROR, complete = false)
 }

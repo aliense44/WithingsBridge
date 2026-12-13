@@ -6,7 +6,7 @@ internal enum class BleScanMode { WPP_UUID_FILTERED, UNFILTERED }
 
 internal fun BleScanMode.label(): String = when (this) {
     BleScanMode.WPP_UUID_FILTERED -> "WPP UUID filtered"
-    BleScanMode.UNFILTERED -> "bez filtra"
+    BleScanMode.UNFILTERED -> "unfiltered"
 }
 
 /** WBS13 keeps a device-specific tail in the WPP service UUID; that tail is deliberately masked. */
@@ -120,9 +120,18 @@ internal object GattRecoveryPolicy {
         GATT_CONNECTION_TIMEOUT -> "GATT_CONNECTION_TIMEOUT"
         5 -> "GATT_INSUFFICIENT_AUTHENTICATION"
         8 -> "GATT_CONNECTION_TIMEOUT_OR_SUPERVISION_TIMEOUT"
+        19 -> "REMOTE_USER_TERMINATED_CONNECTION"
+        22 -> "CONNECTION_TERMINATED_BY_LOCAL_HOST"
+        34 -> "LMP_RESPONSE_TIMEOUT"
+        62 -> "CONNECTION_FAILED_TO_BE_ESTABLISHED"
         15 -> "GATT_INSUFFICIENT_ENCRYPTION"
         else -> "GATT_STATUS_UNKNOWN"
     }
+
+    /** Controller/stack statuses that commonly clear after a fresh scan and reconnect. Everything else fails fast. */
+    private val TRANSIENT_STATUSES = setOf(GATT_ERROR_133, GATT_CONNECTION_TIMEOUT, 8, 34, 62)
+
+    fun isTransient(status: Int): Boolean = status in TRANSIENT_STATUSES
 
     fun descriptorStatusName(status: Int): String = when (status) {
         0 -> "GATT_SUCCESS"
@@ -140,7 +149,7 @@ internal object GattRecoveryPolicy {
         fail: () -> Unit,
     ): GattFailureAction {
         closeExistingGatt()
-        if (status in setOf(GATT_ERROR_133, GATT_CONNECTION_TIMEOUT) && retriesUsed < MAX_RETRIES) {
+        if (isTransient(status) && retriesUsed < MAX_RETRIES) {
             rescan()
             return GattFailureAction.RETRY_AFTER_RESCAN
         }

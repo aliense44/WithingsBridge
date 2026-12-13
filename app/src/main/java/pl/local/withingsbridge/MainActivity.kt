@@ -1,14 +1,15 @@
 package pl.local.withingsbridge
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.SystemBarStyle
+import androidx.appcompat.app.AppCompatActivity
 import pl.local.withingsbridge.ui.BridgeApp
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        AppLanguage.restoreIfNeeded(this)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
             // The app is always dark. `auto` followed the phone's light theme and made

@@ -2,6 +2,8 @@ package pl.local.withingsbridge.ble
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -102,12 +104,17 @@ class BleScanStrategyTest {
 
     @Test
     fun automaticGattSessionLockPreventsParallelConnections() {
-        AutoSyncSessionLock.release()
-        assertTrue(AutoSyncSessionLock.acquire())
-        assertFalse(AutoSyncSessionLock.acquire())
-        AutoSyncSessionLock.release()
-        assertTrue(AutoSyncSessionLock.acquire())
-        AutoSyncSessionLock.release()
+        AutoSyncSessionLock.releaseSource()
+        val first = AutoSyncSessionLock.acquire()
+        assertNotNull(first)
+        assertNull(AutoSyncSessionLock.acquire())
+        assertTrue(AutoSyncSessionLock.release(first!!))
+        val second = AutoSyncSessionLock.acquire()
+        assertNotNull(second)
+        // A late release with the old token must not free the newer session.
+        assertFalse(AutoSyncSessionLock.release(first))
+        assertTrue(AutoSyncSessionLock.isActive())
+        AutoSyncSessionLock.release(second!!)
     }
 
     @Test
@@ -167,5 +174,18 @@ class BleScanStrategyTest {
         assertEquals(listOf("close", "fail"), events)
         assertEquals("GATT_INSUFFICIENT_AUTHENTICATION", GattRecoveryPolicy.descriptorStatusName(5))
         assertEquals("GATT_INSUFFICIENT_ENCRYPTION", GattRecoveryPolicy.descriptorStatusName(15))
+    }
+
+    @Test
+    fun transientStatusesAreClassifiedAndUnknownOnesFailFast() {
+        listOf(133, 147, 8, 34, 62).forEach { assertTrue(GattRecoveryPolicy.isTransient(it)) }
+        listOf(0, 5, 15, 19, 22).forEach { assertFalse(GattRecoveryPolicy.isTransient(it)) }
+        assertEquals("LMP_RESPONSE_TIMEOUT", GattRecoveryPolicy.connectionStatusName(34))
+        val events = mutableListOf<String>()
+        val action = GattRecoveryPolicy.handleConnectionFailure(
+            status = 19, retriesUsed = 0,
+            closeExistingGatt = { events += "close" }, rescan = { events += "rescan" }, fail = { events += "fail" },
+        )
+        assertEquals(GattFailureAction.FAIL, action)
     }
 }

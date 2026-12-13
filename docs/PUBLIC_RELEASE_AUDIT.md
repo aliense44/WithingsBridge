@@ -51,3 +51,10 @@ GitHub CLI was not available. No GitHub repository was created, no remote was ad
 git remote add origin 'https://github.com/<OWNER>/WithingsBridge.git'
 git push -u origin main
 ```
+
+## Update for 2.1.0
+
+- Branch `work/perplexity-audit-2.1` was created from the 2.0.1 commit with a backup branch at the same commit. `main` was not modified.
+- No new third-party dependency was added. The only build changes are Room schema export, the schema directory for androidTest assets, `versionCode 9` and `versionName 2.1.0`.
+- No secrets were added. Test fixtures use generated or reserved synthetic values.
+- No dedicated secret scanner was run on this change. No build, unit test or instrumented test was executed. Run them and a secret scanner before any release.

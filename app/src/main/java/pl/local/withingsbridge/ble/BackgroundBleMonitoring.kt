@@ -20,7 +20,12 @@ import android.os.SystemClock
 import android.os.ParcelUuid
 import androidx.core.content.ContextCompat
 import androidx.work.WorkManager
+import pl.local.withingsbridge.R
 import pl.local.withingsbridge.data.Diagnostics
+import pl.local.withingsbridge.ls
+import pl.local.withingsbridge.sync.SyncCoordinator
+import pl.local.withingsbridge.sync.SyncToken
+import pl.local.withingsbridge.sync.SyncSource
 import java.util.UUID
 import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicBoolean
@@ -28,7 +33,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 data class AutoBleSnapshot(
     val enabled: Boolean = false,
     val registered: Boolean = false,
-    val message: String = "Nasłuchiwanie wyłączone.",
+    val message: String = "",
     val lastSyncMillis: Long? = null,
     val lastError: String? = null,
     val activeDurationMillis: Long = 0L,
@@ -41,6 +46,7 @@ data class AutoBleSnapshot(
 
 /** Durable user preference and conservative status for the system PendingIntent scan. */
 class AutoBleStateStore(context: Context) {
+    private val ctx = context.applicationContext
     private val prefs = context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 
     fun snapshot(): AutoBleSnapshot {
@@ -52,8 +58,8 @@ class AutoBleStateStore(context: Context) {
         return AutoBleSnapshot(
             enabled = prefs.getBoolean(KEY_ENABLED, false),
             registered = registered,
-            message = if (reconciliationPending) "Sprawdzam rejestrację systemowego skanu BLE po uruchomieniu aplikacji." else
-                (prefs.getString(KEY_MESSAGE, "Nasłuchiwanie wyłączone.") ?: "Nasłuchiwanie wyłączone."),
+            message = if (reconciliationPending) ctx.ls(R.string.auto_msg_reconciling) else
+                (prefs.getString(KEY_MESSAGE, null) ?: ctx.ls(R.string.auto_msg_disabled)),
             lastSyncMillis = prefs.getLong(KEY_LAST_SYNC, 0L).takeIf { it > 0L },
             lastError = prefs.getString(KEY_LAST_ERROR, null),
             activeDurationMillis = prefs.getLong(KEY_ACTIVE_TOTAL, 0L) + if (registered && activeSince > 0L) (now - activeSince).coerceAtLeast(0L) else 0L,
@@ -197,15 +203,35 @@ object AutoBleController {
         else register(app, reconcile = !reconciledInThisProcess.get())
     }
 
+    /**
+     * Stops the PendingIntent scan. On Android 12+ BLUETOOTH_SCAN is checked first (the permission can be revoked
+     * while monitoring is registered); a SecurityException raised between the check and the call is swallowed
+     * because stopping a scan that cannot run is a no-op for the caller.
+     */
+    private fun stopScanSafely(app: Context): Boolean {
+        if (Build.VERSION.SDK_INT >= 31 &&
+            ContextCompat.checkSelfPermission(app, Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED
+        ) return false
+        return try {
+            val scanner = scanner(app) ?: return false
+            scanner.stopScan(pendingIntent(app, AutoBleStateStore(app).correlationId()))
+            true
+        } catch (_: SecurityException) {
+            false
+        } catch (_: RuntimeException) {
+            false
+        }
+    }
+
     fun disable(context: Context): AutoBleSnapshot {
         val app = context.applicationContext
-        runCatching { scanner(app)?.stopScan(pendingIntent(app, AutoBleStateStore(app).correlationId())) }
+        stopScanSafely(app)
         AutoBleStateStore(app).setEnabled(false)
-        AutoBleStateStore(app).setRegistration(false, "Nasłuchiwanie wyłączone przez użytkownika.")
+        AutoBleStateStore(app).setRegistration(false, app.ls(R.string.auto_msg_disabled_by_user))
         reconciledInThisProcess.set(false)
         runCatching {
             WorkManager.getInstance(app).cancelUniqueWork(BackgroundBleSyncWorker.UNIQUE_WORK_NAME).result.addListener(
-                { AutoSyncSessionLock.release() },
+                { AutoSyncSessionLock.releaseSource() },
                 Executor { command -> command.run() },
             )
         }
@@ -215,8 +241,8 @@ object AutoBleController {
 
     internal fun disableScanOnly(context: Context) {
         val app = context.applicationContext
-        runCatching { scanner(app)?.stopScan(pendingIntent(app, AutoBleStateStore(app).correlationId())) }
-        AutoBleStateStore(app).setRegistration(false, "WBS13 wykryto; trwa synchronizacja BLE.")
+        stopScanSafely(app)
+        AutoBleStateStore(app).setRegistration(false, app.ls(R.string.auto_msg_syncing))
     }
 
     internal fun register(context: Context, reconcile: Boolean = !reconciledInThisProcess.get()): AutoBleSnapshot {
@@ -227,24 +253,24 @@ object AutoBleController {
             ContextCompat.checkSelfPermission(app, permission) != PackageManager.PERMISSION_GRANTED
         }
         if (missing.isNotEmpty()) {
-            state.setRegistration(false, "Brak uprawnienia Bluetooth: ${if (Build.VERSION.SDK_INT >= 31) "Urządzenia w pobliżu" else "lokalizacja"}.")
+            state.setRegistration(false, app.ls(if (Build.VERSION.SDK_INT >= 31) R.string.auto_msg_no_permission_nearby else R.string.auto_msg_no_permission_location))
             reconciledInThisProcess.set(false)
             return state.snapshot()
         }
         val adapter = app.getSystemService(BluetoothManager::class.java)?.adapter
         if (adapter == null) {
-            state.setRegistration(false, "Ten telefon nie udostępnia Bluetooth LE.")
+            state.setRegistration(false, app.ls(R.string.ble_fail_no_ble))
             reconciledInThisProcess.set(false)
             return state.snapshot()
         }
         if (!runCatching { adapter.isEnabled }.getOrDefault(false)) {
-            state.setRegistration(false, "Bluetooth jest wyłączony.")
+            state.setRegistration(false, app.ls(R.string.auto_msg_bt_off))
             reconciledInThisProcess.set(false)
             return state.snapshot()
         }
         val scanner = adapter.bluetoothLeScanner
         if (scanner == null) {
-            state.setRegistration(false, "Systemowy skaner BLE jest niedostępny.")
+            state.setRegistration(false, app.ls(R.string.auto_msg_no_scanner))
             reconciledInThisProcess.set(false)
             return state.snapshot()
         }
@@ -254,7 +280,7 @@ object AutoBleController {
 
         // A fresh process cannot query Android's registered PendingIntent scans. Stop the stable token
         // once before reinstalling it; subsequent Activity ON_RESUME calls are no-ops.
-        if (reconcile) runCatching { scanner.stopScan(pendingIntent(app, state.correlationId())) }
+        if (reconcile) stopScanSafely(app)
         val correlationId = UUID.randomUUID().toString()
         state.setCorrelationId(correlationId)
         val environment = AutoBleRuntimeDiagnostics.describe(app)
@@ -267,25 +293,25 @@ object AutoBleController {
         val code = runCatching {
             scanner.startScan(filters(), backgroundScanSettings(), pendingIntent(app, correlationId))
         }.getOrElse { error ->
-            state.setRegistration(false, "Nie udało się zarejestrować skanowania BLE (${error.javaClass.simpleName}).")
-            state.recordError("Skan BLE: ${error.javaClass.simpleName}.")
+            state.setRegistration(false, app.ls(R.string.auto_msg_register_failed, error.javaClass.simpleName))
+            state.recordError(app.ls(R.string.auto_err_scan, error.javaClass.simpleName))
             reconciledInThisProcess.set(false)
             BackgroundBleTrace.log(app, correlationId, "BG_SCAN_REGISTERED", "accepted=false; exception=${error.javaClass.simpleName}")
             return state.snapshot()
         }
         if (code == 0 || code == ScanCallback.SCAN_FAILED_ALREADY_STARTED) {
             val label = if (code == ScanCallback.SCAN_FAILED_ALREADY_STARTED) {
-                "Skan BLE jest już zarejestrowany w Androidzie; oczekuję na callback."
+                app.ls(R.string.auto_msg_already_registered)
             } else {
-                "Android zaakceptował rejestrację skanu BLE; oczekuję na callback."
+                app.ls(R.string.auto_msg_registered)
             }
             state.setRegistration(true, label)
             state.recordError("")
             reconciledInThisProcess.set(true)
             BackgroundBleTrace.log(app, correlationId, "BG_SCAN_REGISTERED", "accepted=true; androidResult=$code; systemAccepted=true; $environment")
         } else {
-            state.setRegistration(false, "Android odrzucił skan BLE (kod $code).")
-            state.recordError("Rejestracja skanu BLE zwróciła kod $code.")
+            state.setRegistration(false, app.ls(R.string.auto_msg_rejected, code))
+            state.recordError(app.ls(R.string.auto_err_register_code, code))
             reconciledInThisProcess.set(false)
             BackgroundBleTrace.log(app, correlationId, "BG_SCAN_REGISTERED", "accepted=false; androidResult=$code; registered=false; $environment")
         }
@@ -350,15 +376,24 @@ object AutoBleController {
         ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
     }
 
-    internal fun beginAutoSync(context: Context): Boolean = AutoSyncSessionLock.acquire()
-    internal fun endAutoSync(context: Context) { AutoSyncSessionLock.release() }
+    internal fun beginAutoSync(context: Context): SyncToken? = AutoSyncSessionLock.acquire()
+    /** Adopts the session announced by the receiver (sharing its token) or starts a new one; null when blocked. */
+    internal fun resumeAutoSync(context: Context): SyncToken? = AutoSyncSessionLock.acquireOrRenew()
+
+    /** Releases [token] only when it is still the current session; without a token falls back to source-level. */
+    internal fun endAutoSync(context: Context, token: SyncToken? = null) {
+        if (token != null) AutoSyncSessionLock.release(token) else AutoSyncSessionLock.releaseSource()
+    }
 }
 
+/** Thin adapter kept for the receiver and tests; the lease itself lives in [SyncCoordinator]. */
 internal object AutoSyncSessionLock {
-    private val active = AtomicBoolean(false)
-    fun acquire(): Boolean = active.compareAndSet(false, true)
-    fun release() { active.set(false) }
-    fun isActive(): Boolean = active.get()
+    fun acquire(): SyncToken? = SyncCoordinator.tryAcquire(SyncSource.AUTOMATIC)
+    /** Used by a worker that resumes work for which the receiver already took the lease. */
+    fun acquireOrRenew(): SyncToken? = SyncCoordinator.acquireOrRenew(SyncSource.AUTOMATIC)
+    fun release(token: SyncToken): Boolean = SyncCoordinator.release(token)
+    fun releaseSource() { SyncCoordinator.releaseSource(SyncSource.AUTOMATIC) }
+    fun isActive(): Boolean = SyncCoordinator.isAutomaticSessionActive()
 }
 
 internal data class PendingIntentScanPayload(
@@ -378,7 +413,9 @@ internal object PendingIntentScanPayloadReader {
             intent.getIntExtra(BluetoothLeScanner.EXTRA_CALLBACK_TYPE, 0)
         } else null
         val hasResultsExtra = intent.hasExtra(BluetoothLeScanner.EXTRA_LIST_SCAN_RESULT)
-        val results = if (apiLevel >= 33) {
+        // Build.VERSION.SDK_INT is checked directly so that Android Lint recognises the API 33 guard; apiLevel only
+        // lets callers force the legacy path.
+        val results = if (apiLevel >= 33 && Build.VERSION.SDK_INT >= 33) {
             intent.getParcelableArrayListExtra(BluetoothLeScanner.EXTRA_LIST_SCAN_RESULT, ScanResult::class.java).orEmpty()
         } else {
             @Suppress("DEPRECATION")
@@ -400,7 +437,7 @@ class Wbs13ScanReceiver : BroadcastReceiver() {
                 context,
                 correlationId,
                 "BG_SCAN_RECEIVER_INVOKED",
-                "action=${intent.action ?: "(brak)"}; payloadParseException=${error.javaClass.simpleName}; ${AutoBleRuntimeDiagnostics.describe(context)}",
+                "action=${intent.action ?: "(none)"}; payloadParseException=${error.javaClass.simpleName}; ${AutoBleRuntimeDiagnostics.describe(context)}",
             )
             BackgroundBleTrace.log(context, correlationId, "BG_SCAN_ERROR", "stage=payload_parse; exception=${error.javaClass.simpleName}")
             return
@@ -410,15 +447,15 @@ class Wbs13ScanReceiver : BroadcastReceiver() {
             context,
             correlationId,
             "BG_SCAN_RECEIVER_INVOKED",
-            "action=${intent.action ?: "(brak)"}; callbackType=${payload.callbackType ?: "(brak)"}; " +
-                "hasErrorCode=${payload.hasErrorCode}; errorCode=${payload.errorCode ?: "(brak)"}; " + AutoBleRuntimeDiagnostics.describe(context),
+            "action=${intent.action ?: "(none)"}; callbackType=${payload.callbackType ?: "(none)"}; " +
+                "hasErrorCode=${payload.hasErrorCode}; errorCode=${payload.errorCode ?: "(none)"}; " + AutoBleRuntimeDiagnostics.describe(context),
         )
         BackgroundBleTrace.log(
             context,
             correlationId,
             "BG_SCAN_RESULT_RECEIVED",
-            "hasResultsExtra=${payload.hasResultsExtra}; results=${payload.results.size}; callbackType=${payload.callbackType ?: "(brak)"}; " +
-                "errorCode=${payload.errorCode ?: "(brak)"}",
+            "hasResultsExtra=${payload.hasResultsExtra}; results=${payload.results.size}; callbackType=${payload.callbackType ?: "(none)"}; " +
+                "errorCode=${payload.errorCode ?: "(none)"}",
         )
 
         val pendingResult = goAsync()
@@ -429,8 +466,8 @@ class Wbs13ScanReceiver : BroadcastReceiver() {
                 if (payload.errorCode != null && payload.errorCode != 0) {
                     BackgroundBleTrace.log(context, correlationId, "BG_SCAN_ERROR", "errorCode=${payload.errorCode}; autosyncEnabled=$enabled")
                     if (enabled) {
-                        state.recordError("Systemowe skanowanie BLE zwróciło błąd ${payload.errorCode}.")
-                        AutoBleController.invalidateRegistration(context, "Android zgłosił błąd skanowania BLE (${payload.errorCode}).")
+                        state.recordError(context.ls(R.string.auto_err_system_scan, payload.errorCode))
+                        AutoBleController.invalidateRegistration(context, context.ls(R.string.auto_msg_scan_error, payload.errorCode))
                     }
                     if (enabled && state.mayRecoverRegistration()) {
                         state.recordRegistrationRecovery()
@@ -467,7 +504,7 @@ class Wbs13ScanReceiver : BroadcastReceiver() {
                     return@Thread
                 }
                 if (!AutoBleController.requiredPermissionGranted(context)) {
-                    AutoBleController.invalidateRegistration(context, "Brak uprawnienia Urządzenia w pobliżu.")
+                    AutoBleController.invalidateRegistration(context, context.ls(R.string.auto_msg_no_nearby))
                     BackgroundBleTrace.log(context, correlationId, "BG_SCAN_IGNORED", "reason=bluetooth_permission_missing")
                     return@Thread
                 }
@@ -486,7 +523,7 @@ class Wbs13ScanReceiver : BroadcastReceiver() {
                     BackgroundBleTrace.log(context, correlationId, "BG_WBS13_MATCHED", "dispatch=skipped; reason=retry_cooldown")
                     return@Thread
                 }
-                if (!AutoBleController.beginAutoSync(context)) {
+                if (AutoBleController.beginAutoSync(context) == null) {
                     BackgroundBleTrace.log(context, correlationId, "BG_WBS13_MATCHED", "dispatch=skipped; reason=session_already_active")
                     return@Thread
                 }
@@ -499,7 +536,7 @@ class Wbs13ScanReceiver : BroadcastReceiver() {
                             context,
                             correlationId,
                             "BG_WORK_ENQUEUED",
-                            "accepted=${workRequestId != null}; workRequestId=${workRequestId ?: "(brak)"}; " +
+                            "accepted=${workRequestId != null}; workRequestId=${workRequestId ?: "(none)"}; " +
                                 "transport=WorkManager; expedited=true; uniquePolicy=APPEND_OR_REPLACE; device=live_scan_result",
                         )
                         if (workRequestId == null) error("WorkManager enqueue failed")
@@ -514,7 +551,7 @@ class Wbs13ScanReceiver : BroadcastReceiver() {
                 } catch (e: Exception) {
                     BackgroundBleTrace.log(context, correlationId, "BG_WORK_ENQUEUED", "accepted=false; exception=${e.javaClass.simpleName}")
                     AutoBleController.endAutoSync(context)
-                    state.recordError("Nie można uruchomić synchronizacji BLE w tle (${e.javaClass.simpleName}).")
+                    state.recordError(context.ls(R.string.auto_err_bg_start, e.javaClass.simpleName))
                     AutoBleController.refresh(context)
                 }
             } catch (e: Exception) {
@@ -527,11 +564,11 @@ class Wbs13ScanReceiver : BroadcastReceiver() {
 
     private fun resultDiagnostic(result: ScanResult, recognized: Boolean): String {
         val record = result.scanRecord
-        val name = (record?.deviceName?.takeIf(String::isNotBlank)
-            ?: runCatching { result.device.name }.getOrNull())
+        // Diagnostic only: BluetoothDevice.name needs BLUETOOTH_CONNECT, which monitoring must not require.
+        val name = record?.deviceName?.takeIf(String::isNotBlank)
             ?.filter { it.code >= 0x20 && it.code != 0x7f }
             ?.take(64)
-            ?: "(brak)"
+            ?: "(none)"
         val services = record?.serviceUuids.orEmpty().map { it.uuid.toString().lowercase() }.sorted()
         val manufacturerIds = record?.manufacturerSpecificData?.let { data ->
             (0 until data.size()).map { "0x%04X".format(data.keyAt(it)) }.sorted()
@@ -539,9 +576,9 @@ class Wbs13ScanReceiver : BroadcastReceiver() {
         val serviceDataUuids = record?.serviceData.orEmpty().keys.map { it.uuid.toString().lowercase() }.sorted()
         val detectedAt = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", java.util.Locale.ROOT)
             .format(java.util.Date())
-        return "name=$name; rssi=${result.rssi}; services=${services.ifEmpty { listOf("(brak)") }.joinToString(",")}; " +
-            "manufacturerIds=${manufacturerIds.ifEmpty { listOf("(brak)") }.joinToString(",")}; " +
-            "serviceDataUuids=${serviceDataUuids.ifEmpty { listOf("(brak)") }.joinToString(",")}; " +
+        return "name=$name; rssi=${result.rssi}; services=${services.ifEmpty { listOf("(none)") }.joinToString(",")}; " +
+            "manufacturerIds=${manufacturerIds.ifEmpty { listOf("(none)") }.joinToString(",")}; " +
+            "serviceDataUuids=${serviceDataUuids.ifEmpty { listOf("(none)") }.joinToString(",")}; " +
             "detectedAt=$detectedAt; recognizedWbs13=$recognized"
     }
 }
@@ -558,12 +595,12 @@ class AutoBleRestartReceiver : BroadcastReceiver() {
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
                 // System scan registrations do not survive a reboot or package replacement.
                 // Reset the monotonic timer baseline before confirming a fresh registration.
-                AutoBleController.invalidateRegistration(context, "Ponownie sprawdzam rejestrację skanera BLE.")
+                AutoBleController.invalidateRegistration(context, context.ls(R.string.auto_msg_recheck))
                 AutoBleController.refresh(context)
             }
             BluetoothAdapter.ACTION_STATE_CHANGED -> {
                 if (AutoBleController.isBluetoothEnabled(context)) AutoBleController.refresh(context)
-                else AutoBleController.invalidateRegistration(context, "Bluetooth jest wyłączony.")
+                else AutoBleController.invalidateRegistration(context, context.ls(R.string.auto_msg_bt_off))
             }
         }
     }

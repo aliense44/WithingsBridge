@@ -1,5 +1,10 @@
 package pl.local.withingsbridge.security
 
+import android.content.Context
+import androidx.annotation.StringRes
+import pl.local.withingsbridge.R
+import pl.local.withingsbridge.ls
+
 enum class KlStoreStage {
     NOT_SAVED,
     INVALID_FORMAT,
@@ -20,28 +25,38 @@ data class KlStoreStatus(
 ) {
     val usable: Boolean get() = stage == KlStoreStage.VERIFIED
 
-    fun userMessage(): String = when (stage) {
-        KlStoreStage.NOT_SAVED -> "KL nie został jeszcze zapisany. Wpisz go i naciśnij „Zapisz klucz”."
-        KlStoreStage.INVALID_FORMAT -> "KL ma nieprawidłowy format. Wymagane są dokładnie 32 znaki ASCII."
-        KlStoreStage.ENCRYPTION_FAILED -> "Szyfrowanie KL nie powiodło się${exceptionSuffix()}."
-        KlStoreStage.WRITE_FAILED -> "Zapis szyfrowanych danych nie powiódł się${exceptionSuffix()}."
-        KlStoreStage.KEYSTORE_KEY_MISSING -> "Brakuje klucza Android Keystore do odczytu zapisanych danych. Szyfrogram zachowano; wpisz KL ponownie i zapisz."
-        KlStoreStage.KEYSTORE_KEY_UNAVAILABLE -> "Klucz Android Keystore jest niedostępny lub unieważniony${exceptionSuffix()}. Zapisany szyfrogram zachowano."
-        KlStoreStage.DECRYPTION_FAILED -> "Odszyfrowanie zapisanych danych KL nie powiodło się${exceptionSuffix()}."
-        KlStoreStage.READ_BACK_FAILED -> "Dane zapisano, ale kontrolny odczyt po zapisie nie powiódł się${readBackSuffix()}."
-        KlStoreStage.VERIFIED -> "KL zapisano i prawidłowo zweryfikowano."
+    /** Resource of the user-facing message; the optional detail (exception class, read-back stage) is argument 1. */
+    @StringRes
+    fun messageRes(): Int = when (stage) {
+        KlStoreStage.NOT_SAVED -> R.string.kl_status_not_saved
+        KlStoreStage.INVALID_FORMAT -> R.string.kl_status_invalid_format
+        KlStoreStage.ENCRYPTION_FAILED -> R.string.kl_status_encryption_failed
+        KlStoreStage.WRITE_FAILED -> R.string.kl_status_write_failed
+        KlStoreStage.KEYSTORE_KEY_MISSING -> R.string.kl_status_keystore_missing
+        KlStoreStage.KEYSTORE_KEY_UNAVAILABLE -> R.string.kl_status_keystore_unavailable
+        KlStoreStage.DECRYPTION_FAILED -> R.string.kl_status_decryption_failed
+        KlStoreStage.READ_BACK_FAILED -> R.string.kl_status_read_back_failed
+        KlStoreStage.VERIFIED -> R.string.kl_status_verified
     }
 
+    /** Technical detail appended to the message; never contains the KL or ciphertext. */
+    fun messageDetail(): String = when (stage) {
+        KlStoreStage.READ_BACK_FAILED -> readBackSuffix()
+        else -> exceptionSuffix()
+    }
+
+    fun userMessage(context: Context): String = context.ls(messageRes(), messageDetail())
+
     fun diagnosticMessage(): String = buildString {
-        append("KL: etap=").append(stage.name)
-        readBackStage?.let { append("; etap_odczytu_kontrolnego=").append(it.name) }
-        exceptionType?.let { append("; wyjątek=").append(it) }
+        append("KL: stage=").append(stage.name)
+        readBackStage?.let { append("; read_back_stage=").append(it.name) }
+        exceptionType?.let { append("; exception=").append(it) }
     }
 
     private fun exceptionSuffix(): String = exceptionType?.let { " (" + it + ")" }.orEmpty()
 
     private fun readBackSuffix(): String = buildString {
-        readBackStage?.let { append(" (wynik odczytu: ").append(it.name).append(')') }
+        readBackStage?.let { append(" (read-back result: ").append(it.name).append(')') }
         exceptionType?.let { append(" (").append(it).append(')') }
     }
 }

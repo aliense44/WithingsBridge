@@ -109,6 +109,9 @@ interface LocalProfilesDao {
     @Query("SELECT * FROM local_profiles WHERE archived = 0 ORDER BY name COLLATE NOCASE")
     suspend fun getActive(): List<LocalProfile>
 
+    @Query("SELECT name FROM local_profiles")
+    suspend fun getAllNames(): List<String>
+
     @Query("SELECT * FROM local_profiles WHERE name = :name COLLATE NOCASE LIMIT 1")
     suspend fun find(name: String): LocalProfile?
 
@@ -131,7 +134,7 @@ interface LocalProfilesDao {
     suspend fun setHeight(name: String, heightCm: Int?): Int
 }
 
-@Database(entities = [MeasurementEntity::class, WppProfileMapping::class, LocalProfile::class], version = 4, exportSchema = false)
+@Database(entities = [MeasurementEntity::class, WppProfileMapping::class, LocalProfile::class], version = 4, exportSchema = true)
 abstract class BridgeDatabase : RoomDatabase() {
     abstract fun measurements(): MeasurementsDao
     abstract fun profileMappings(): WppProfileMappingsDao

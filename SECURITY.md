@@ -15,3 +15,11 @@ Share only the app version, Android version, device model and minimal redacted e
 ## Scope
 
 The application handles local health measurements and a device association secret. Reports are in scope for secret disclosure, unauthorized export, incorrect profile assignment, data loss, BLE/WPP authentication flaws and background receiver/work abuse.
+
+## Implemented hardening (2.1.0, not yet compiled or tested)
+
+- KL: AES-GCM with a non-exportable Keystore key; Keystore access runs off the main thread; an unavailable or invalidated key is reported as a typed failure and the user can re-enter the KL.
+- KL input: never in saved state, password keyboard, no autocorrect, cleared on stop, window secure while shown.
+- Backup and device transfer: all app data excluded by `dataExtractionRules` and `fullBackupContent`; `allowBackup` stays false.
+- Bond-state receiver registered as not exported.
+- Logs, history and diagnostics redact Bluetooth addresses.

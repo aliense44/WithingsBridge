@@ -1,5 +1,7 @@
 package pl.local.withingsbridge.health
 
+import pl.local.withingsbridge.ls
+import pl.local.withingsbridge.R
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.Data
@@ -42,7 +44,9 @@ internal object AutomaticExportScheduler {
                     .build()
                 WorkManager.getInstance(app).enqueueUniqueWork(
                     "withings-auto-export-${profile.name.lowercase()}",
-                    ExistingWorkPolicy.REPLACE,
+                    // A delayed request restarts its quiet window; an immediate one queues behind a running export
+                    // instead of cancelling it half-way.
+                    if (delay > 0L) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.APPEND_OR_REPLACE,
                     request,
                 )
                 queued++
@@ -91,66 +95,33 @@ class AutomaticExportWorker(
             TimeUnit.MINUTES.toMillis(settings.windowMinutes.toLong()),
         )
         plan.recordsSkippedByPolicy.forEach { repository.markAutomaticallySkipped(it.id) }
-        val bridge = HealthConnectBridge(applicationContext)
-        if (bridge.sdkStatus != androidx.health.connect.client.HealthConnectClient.SDK_AVAILABLE) {
-            BackgroundExportState(applicationContext).recordError("Health Connect niedostępny; eksport pozostawiono oczekujący.")
+        val exporter = HealthExportService(applicationContext)
+        val outcome = exporter.export(plan.groupsToExport.flatten())
+        val exportState = BackgroundExportState(applicationContext)
+        if (outcome.healthConnectUnavailable) {
+            exportState.recordError(applicationContext.ls(R.string.hc_auto_unavailable))
             trace("status=waiting; reason=health_connect_unavailable")
             return@withContext Result.success()
         }
-        val granted = runCatching { bridge.grantedPermissions() }.getOrElse {
-            BackgroundExportState(applicationContext).recordError("Nie można odczytać uprawnień Health Connect (${it.javaClass.simpleName}).")
-            trace("status=retry; reason=permission_read_failed; exception=${it.javaClass.simpleName}")
+        if (outcome.permissionsUnreadable) {
+            exportState.recordError(applicationContext.ls(R.string.hc_auto_permissions_unreadable))
+            trace("status=retry; reason=permission_read_failed")
             return@withContext Result.retry()
         }
-        var completed = 0
-        var errors = 0
-        var waiting = 0
-        plan.groupsToExport.flatten().forEach { measurement ->
-            try {
-                val result = bridge.export(measurement, granted)
-                val disposition = HealthExportPolicy.disposition(
-                    result.insertedRecordCount,
-                    result.supportedRecordCount,
-                    result.missingPermissions,
-                )
-                when (disposition.status) {
-                    "WYEKSPORTOWANO" -> {
-                        repository.setExportStatus(measurement.id, disposition.status)
-                        completed += result.insertedRecordCount
-                    }
-                    "OCZEKUJE" -> {
-                        waiting++
-                        repository.setExportStatus(
-                            measurement.id,
-                            "OCZEKUJE",
-                            "Brak uprawnień Health Connect dla ${result.missingPermissions.size} typu(ów); zapisano ${result.insertedRecordCount}/${result.supportedRecordCount}.",
-                        )
-                    }
-                    "NIEOBSŁUGIWANY" -> repository.setExportStatus(measurement.id, "NIEOBSŁUGIWANY")
-                    else -> {
-                        errors++
-                        repository.setExportStatus(measurement.id, "BŁĄD", "Health Connect nie potwierdził zapisu wszystkich wartości.")
-                    }
-                }
-            } catch (e: SecurityException) {
-                errors++
-                repository.setExportStatus(measurement.id, "BŁĄD", "Brak uprawnienia Health Connect.")
-            } catch (e: Exception) {
-                errors++
-                repository.setExportStatus(measurement.id, "BŁĄD", "Health Connect odrzucił zapis (${e.javaClass.simpleName}).")
-            }
-        }
-        if (completed > 0) BackgroundExportState(applicationContext).recordSuccess(completed)
+        val completed = outcome.exportedValues
+        val errors = outcome.errors
+        val waiting = outcome.waitingForPermissions
+        if (completed > 0) exportState.recordSuccess(completed)
         if (errors > 0 || waiting > 0) {
-            BackgroundExportState(applicationContext).recordError(
+            exportState.recordError(
                 when {
-                    errors > 0 && waiting > 0 -> "Eksport częściowy: błędy=$errors, oczekujące na uprawnienia=$waiting."
-                    errors > 0 -> "Eksport Health Connect nie powiódł się dla $errors pomiarów."
-                    else -> "$waiting pomiarów czeka na brakujące uprawnienia Health Connect."
+                    errors > 0 && waiting > 0 -> applicationContext.ls(R.string.hc_auto_partial, errors, waiting)
+                    errors > 0 -> applicationContext.ls(R.string.hc_auto_failed, errors)
+                    else -> applicationContext.ls(R.string.hc_auto_waiting, waiting)
                 },
             )
         }
-        Diagnostics(applicationContext).add("Health Connect auto: profil=${profile.take(48)}; zapisane=$completed; błędy=$errors; brak_zgody_HC=$waiting; pominięte_regułą=${plan.recordsSkippedByPolicy.size}.")
+        Diagnostics(applicationContext).add("Health Connect auto: profile_len=${profile.length}; saved=$completed; errors=$errors; no_HC_permission=$waiting; skipped_by_rule=${plan.recordsSkippedByPolicy.size}.")
         trace("status=${if (errors == 0 && waiting == 0) "completed" else "partial"}; saved=$completed; errors=$errors; waitingPermissions=$waiting; policySkipped=${plan.recordsSkippedByPolicy.size}")
         Result.success()
     }
@@ -163,12 +134,13 @@ class AutomaticExportWorker(
 }
 
 internal class BackgroundExportState(context: Context) {
+    private val ctx = context.applicationContext
     private val prefs = context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 
     fun recordSuccess(recordCount: Int) {
         prefs.edit()
             .putLong(KEY_LAST_SUCCESS, System.currentTimeMillis())
-            .putString(KEY_LAST_EXPORT_SUMMARY, "Zapisano $recordCount wartości Health Connect.")
+            .putString(KEY_LAST_EXPORT_SUMMARY, ctx.ls(R.string.hc_auto_saved, recordCount))
             .remove(KEY_LAST_ERROR)
             .apply()
     }

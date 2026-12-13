@@ -3,24 +3,24 @@ package pl.local.withingsbridge.data
 import java.time.Duration
 
 enum class AnalysisRange(val label: String, val duration: Duration?) {
-    DAYS_7("7 dni", Duration.ofDays(7)),
-    DAYS_30("30 dni", Duration.ofDays(30)),
-    DAYS_90("90 dni", Duration.ofDays(90)),
-    YEAR_1("1 rok", Duration.ofDays(365)),
-    ALL("Cały okres", null),
+    DAYS_7("7 days", Duration.ofDays(7)),
+    DAYS_30("30 days", Duration.ofDays(30)),
+    DAYS_90("90 days", Duration.ofDays(90)),
+    YEAR_1("1 year", Duration.ofDays(365)),
+    ALL("All time", null),
 }
 
 enum class AnalysisMetric(val label: String, val unit: String) {
-    WEIGHT("Masa ciała", "kg"),
+    WEIGHT("Body weight", "kg"),
     BMI("BMI", "kg/m²"),
-    BODY_FAT("Tkanka tłuszczowa", "%"),
-    FAT_MASS("Masa tłuszczu", "kg"),
-    LEAN_MASS("Masa beztłuszczowa", "kg"),
-    MUSCLE_MASS("Masa mięśniowa", "kg"),
-    BONE_MASS("Masa kostna", "kg"),
-    WATER_MASS("Masa wody", "kg"),
-    BMR("Podstawowa przemiana materii", "kcal/d"),
-    HEART_RATE("Tętno", "bpm"),
+    BODY_FAT("Body fat", "%"),
+    FAT_MASS("Fat mass", "kg"),
+    LEAN_MASS("Lean mass", "kg"),
+    MUSCLE_MASS("Muscle mass", "kg"),
+    BONE_MASS("Bone mass", "kg"),
+    WATER_MASS("Water mass", "kg"),
+    BMR("Basal metabolic rate", "kcal/d"),
+    HEART_RATE("Heart rate", "bpm"),
 }
 
 data class AnalysisPoint(val timestampMillis: Long, val value: Double)

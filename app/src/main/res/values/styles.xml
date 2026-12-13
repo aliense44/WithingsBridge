@@ -1,11 +1,14 @@
 <resources>
-    <style name="Theme.WithingsBridge" parent="android:style/Theme.Material.NoActionBar">
+    <!-- AppCompat parent is required by AppCompatActivity, which provides the per-app language
+         (AppCompatDelegate.setApplicationLocales) on every supported Android version. -->
+    <style name="Theme.WithingsBridge" parent="Theme.AppCompat.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:colorAccent">#54D9EA</item>
+        <item name="android:windowBackground">@color/bridge_navy</item>
+        <item name="android:colorBackground">@color/bridge_navy</item>
+        <item name="colorAccent">#54D9EA</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:statusBarColor">#061522</item>
         <item name="android:navigationBarColor">#061522</item>
         <item name="android:windowLightNavigationBar">false</item>
-        <item name="android:windowActionModeOverlay">true</item>
     </style>
 </resources>

@@ -6,6 +6,8 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.security.KeyStore
 import java.security.UnrecoverableKeyException
 import javax.crypto.Cipher
@@ -64,6 +66,16 @@ class LocalSecretStore private constructor(
         }
     }
 
+    /** Cheap check that a ciphertext exists. Does not touch the Keystore, so it is safe on any thread. */
+    fun hasStoredKl(): Boolean = try { storage.read() != null } catch (_: Exception) { false }
+
+    /** Keystore operations can block on hardware-backed keys; these variants keep them off the UI thread. */
+    suspend fun saveOffMain(key: CharArray): KlStoreStatus = withContext(Dispatchers.Default) { save(key) }
+
+    suspend fun inspectOffMain(): KlStoreStatus = withContext(Dispatchers.Default) { inspect() }
+
+    suspend fun removeOffMain() = withContext(Dispatchers.Default) { remove() }
+
     /** Inspects persisted state without creating or replacing a Keystore key. */
     fun inspect(): KlStoreStatus {
         val encoded = try {
@@ -90,7 +102,7 @@ class LocalSecretStore private constructor(
     }
 
     fun remove() {
-        check(storage.remove()) { "Nie udało się usunąć zapisanego szyfrogramu KL." }
+        check(storage.remove()) { "Could not delete the stored KL ciphertext." }
         val store = KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
         if (store.containsAlias(keyAlias)) store.deleteEntry(keyAlias)
     }

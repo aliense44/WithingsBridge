@@ -13,6 +13,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import pl.local.withingsbridge.BuildConfig
+import pl.local.withingsbridge.R
+import pl.local.withingsbridge.ls
 import pl.local.withingsbridge.ble.ScaleBleClient
 import pl.local.withingsbridge.ble.AutoBleController
 import pl.local.withingsbridge.ble.AutoBleSnapshot
@@ -35,6 +37,13 @@ import pl.local.withingsbridge.health.RepeatedWeighInPolicy
 import pl.local.withingsbridge.security.KlStoreStage
 import pl.local.withingsbridge.security.KlStoreStatus
 import pl.local.withingsbridge.security.LocalSecretStore
+import pl.local.withingsbridge.health.ExportOutcome
+import pl.local.withingsbridge.health.HealthExportService
+import pl.local.withingsbridge.sync.SyncCoordinator
+import pl.local.withingsbridge.sync.SyncFailure
+import pl.local.withingsbridge.sync.SyncPhase
+import pl.local.withingsbridge.sync.SyncSource
+import pl.local.withingsbridge.sync.SyncToken
 
 class BridgeViewModel private constructor(
     application: Application,
@@ -48,7 +57,9 @@ class BridgeViewModel private constructor(
     private val repository = MeasurementRepository(BridgeDatabase.get(application))
     private val healthConnect = HealthConnectBridge(application)
     private val autoExportSettingsStore = AutomaticExportSettingsStore(application)
-    private val _klStatus = MutableStateFlow(secretStore.inspect())
+    private val exportService = HealthExportService(application)
+    // Keystore access can block; start from a neutral placeholder and refresh off the main thread in init.
+    private val _klStatus = MutableStateFlow(KlStoreStatus(KlStoreStage.NOT_SAVED))
 
     val measurements = repository.measurements.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val latest = repository.latest.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -63,6 +74,8 @@ class BridgeViewModel private constructor(
     val healthPermissions: Set<String> get() = healthConnect.permissions
     val healthReadPermissions: Set<String> get() = healthConnect.readPermissions
     val klStatus = _klStatus.asStateFlow()
+    /** Typed, process-wide sync state shared with the automatic paths. */
+    val syncState = SyncCoordinator.state
 
     private val _autoBle = MutableStateFlow(AutoBleStateStore(application).snapshot())
     val autoBle = _autoBle.asStateFlow()
@@ -71,13 +84,15 @@ class BridgeViewModel private constructor(
     private val _healthReadback = MutableStateFlow<Map<String, String>>(emptyMap())
     val healthReadback = _healthReadback.asStateFlow()
 
-    private val _status = MutableStateFlow("Gotowa do synchronizacji.")
+    private val _status = MutableStateFlow(getApplication<Application>().ls(R.string.status_ready))
     val status = _status.asStateFlow()
     private val lastSyncPreferences = application.getSharedPreferences("bridge_sync_status", android.content.Context.MODE_PRIVATE)
     private val _lastSyncAtMillis = MutableStateFlow(lastSyncPreferences.getLong("last_success_at", 0L).takeIf { it > 0L })
     val lastSyncAtMillis = _lastSyncAtMillis.asStateFlow()
-    private val _healthStatus = MutableStateFlow("Sprawdzam Health Connect…")
+    private val _healthStatus = MutableStateFlow(application.ls(R.string.hc_status_checking))
     val healthStatus = _healthStatus.asStateFlow()
+    private val _healthPermissionsConfigured = MutableStateFlow(false)
+    val healthPermissionsConfigured = _healthPermissionsConfigured.asStateFlow()
     private val _lastSync = MutableStateFlow<SyncResult?>(null)
     val lastSync = _lastSync.asStateFlow()
     private val _bleScanDiagnostics = MutableStateFlow(BleScanSnapshot())
@@ -85,40 +100,102 @@ class BridgeViewModel private constructor(
     private val _keyMessage = MutableStateFlow<String?>(null)
     val keyMessage = _keyMessage.asStateFlow()
 
-    private val ble = ScaleBleClient(
-        application,
+    /**
+     * One client per manual session. Its callbacks capture that session's token, so a late callback from a previous
+     * (disposed) client can neither publish over nor release a newer session.
+     */
+    private var ble: ScaleBleClient? = null
+    private var manualToken: SyncToken? = null
+
+    private fun createClient(token: SyncToken) = ScaleBleClient(
+        getApplication<Application>(),
         secretStore,
         repository,
         diagnostics,
         onStatus = { _status.value = it },
         onScanDiagnostics = { _bleScanDiagnostics.value = it },
+        onPhase = { phase, failure -> SyncCoordinator.publish(token, phase, failure) },
+        onFinished = { _, _ ->
+            SyncCoordinator.release(token)
+            if (manualToken == token) manualToken = null
+        },
         onResult = { result ->
             _lastSync.value = result
             val completedAt = System.currentTimeMillis()
             lastSyncPreferences.edit().putLong("last_success_at", completedAt).apply()
             _lastSyncAtMillis.value = completedAt
-            if (autoExportSettingsStore.read().enabled) AutomaticExportScheduler.scheduleEnabledProfiles(application)
+            if (autoExportSettingsStore.read().enabled) AutomaticExportScheduler.scheduleEnabledProfiles(getApplication<Application>())
         },
     )
 
     init {
         refreshHealthStatus()
-        diagnostics.add("Aplikacja: wersja ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
-        diagnostics.add(_klStatus.value.diagnosticMessage())
-        diagnostics.add("Aplikacja gotowa; klucz KL nie jest wymagany do przeglądania lokalnych pomiarów.")
+        diagnostics.add("App: version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+        diagnostics.add("App ready; the KL key is not required to browse local measurements.")
+        viewModelScope.launch {
+            _klStatus.value = secretStore.inspectOffMain()
+            diagnostics.add(_klStatus.value.diagnosticMessage())
+        }
     }
+
+    private var startingSync = false
 
     fun startSync() {
-        val currentStatus = secretStore.inspect()
-        _klStatus.value = currentStatus
-        if (!currentStatus.usable) {
-            _status.value = currentStatus.userMessage()
+        if (startingSync) return
+        val token = SyncCoordinator.tryAcquire(SyncSource.MANUAL)
+        if (token == null) {
+            // Never overwrites the running session's state; the refusal is reported as a separate status message.
+            SyncCoordinator.publishRefused(SyncSource.MANUAL)
+            _status.value = getApplication<Application>().getString(R.string.sync_fail_other_session)
             return
         }
-        ble.startScan()
+        manualToken = token
+        startingSync = true
+        viewModelScope.launch {
+            try {
+                val currentStatus = secretStore.inspectOffMain()
+                _klStatus.value = currentStatus
+                if (!currentStatus.usable) {
+                    _status.value = currentStatus.userMessage(getApplication())
+                    SyncCoordinator.publish(
+                        token,
+                        SyncPhase.FAILED,
+                        if (currentStatus.stage == KlStoreStage.NOT_SAVED) SyncFailure.KL_MISSING else SyncFailure.KL_UNREADABLE,
+                    )
+                    SyncCoordinator.release(token)
+                    manualToken = null
+                    return@launch
+                }
+                // The client reports onFinished (which releases the lease) for every outcome, including early rejection.
+                ble?.dispose()
+                val client = createClient(token)
+                ble = client
+                client.startScan()
+            } catch (e: Exception) {
+                SyncCoordinator.publish(token, SyncPhase.FAILED, SyncFailure.GENERIC)
+                SyncCoordinator.release(token)
+                manualToken = null
+            } finally {
+                startingSync = false
+            }
+        }
     }
 
-    fun cancelSync() = ble.stop()
+    /** Surfaces a failure that happened before a session could start (for example a denied permission). */
+    fun reportSyncFailure(failure: SyncFailure) {
+        // Accepted only while no session owns the lease, so it cannot overwrite a running session.
+        SyncCoordinator.publishWithoutSession(SyncSource.MANUAL, SyncPhase.FAILED, failure)
+    }
+
+    fun cancelSync() {
+        val token = manualToken
+        ble?.stop()
+        if (token != null) {
+            SyncCoordinator.publish(token, SyncPhase.IDLE)
+            SyncCoordinator.release(token)
+            manualToken = null
+        }
+    }
 
     fun refreshAutoBleStatus() {
         _autoBle.value = AutoBleController.refresh(getApplication())
@@ -133,47 +210,54 @@ class BridgeViewModel private constructor(
     fun setAutomaticExportEnabled(enabled: Boolean) {
         autoExportSettingsStore.setEnabled(enabled)
         _autoExportSettings.value = autoExportSettingsStore.read()
-        if (enabled) AutomaticExportScheduler.scheduleEnabledProfiles(getApplication())
+        if (enabled) AutomaticExportScheduler.scheduleEnabledProfiles(getApplication<Application>())
     }
 
     fun setRepeatedWeighInPolicy(policy: RepeatedWeighInPolicy, windowMinutes: Int) {
         autoExportSettingsStore.setPolicy(policy, windowMinutes)
         _autoExportSettings.value = autoExportSettingsStore.read()
-        if (_autoExportSettings.value.enabled) AutomaticExportScheduler.scheduleEnabledProfiles(getApplication())
+        if (_autoExportSettings.value.enabled) AutomaticExportScheduler.scheduleEnabledProfiles(getApplication<Application>())
     }
 
     fun reportStatus(message: String) { _status.value = message }
 
+    /** Status text is stored already localized, so it is reset to the localized idle text when the language changes. */
+    fun onLanguageChanged() { _status.value = getApplication<Application>().ls(R.string.status_ready) }
+
     fun saveKl(value: CharArray) {
-        try {
-            val result = secretStore.save(value)
-            _klStatus.value = secretStore.inspect()
-            _keyMessage.value = result.userMessage()
-            _status.value = if (result.usable) result.userMessage() else _klStatus.value.userMessage()
-            diagnostics.add(result.diagnosticMessage())
-        } catch (e: Exception) {
-            _klStatus.value = secretStore.inspect()
-            val failure = KlStoreStatus(KlStoreStage.WRITE_FAILED, e.javaClass.simpleName)
-            _keyMessage.value = failure.userMessage()
-            _status.value = failure.userMessage()
-            diagnostics.add(failure.diagnosticMessage())
-        } finally {
-            value.fill('\u0000')
+        viewModelScope.launch {
+            try {
+                val result = secretStore.saveOffMain(value)
+                _klStatus.value = secretStore.inspectOffMain()
+                _keyMessage.value = result.userMessage(getApplication())
+                _status.value = if (result.usable) result.userMessage(getApplication()) else _klStatus.value.userMessage(getApplication())
+                diagnostics.add(result.diagnosticMessage())
+            } catch (e: Exception) {
+                _klStatus.value = runCatching { secretStore.inspectOffMain() }.getOrDefault(_klStatus.value)
+                val failure = KlStoreStatus(KlStoreStage.WRITE_FAILED, e.javaClass.simpleName)
+                _keyMessage.value = failure.userMessage(getApplication())
+                _status.value = failure.userMessage(getApplication())
+                diagnostics.add(failure.diagnosticMessage())
+            } finally {
+                value.fill('\u0000')
+            }
         }
     }
 
     fun removeKl() {
-        try {
-            ble.stop()
-            secretStore.remove()
-            _klStatus.value = secretStore.inspect()
-            _keyMessage.value = "Usunięto zapisany KL i jego klucz Android Keystore."
-            _status.value = "Klucz usunięty. Wprowadź go ponownie przed synchronizacją."
-            diagnostics.add("KL: etap=REMOVED")
-        } catch (e: Exception) {
-            _klStatus.value = secretStore.inspect()
-            _keyMessage.value = "Nie udało się usunąć KL (${e.javaClass.simpleName})."
-            diagnostics.add("KL: etap=REMOVE_FAILED; wyjątek=${e.javaClass.simpleName}")
+        viewModelScope.launch {
+            try {
+                cancelSync()
+                secretStore.removeOffMain()
+                _klStatus.value = secretStore.inspectOffMain()
+                _keyMessage.value = getApplication<Application>().ls(R.string.vm_kl_removed)
+                _status.value = getApplication<Application>().ls(R.string.vm_kl_removed_status)
+                diagnostics.add("KL: etap=REMOVED")
+            } catch (e: Exception) {
+                _klStatus.value = runCatching { secretStore.inspectOffMain() }.getOrDefault(_klStatus.value)
+                _keyMessage.value = getApplication<Application>().ls(R.string.vm_kl_remove_failed, e.javaClass.simpleName)
+                diagnostics.add("KL: stage=REMOVE_FAILED; exception=${e.javaClass.simpleName}")
+            }
         }
     }
 
@@ -186,76 +270,46 @@ class BridgeViewModel private constructor(
                     val granted = runCatching { healthConnect.grantedPermissions() }.getOrDefault(emptySet())
                     val allowed = granted.intersect(healthPermissions)
                     val readAllowed = granted.intersect(healthReadPermissions)
-                    _healthStatus.value = "Dostępny; zapis ${allowed.size}/${healthPermissions.size}, odczyt diagnostyczny ${readAllowed.size}/${healthReadPermissions.size}. Brakujące zgody są raportowane per typ."
+                    _healthPermissionsConfigured.value = HealthConnectProgress.writeAccessGranted(granted, healthPermissions)
+                    _healthStatus.value = getApplication<Application>().ls(R.string.hc_status_available, allowed.size, healthPermissions.size, readAllowed.size, healthReadPermissions.size)
                 }
-                HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED ->
-                    _healthStatus.value = "Zaktualizuj lub zainstaluj Health Connect w sklepie Google Play."
-                else -> _healthStatus.value = "Health Connect nie jest dostępny na tym urządzeniu."
+                HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> {
+                    _healthPermissionsConfigured.value = false
+                    _healthStatus.value = getApplication<Application>().ls(R.string.hc_status_update)
+                }
+                else -> {
+                    _healthPermissionsConfigured.value = false
+                    _healthStatus.value = getApplication<Application>().ls(R.string.hc_status_unavailable)
+                }
             }
         }
     }
 
-    fun exportPending(autoAfterSync: Boolean = false) {
+    fun exportPending() {
         viewModelScope.launch {
-            if (healthConnect.sdkStatus != HealthConnectClient.SDK_AVAILABLE) {
-                if (!autoAfterSync) _status.value = "Health Connect nie jest dostępny. Pomiary pozostały zapisane lokalnie."
-                return@launch
-            }
-            if (!autoAfterSync) repository.requeueAutomaticallySkipped()
+            repository.requeueAutomaticallySkipped()
             val pending = repository.pendingForExport()
             if (pending.isEmpty()) {
-                if (!autoAfterSync) _status.value = "Nie ma pomiarów oczekujących na eksport."
+                _status.value = getApplication<Application>().ls(R.string.vm_export_nothing)
                 return@launch
             }
-            val granted = runCatching { healthConnect.grantedPermissions() }.getOrDefault(emptySet())
-            var exportedRecords = 0
-            var errors = 0
-            var waitingForPermissions = 0
-            pending.forEach { measurement ->
-                try {
-                    val result = healthConnect.export(measurement, granted)
-                    val disposition = HealthExportPolicy.disposition(
-                        result.insertedRecordCount,
-                        result.supportedRecordCount,
-                        result.missingPermissions,
-                    )
-                    when (disposition.status) {
-                        "OCZEKUJE" -> {
-                            waitingForPermissions++
-                            val detail = "Brak uprawnień dla ${result.missingPermissions.size} typu(ów); " +
-                                "zapisano ${result.insertedRecordCount}/${result.supportedRecordCount}."
-                            repository.setExportStatus(measurement.id, "OCZEKUJE", detail)
-                        }
-                        "WYEKSPORTOWANO" -> {
-                            repository.setExportStatus(measurement.id, disposition.status)
-                            exportedRecords += result.insertedRecordCount
-                        }
-                        "NIEOBSŁUGIWANY" -> repository.setExportStatus(measurement.id, disposition.status)
-                        else -> {
-                            repository.setExportStatus(measurement.id, disposition.status, "Health Connect nie potwierdził zapisu wszystkich rekordów.")
-                            errors++
-                        }
-                    }
-                } catch (_: SecurityException) {
-                    val failure = HealthExportPolicy.writeFailureDisposition()
-                    repository.setExportStatus(measurement.id, failure.status, "Brak uprawnienia Health Connect.")
-                    errors++
-                } catch (_: Exception) {
-                    val failure = HealthExportPolicy.writeFailureDisposition()
-                    repository.setExportStatus(measurement.id, failure.status, "Health Connect odrzucił zapis; można ponowić.")
-                    errors++
-                }
-            }
-            if (exportedRecords > 0) diagnostics.add("Health Connect: zapisano $exportedRecords obsługiwanych wartości.")
-            if (errors > 0) diagnostics.add("Health Connect: nie udało się wyeksportować $errors pomiarów.")
-            if (waitingForPermissions > 0) diagnostics.add("Health Connect: $waitingForPermissions pomiarów czeka na brakujące uprawnienia; inne typy eksportowano niezależnie.")
-            _status.value = when {
-                errors > 0 -> "Eksport zakończony częściowo. Błędne rekordy można ponowić w ustawieniach."
-                waitingForPermissions > 0 -> "Eksport częściowy. Uzupełnij brakujące uprawnienia i ponów eksport; dostępne typy zapisano."
-                exportedRecords > 0 -> "Eksport do Health Connect zakończony. Zapisano $exportedRecords wartości."
-                else -> "Te pomiary nie zawierają typów obsługiwanych przez Health Connect. Zostały zachowane lokalnie."
-            }
+            // Same exporter, same mutex and same eligibility re-check as the background worker.
+            val outcome = exportService.export(pending)
+            if (outcome.exportedValues > 0) diagnostics.add("Health Connect: saved ${outcome.exportedValues} supported values.")
+            if (outcome.errors > 0) diagnostics.add("Health Connect: failed to export ${outcome.errors} measurements.")
+            if (outcome.waitingForPermissions > 0) diagnostics.add("Health Connect: ${outcome.waitingForPermissions} measurements are waiting for missing permissions.")
+            _status.value = exportMessage(outcome)
         }
+    }
+
+    private fun exportMessage(outcome: ExportOutcome): String = when {
+        outcome.healthConnectUnavailable -> getApplication<Application>().ls(R.string.vm_export_hc_unavailable)
+        outcome.permissionsUnreadable -> getApplication<Application>().ls(R.string.vm_export_perm_unreadable)
+        outcome.errors > 0 -> getApplication<Application>().ls(R.string.vm_export_partial_errors)
+        outcome.waitingForPermissions > 0 -> getApplication<Application>().ls(R.string.vm_export_partial_perms)
+        outcome.exportedValues > 0 -> getApplication<Application>().ls(R.string.vm_export_done, outcome.exportedValues)
+        outcome.ineligible > 0 -> getApplication<Application>().ls(R.string.vm_export_skipped)
+        else -> getApplication<Application>().ls(R.string.vm_export_unsupported)
     }
 
     fun retryExports() {
@@ -268,8 +322,8 @@ class BridgeViewModel private constructor(
     fun deleteLocalHistory() {
         viewModelScope.launch {
             repository.deleteLocalHistory()
-            diagnostics.add("Dane: użytkownik usunął lokalną historię pomiarów.")
-            _status.value = "Usunięto lokalną historię. Profile, mapowania, KL i dane w Health Connect pozostały bez zmian."
+            diagnostics.add("Data: the user deleted the local measurement history.")
+            _status.value = getApplication<Application>().ls(R.string.vm_history_deleted)
         }
     }
 
@@ -280,16 +334,16 @@ class BridgeViewModel private constructor(
                 runCatching {
                     val csv = MeasurementCsv.encode(snapshot)
                     getApplication<Application>().contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { it.write(csv) }
-                        ?: error("Nie można otworzyć wybranego pliku.")
+                        ?: error(getApplication<Application>().ls(R.string.vm_csv_cannot_open))
                     snapshot.size
                 }
             }
             result.onSuccess { rows ->
-                diagnostics.add("Dane: wyeksportowano $rows rekordów do pliku CSV.")
-                _status.value = "Wyeksportowano $rows rekordów do wybranego pliku CSV."
+                diagnostics.add("Data: exported $rows records to a CSV file.")
+                _status.value = getApplication<Application>().ls(R.string.vm_csv_done, rows)
             }.onFailure { error ->
-                diagnostics.add("Dane: eksport CSV nie powiódł się; wyjątek=${error.javaClass.simpleName}.")
-                _status.value = "Nie udało się wyeksportować CSV (${error.javaClass.simpleName})."
+                diagnostics.add("Data: CSV export failed; exception=${error.javaClass.simpleName}.")
+                _status.value = getApplication<Application>().ls(R.string.vm_csv_failed, error.javaClass.simpleName)
             }
         }
     }
@@ -298,19 +352,19 @@ class BridgeViewModel private constructor(
     fun verifyHealthReadback() {
         viewModelScope.launch {
             if (healthConnect.sdkStatus != HealthConnectClient.SDK_AVAILABLE) {
-                _healthReadback.value = mapOf("Health Connect" to "niedostępny")
+                _healthReadback.value = mapOf("Health Connect" to "unavailable")
                 return@launch
             }
             val sample = measurements.value.firstOrNull { it.exportStatus == "WYEKSPORTOWANO" }
                 ?: measurements.value.firstOrNull()
             if (sample == null) {
-                _healthReadback.value = mapOf("Health Connect" to "brak lokalnego pomiaru do sprawdzenia")
+                _healthReadback.value = mapOf("Health Connect" to "no local measurement to check")
                 return@launch
             }
             val granted = runCatching { healthConnect.grantedPermissions() }.getOrDefault(emptySet())
             val result = runCatching { healthConnect.readBack(sample, granted) }.getOrElse { error ->
-                _healthReadback.value = mapOf("Health Connect" to "błąd: ${error.javaClass.simpleName}")
-                diagnostics.add("Health Connect readback: etap=FAILED; wyjątek=${error.javaClass.simpleName}.")
+                _healthReadback.value = mapOf("Health Connect" to "error: ${error.javaClass.simpleName}")
+                diagnostics.add("Health Connect readback: stage=FAILED; exception=${error.javaClass.simpleName}.")
                 return@launch
             }
             _healthReadback.value = result.byType
@@ -325,8 +379,8 @@ class BridgeViewModel private constructor(
     fun assignProfiles(measurements: List<MeasurementEntity>, profile: String?, exportApproved: Boolean?) {
         viewModelScope.launch {
             repository.assignProfiles(measurements.map { it.id }, profile, exportApproved)
-            diagnostics.add(if (profile.isNullOrBlank()) "Historia: usunięto przypisanie profilu z ${measurements.size} rekordów." else "Historia: przypisano ${measurements.size} rekordów do profilu ręcznie.")
-            _status.value = if (profile.isNullOrBlank()) "Usunięto przypisanie profilu." else "Zapisano przypisanie profilu dla ${measurements.size} rekordów."
+            diagnostics.add(if (profile.isNullOrBlank()) "History: removed the profile assignment from ${measurements.size} records." else "History: assigned ${measurements.size} records to the profile manually.")
+            _status.value = if (profile.isNullOrBlank()) getApplication<Application>().ls(R.string.vm_assign_removed) else getApplication<Application>().ls(R.string.vm_assign_saved, measurements.size)
         }
     }
 
@@ -337,13 +391,13 @@ class BridgeViewModel private constructor(
                 pl.local.withingsbridge.data.ProfileMappingStatus.SAVED -> {
                     diagnostics.add("WPP profile mapping: saved=true; existing_records_updated=${result.existingRecordsUpdated}; moved=$allowMove; applied_to_existing=$applyToExisting.")
                     _status.value = if (applyToExisting) {
-                        "Zapisano mapowanie i przypisano ${result.existingRecordsUpdated} nieprzypisanych pomiarów."
-                    } else "Zapisano mapowanie dla kolejnych pomiarów; historia pozostała bez zmian."
+                        getApplication<Application>().ls(R.string.vm_map_saved_applied, result.existingRecordsUpdated)
+                    } else getApplication<Application>().ls(R.string.vm_map_saved_future)
                 }
                 pl.local.withingsbridge.data.ProfileMappingStatus.MOVE_CONFIRMATION_REQUIRED ->
-                    _status.value = "To ID WPP jest już przypisane do innego profilu. Potwierdź przeniesienie."
+                    _status.value = getApplication<Application>().ls(R.string.vm_map_conflict)
                 pl.local.withingsbridge.data.ProfileMappingStatus.PROFILE_ARCHIVED ->
-                    _status.value = "Wybierz aktywny profil lokalny."
+                    _status.value = getApplication<Application>().ls(R.string.vm_map_pick_profile)
             }
         }
     }
@@ -352,10 +406,10 @@ class BridgeViewModel private constructor(
         viewModelScope.launch {
             val result = repository.saveProfile(oldName, name)
             _status.value = when (result) {
-                pl.local.withingsbridge.data.ProfileSaveStatus.SAVED -> "Zapisano profil."
-                pl.local.withingsbridge.data.ProfileSaveStatus.NAME_ALREADY_EXISTS -> "Profil o tej nazwie już istnieje."
-                pl.local.withingsbridge.data.ProfileSaveStatus.PROFILE_NOT_FOUND -> "Profil nie jest już dostępny."
-                pl.local.withingsbridge.data.ProfileSaveStatus.INVALID_NAME -> "Wprowadź nazwę profilu."
+                pl.local.withingsbridge.data.ProfileSaveStatus.SAVED -> getApplication<Application>().ls(R.string.vm_profile_saved)
+                pl.local.withingsbridge.data.ProfileSaveStatus.NAME_ALREADY_EXISTS -> getApplication<Application>().ls(R.string.vm_profile_exists)
+                pl.local.withingsbridge.data.ProfileSaveStatus.PROFILE_NOT_FOUND -> getApplication<Application>().ls(R.string.vm_profile_gone)
+                pl.local.withingsbridge.data.ProfileSaveStatus.INVALID_NAME -> getApplication<Application>().ls(R.string.vm_profile_enter_name)
             }
         }
     }
@@ -364,7 +418,7 @@ class BridgeViewModel private constructor(
         viewModelScope.launch {
             repository.setProfileExportOptions(profile, consent = consent, automatic = null)
             diagnostics.add("Profile export consent: updated=$consent.")
-            if (_autoExportSettings.value.enabled && consent) AutomaticExportScheduler.scheduleEnabledProfiles(getApplication())
+            if (_autoExportSettings.value.enabled && consent) AutomaticExportScheduler.scheduleEnabledProfiles(getApplication<Application>())
         }
     }
 
@@ -372,35 +426,37 @@ class BridgeViewModel private constructor(
         viewModelScope.launch {
             repository.setProfileExportOptions(profile, consent = null, automatic = autoEnabled)
             diagnostics.add("Profile automatic export: updated=$autoEnabled.")
-            if (_autoExportSettings.value.enabled && autoEnabled) AutomaticExportScheduler.scheduleEnabledProfiles(getApplication())
+            if (_autoExportSettings.value.enabled && autoEnabled) AutomaticExportScheduler.scheduleEnabledProfiles(getApplication<Application>())
         }
     }
 
     fun setProfileHeight(profile: String, heightText: String) {
         val height = if (heightText.isBlank()) null else pl.local.withingsbridge.data.ProfileHeight.parse(heightText)
         if (heightText.isNotBlank() && height == null) {
-            _status.value = "Wzrost musi być liczbą całkowitą od 100 do 250 cm."
+            _status.value = getApplication<Application>().ls(R.string.vm_height_invalid)
             return
         }
         viewModelScope.launch {
             val saved = repository.setProfileHeight(profile, height)
             _status.value = if (saved) {
-                if (height == null) "Usunięto zapisany wzrost profilu." else "Zapisano wzrost profilu. BMI będzie wyliczane dla jego pomiarów."
-            } else "Nie udało się zapisać wzrostu profilu."
+                if (height == null) getApplication<Application>().ls(R.string.vm_height_removed) else getApplication<Application>().ls(R.string.vm_height_saved)
+            } else getApplication<Application>().ls(R.string.vm_height_failed)
         }
     }
 
     fun archiveProfile(profile: String) {
         viewModelScope.launch {
             val archived = repository.archiveProfile(profile)
-            _status.value = if (archived) "Profil wycofano z list i mapowań. Historia oraz statusy eksportu zostały zachowane." else "Nie znaleziono profilu."
+            _status.value = if (archived) getApplication<Application>().ls(R.string.vm_profile_archived) else getApplication<Application>().ls(R.string.vm_profile_not_found)
         }
     }
 
-    fun diagnosticsText(): String = diagnostics.copyableText()
+    suspend fun diagnosticsText(): String = withContext(Dispatchers.IO) { diagnostics.copyableText() }
 
     override fun onCleared() {
-        ble.dispose()
+        ble?.dispose()
+        manualToken?.let { SyncCoordinator.release(it) }
+        manualToken = null
         super.onCleared()
     }
 }

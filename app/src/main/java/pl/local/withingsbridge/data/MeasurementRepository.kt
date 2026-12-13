@@ -114,12 +114,14 @@ internal class MeasurementRepository(private val database: BridgeDatabase) {
             profilesDao.upsert(target)
         }
         if (target.archived) return@withTransaction ProfileMappingResult(ProfileMappingStatus.PROFILE_ARCHIVED)
+        // Store the profile's own spelling: measurement joins compare names case-sensitively.
+        val canonicalName = target.name
         val current = mappingsDao.find(sourceUserId)
         if (current != null && !current.localProfile.equals(normalized, ignoreCase = true) && !allowMove) {
             return@withTransaction ProfileMappingResult(ProfileMappingStatus.MOVE_CONFIRMATION_REQUIRED)
         }
-        mappingsDao.upsert(WppProfileMapping(sourceUserId, normalized, System.currentTimeMillis()))
-        val updated = if (applyToExisting) dao.assignUnassignedToSourceUser(sourceUserId, normalized) else 0
+        mappingsDao.upsert(WppProfileMapping(sourceUserId, canonicalName, System.currentTimeMillis()))
+        val updated = if (applyToExisting) dao.assignUnassignedToSourceUser(sourceUserId, canonicalName) else 0
         ProfileMappingResult(ProfileMappingStatus.SAVED, updated)
     }
 
@@ -171,7 +173,7 @@ internal class MeasurementRepository(private val database: BridgeDatabase) {
     }
 
     suspend fun assignProfiles(ids: List<String>, profile: String?, exportApproved: Boolean?) = database.withTransaction {
-        val normalized = profile?.trim()?.takeIf(String::isNotEmpty)
+        val normalized = ProfileNames.canonical(profile, profilesDao.getAllNames())
         ids.distinct().forEach { id ->
             val record = dao.findById(id) ?: return@forEach
             val approved = (exportApproved ?: record.exportApproved) && normalized != null && !record.guest
@@ -188,6 +190,8 @@ internal class MeasurementRepository(private val database: BridgeDatabase) {
     }
 
     suspend fun setExportStatus(id: String, status: String, error: String? = null) = dao.setExportStatus(id, status, error)
+
+    suspend fun findById(id: String): MeasurementEntity? = dao.findById(id)
 
     suspend fun pendingForExport(): List<MeasurementEntity> = dao.pendingForExport().filter(HealthExportPolicy::isEligible)
 
