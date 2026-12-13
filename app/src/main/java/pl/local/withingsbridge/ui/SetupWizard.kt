@@ -99,6 +99,7 @@ internal fun SetupWizardScreen(
     syncState: pl.local.withingsbridge.sync.SyncUiState,
     lastSyncAtMillis: Long?,
     healthStatus: String,
+    healthPermissionsConfigured: Boolean,
     autoBle: AutoBleSnapshot,
     batteryIgnored: Boolean,
     currentLanguage: String,
@@ -139,13 +140,14 @@ internal fun SetupWizardScreen(
         autoSyncOn = autoBle.enabled,
         batteryUnrestricted = batteryIgnored,
     )
-    val stepDone = when (wizardStep) {
-        WizardStep.KL -> klStatus.usable
-        WizardStep.SCALE -> summary.scaleTested
-        WizardStep.AUTO_SYNC -> autoBle.enabled
-        WizardStep.BACKGROUND -> batteryIgnored
-        else -> false
-    }
+    val stepDone = WizardStepCompletion(
+        klVerified = klStatus.usable,
+        scaleTested = summary.scaleTested,
+        profilesConfigured = profiles.isNotEmpty() || profileMappings.isNotEmpty(),
+        healthConnectConfigured = healthPermissionsConfigured,
+        autoSyncEnabled = autoBle.enabled,
+        backgroundUnrestricted = batteryIgnored,
+    ).isComplete(wizardStep)
 
     val goBack = {
         if (wizardStep == WizardStep.KL && klMode != KlMode.OPTIONS) klModeName = KlMode.OPTIONS.name

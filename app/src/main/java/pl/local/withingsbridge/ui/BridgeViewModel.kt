@@ -91,6 +91,8 @@ class BridgeViewModel private constructor(
     val lastSyncAtMillis = _lastSyncAtMillis.asStateFlow()
     private val _healthStatus = MutableStateFlow("Sprawdzam Health Connect…")
     val healthStatus = _healthStatus.asStateFlow()
+    private val _healthPermissionsConfigured = MutableStateFlow(false)
+    val healthPermissionsConfigured = _healthPermissionsConfigured.asStateFlow()
     private val _lastSync = MutableStateFlow<SyncResult?>(null)
     val lastSync = _lastSync.asStateFlow()
     private val _bleScanDiagnostics = MutableStateFlow(BleScanSnapshot())
@@ -268,11 +270,17 @@ class BridgeViewModel private constructor(
                     val granted = runCatching { healthConnect.grantedPermissions() }.getOrDefault(emptySet())
                     val allowed = granted.intersect(healthPermissions)
                     val readAllowed = granted.intersect(healthReadPermissions)
+                    _healthPermissionsConfigured.value = allowed.isNotEmpty()
                     _healthStatus.value = getApplication<Application>().ls(R.string.hc_status_available, allowed.size, healthPermissions.size, readAllowed.size, healthReadPermissions.size)
                 }
-                HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED ->
+                HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> {
+                    _healthPermissionsConfigured.value = false
                     _healthStatus.value = getApplication<Application>().ls(R.string.hc_status_update)
-                else -> _healthStatus.value = getApplication<Application>().ls(R.string.hc_status_unavailable)
+                }
+                else -> {
+                    _healthPermissionsConfigured.value = false
+                    _healthStatus.value = getApplication<Application>().ls(R.string.hc_status_unavailable)
+                }
             }
         }
     }

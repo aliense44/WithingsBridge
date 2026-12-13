@@ -110,6 +110,7 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
     val status by viewModel.status.collectAsStateWithLifecycle()
     val manualLastSyncAt by viewModel.lastSyncAtMillis.collectAsStateWithLifecycle()
     val healthStatus by viewModel.healthStatus.collectAsStateWithLifecycle()
+    val healthPermissionsConfigured by viewModel.healthPermissionsConfigured.collectAsStateWithLifecycle()
     val measurements by viewModel.measurements.collectAsStateWithLifecycle()
     val count by viewModel.measurementCount.collectAsStateWithLifecycle()
     val pending by viewModel.pendingCount.collectAsStateWithLifecycle()
@@ -239,6 +240,7 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                 syncState = syncState,
                 lastSyncAtMillis = listOfNotNull(manualLastSyncAt, autoBle.lastSyncMillis).maxOrNull(),
                 healthStatus = healthStatus,
+                healthPermissionsConfigured = healthPermissionsConfigured,
                 autoBle = autoBle,
                 batteryIgnored = batteryOptimizationIgnored,
                 currentLanguage = currentLanguage,

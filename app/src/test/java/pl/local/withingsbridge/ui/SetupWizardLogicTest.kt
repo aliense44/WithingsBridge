@@ -36,10 +36,50 @@ class SetupWizardLogicTest {
         assertEquals(8, SetupWizardProgress.summaryStep())
     }
 
-    @Test fun optionalStepsOfferSkipUntilDone() {
-        assertTrue(SetupWizardProgress.offersSkipLabel(WizardStep.BACKGROUND.index, stepDone = false))
-        assertFalse(SetupWizardProgress.offersSkipLabel(WizardStep.BACKGROUND.index, stepDone = true))
+    @Test fun everyOptionalStepOffersSkipOnlyWhileItHasNoProgress() {
+        val empty = WizardStepCompletion()
+        val configured = WizardStepCompletion(
+            klVerified = true,
+            scaleTested = true,
+            profilesConfigured = true,
+            healthConnectConfigured = true,
+            autoSyncEnabled = true,
+            backgroundUnrestricted = true,
+        )
+        val optionalSteps = listOf(
+            WizardStep.KL,
+            WizardStep.SCALE,
+            WizardStep.PROFILES,
+            WizardStep.HEALTH_CONNECT,
+            WizardStep.AUTO_SYNC,
+            WizardStep.BACKGROUND,
+        )
+
+        optionalSteps.forEach { step ->
+            assertTrue(
+                "${step.name} should offer Skip when empty",
+                SetupWizardProgress.offersSkipLabel(step.index, empty.isComplete(step)),
+            )
+            assertFalse(
+                "${step.name} should offer Next after configuration",
+                SetupWizardProgress.offersSkipLabel(step.index, configured.isComplete(step)),
+            )
+        }
         assertFalse(SetupWizardProgress.offersSkipLabel(WizardStep.WELCOME.index, stepDone = false))
+    }
+
+    @Test fun profileAndHealthConnectStepsDetectTheirOwnProgress() {
+        val withProfile = WizardStepCompletion(profilesConfigured = true)
+        val withHealthPermissions = WizardStepCompletion(healthConnectConfigured = true)
+
+        assertFalse(SetupWizardProgress.offersSkipLabel(
+            WizardStep.PROFILES.index,
+            withProfile.isComplete(WizardStep.PROFILES),
+        ))
+        assertFalse(SetupWizardProgress.offersSkipLabel(
+            WizardStep.HEALTH_CONNECT.index,
+            withHealthPermissions.isComplete(WizardStep.HEALTH_CONNECT),
+        ))
     }
 
     @Test fun setupIsVerifiedOnlyWithKlAndTestedScale() {

@@ -68,3 +68,24 @@ internal object BackgroundGuidance {
 
 /** The sub-screens of the KL step. Only the mode is remembered; the key text itself is never saved in UI state. */
 internal enum class KlMode { OPTIONS, MANUAL, FETCHER, EXPLAIN }
+
+
+/** Live progress used to choose between the primary "Skip" and "Next" action for optional wizard steps. */
+internal data class WizardStepCompletion(
+    val klVerified: Boolean = false,
+    val scaleTested: Boolean = false,
+    val profilesConfigured: Boolean = false,
+    val healthConnectConfigured: Boolean = false,
+    val autoSyncEnabled: Boolean = false,
+    val backgroundUnrestricted: Boolean = false,
+) {
+    fun isComplete(step: WizardStep): Boolean = when (step) {
+        WizardStep.KL -> klVerified
+        WizardStep.SCALE -> scaleTested
+        WizardStep.PROFILES -> profilesConfigured
+        WizardStep.HEALTH_CONNECT -> healthConnectConfigured
+        WizardStep.AUTO_SYNC -> autoSyncEnabled
+        WizardStep.BACKGROUND -> backgroundUnrestricted
+        else -> false
+    }
+}
