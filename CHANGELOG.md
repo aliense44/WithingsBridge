@@ -10,8 +10,6 @@
 
 ## 2.2.0
 
-## 2.2.0
-
 KL Fetcher security hardening (tools/kl-fetcher only)
 - Closing the window during a running sign-in cancels it; a Withings session that is created after the close is logged out by the login thread, and the window waits up to 45 seconds for that. A session that still cannot be logged out expires on its own.
 - Redirects are followed only within https://scalews.withings.net (no other host, scheme, port or embedded credentials); POST bodies are never replayed on 307/308, and 301-303 become body-less GETs. The opener has no http, ftp or file handlers.
