@@ -12,10 +12,17 @@ android {
         applicationId = "pl.local.withingsbridge.opensource"
         minSdk = 29
         targetSdk = 36
-        versionCode = 9
-        versionName = "2.1.0"
+        versionCode = 10
+        versionName = "2.2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    // The in-app language switcher needs every language in the base install when shipping as an app bundle.
+    bundle {
+        language {
+            enableSplit = false
+        }
     }
 
     buildTypes {

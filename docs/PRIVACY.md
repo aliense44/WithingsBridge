@@ -12,6 +12,8 @@ KL is a 32-character ASCII secret used by the local WPP authentication exchange.
 
 The public Withings OAuth documentation describes authorization to access cloud health data, not a supported API for retrieving the local WPP association secret. Automatic login/KL retrieval is therefore not implemented. The user should obtain KL by a method they trust and enter it into the app’s protected field. Do not send a Withings password or KL to an issue tracker or maintainer.
 
+The optional [KL Fetcher](../tools/kl-fetcher/README.md) is a separate desktop tool, not part of the Android app. It signs in directly to Withings over HTTPS using unofficial, undocumented endpoints, never stores the password, the Withings session or the KL, never logs them, and has no intermediary server. When you copy the KL it sits in the Windows clipboard until it is cleared or replaced. The Android app itself still has no Withings login.
+
 Changing or removing KL affects only the locally stored encrypted credential. It does not reset or reconfigure the scale.
 
 ## Permissions

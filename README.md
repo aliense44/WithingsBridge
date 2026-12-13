@@ -15,8 +15,8 @@ Withings Bridge reads stored measurements over Bluetooth Low Energy, keeps the h
 
 | Model | Status |
 | --- | --- |
-| Withings Body Smart (WBS13) | Manual BLE/WPP authentication and measurement retrieval were reported working on physical Android hardware in version 1.0.4. Versions 2.0.1 and 2.1.0 have not been revalidated on a physical scale. |
-| Other Withings scales | Unknown / not verified; the app must not be assumed compatible |
+| Withings Body Smart (WBS13) | The only supported model. Manual BLE/WPP authentication and measurement retrieval were reported working on physical Android hardware in version 1.0.4. Versions 2.0.1, 2.1.0 and 2.2.0 have not been revalidated on a physical scale. |
+| Other Withings scales | No confirmed support; do not assume compatibility |
 | Bluetooth Classic models | Not implemented |
 
 Compatibility depends on the scale firmware, Android Bluetooth stack, pairing state and availability of its local association secret. Open an issue with redacted diagnostics if a different setup is tested. Never attach a real KL, account credential, database or raw measurement capture.
@@ -30,10 +30,11 @@ Compatibility depends on the scale firmware, Android Bluetooth stack, pairing st
 - Optional Health Connect export, with separate user consent and permission handling.
 - KL encrypted with AES-GCM using a non-exportable Android Keystore key.
 - Diagnostic stages that avoid KL, plaintext credentials, raw advertisement payloads and private account data.
-- Dark interface with four destinations: Today, Body, Trends and Device. Measurements history, profiles and settings are secondary screens.
+- Dark interface with five destinations: Today, Body, History, Trends and Scale. History has filters and a detail screen that separates values reported by the scale from calculated ones. Profiles and settings are secondary screens.
 - Body screen shows whole-body fat, lean, water and bone values only. The WBS13 does not provide limb or torso segment data, so none is shown or implied.
 - Typed synchronization state (scanning, connecting, authenticating, reading, saving, done, failed) shared by manual and background sync; only one session may use the radio at a time.
-- English and Polish string resources for the redesigned screens (see Known limitations for what is not yet translated).
+- Complete English and Polish interface. The language is chosen on the first screen, remembered, and can be changed in Settings or in the Android per-app language settings (Android 13+).
+- Nine-step first-run wizard: language, welcome, KL key, scale preparation and pairing, profiles, Health Connect, automatic sync, background work and a summary.
 
 ## Requirements
 
@@ -48,14 +49,24 @@ The Open Source edition uses the separate application ID `pl.local.withingsbridg
 
 1. Install a debug APK built from this repository.
 2. Grant “Nearby devices” when Android asks. Turn on Bluetooth and pair with the scale through the Android system dialog if prompted.
-3. Enter the 32-character ASCII KL obtained for your own scale, save it and confirm the app reports that it was verified. The app does not fetch the KL automatically.
+3. Enter the 32-character ASCII KL obtained for your own scale, save it and confirm the app reports that it was verified. The app does not fetch the KL automatically; see below for the optional Windows KL Fetcher.
 4. Run a manual sync once. Add a profile and map a single, unambiguous WPP profile ID if the scale provides one.
 5. Enable automatic BLE discovery only if desired. Set Android battery policy according to the device vendor if background work is delayed.
 6. Grant Health Connect permissions and per-profile export consent separately. You can use local history without either.
 
 ### Obtaining the KL
 
-The supported public Withings OAuth flow provides access to cloud health data. It does not document retrieval of the local BLE association secret needed by WPP. Withings Bridge therefore does not ask for a Withings password or claim to retrieve KL automatically. Obtain KL through a method you trust, then paste it into the app. It is stored locally in encrypted form and is never displayed again after saving. See [manual KL guidance](docs/PRIVACY.md#association-key-kl).
+The supported public Withings OAuth flow provides access to cloud health data. It does not document retrieval of the local BLE association secret needed by WPP. Withings Bridge therefore does not ask for a Withings password and never fetches KL itself. Paste a KL you already have into the app. It is stored locally in encrypted form and is never displayed again after saving. See [manual KL guidance](docs/PRIVACY.md#association-key-kl).
+
+Optional: [Withings Bridge KL Fetcher](tools/kl-fetcher/README.md) is a small Windows/Python tool that reads the KL of your own WBS13 from your Withings account. It relies on unofficial, undocumented Withings services that may stop working at any time, cannot sign in to accounts that require an e-mail code or two-step verification, and keeps no password, session or KL on disk. The Android app has no Withings login.
+
+### Preparing and pairing the scale
+
+See [docs/WBS13_PAIRING.md](docs/WBS13_PAIRING.md) for the code audit and the two stages: (A) switch the scale to local Bluetooth in the Withings app (Wi-Fi configuration, hold the button about 3 seconds, Other options, I don't have a Wi-Fi), and (B) pair from Android; the app starts pairing when the scale requires it and Android shows the system dialog. The dialog and code behaviour are not verified on a real scale.
+
+### Background work
+
+Android battery optimization can delay or stop background detection. The wizard and Settings show the status and open the system battery settings; on Samsung One UI the path is Settings, Battery, Background usage limits, Never sleeping apps. The app does not request exemption through a special permission and cannot guarantee background delivery, which depends on Android and the phone manufacturer. See [docs/SETUP.md](docs/SETUP.md).
 
 ## Build and test
 
@@ -71,19 +82,21 @@ Instrumented tests require a connected Android device or emulator:
 
 The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`. Release builds from this repository are not signed for distribution; sign them with a private release key stored outside source control.
 
-### Verification status for 2.1.0
+### Verification status for 2.2.0
 
-Version 2.1.0 was written without access to a compiler, an emulator or a scale. **Nothing in 2.1.0 has been compiled, unit-tested, instrumented-tested or run on hardware.** Do not treat the project as building until you have run the commands above. See [docs/AUDIT_2_1_MAPPING.md](docs/AUDIT_2_1_MAPPING.md) for the list of changes and the checks still required.
+In the environment where 2.2.0 was prepared (Linux, JDK 17, Android SDK 36, no phone, emulator or scale) these Gradle tasks completed successfully: `clean :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease :app:lintDebug` (163 unit tests, 0 failures, 0 lint errors). The KL Fetcher unit tests (Python, mocked responses) also pass.
 
 | Check | Status |
 | --- | --- |
-| Unit tests | Not run for 2.1.0. New and updated test sources exist. |
-| Debug and release builds | Not run for 2.1.0. |
-| Instrumented tests | Not run. Room schemas must be generated by the first build before migration tests can use them. |
-| Physical WBS13 manual sync | Reported working in 1.0.4 only. Not revalidated for 2.0.1 or 2.1.0. |
+| Unit tests (Android) | Passed in the build environment above. |
+| Debug and release builds | Debug and unsigned release assembled in the build environment above. |
+| Instrumented tests | Not run: no device or emulator was available. |
+| Physical WBS13 manual sync | Reported working in 1.0.4 only. Not revalidated for 2.x. |
+| WBS13 pairing dialog and code entry | Not verified on hardware (see docs/WBS13_PAIRING.md). |
 | Background BLE sync | Reported working in 1.0.4 only. Not revalidated. Vendor power policies vary. |
 | Health Connect export | Reported working in 1.0.4 only. Not revalidated. |
-| Other scale models | Unverified. No compatibility is claimed. |
+| KL Fetcher live login / Windows EXE | Not verified: logic is unit-tested with mocked responses only; the EXE was not built on Windows. |
+| Other scale models | No confirmed support. |
 
 ### Screenshots
 
@@ -91,10 +104,12 @@ Screenshots will be added after capture with synthetic, clearly labeled demo mea
 
 ## Known limitations
 
-- Redesigned screens use string resources in English and Polish. Older screens (settings, history dialogs, profile mapping, parts of the setup wizard) still contain Polish-only text.
-- Pairing instructions in the app come from the community project [withings-local](https://github.com/pierosavi/withings-local) and are marked as not verified on hardware by this app.
-- Body-fat percentage and lean mass that the app computes from fat mass and weight (when the scale does not send them) are shown in the app, marked as derived, but are not exported to Health Connect. Only values the scale reported are exported.
-- The profile table is still keyed by profile name. A surrogate-id migration was deferred because it could not be verified without a build.
+- Supported model is the Withings Body Smart WBS13 only. The scale measures the whole body; there is no segmental (arms, legs, trunk) data and none is shown.
+- Pairing instructions come from the community project [withings-local](https://github.com/pierosavi/withings-local) and are marked as not verified on hardware by this app.
+- KL fetching with the Windows tool is unofficial and may stop working; it does not support accounts that need an e-mail code or two-step verification.
+- Body-fat percentage and lean mass that the app computes from fat mass and weight (when the scale does not send them) are shown in the app, marked as calculated, but are not exported to Health Connect. Only values the scale reported are exported.
+- Status messages are stored in the language that was active when they were produced; after a language change the status line is reset.
+- The profile table is still keyed by profile name. A surrogate-id migration was deferred because it could not be verified without a device.
 - Background BLE delivery depends on the phone vendor and cannot be guaranteed.
 
 ## Troubleshooting

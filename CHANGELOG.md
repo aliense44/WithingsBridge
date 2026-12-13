@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.2.0
+
+UI and navigation
+- Body screen: responsive metric selector (no clipping), vector body silhouette; the caption states that the WBS13 measures the whole body only.
+- New History tab (Today, Body, History, Trends, Scale) with filters, newest first, and a detail screen showing scale-reported versus calculated values, Health Connect status and WPP source.
+
+Localization
+- Complete Polish and English UI through string resources; default resources are English, `values-pl` is Polish.
+- First-run language selection, remembered, changeable in Settings; AndroidX per-app locales (LocaleManager on Android 13+, AppCompat persistence on Android 10-12). `MainActivity` is now an `AppCompatActivity` and the app theme extends `Theme.AppCompat.NoActionBar`.
+- Unit tests check that both languages contain the same keys and placeholders.
+
+Onboarding
+- Wizard rebuilt into nine steps: language, welcome, KL, scale, profiles, Health Connect, auto sync, background work, summary. The summary does not report success unless KL is verified and the scale connection was tested.
+- KL step with manual entry, KL Fetcher instructions and an explanation. Scale step with stage A (Withings app) and stage B (Android pairing) instructions, marked as not hardware-verified.
+- Background work step with battery optimization status, open-settings and re-check buttons and a Samsung One UI hint.
+
+Tools and docs
+- `tools/kl-fetcher`: stdlib Windows tool that reads the KL of your own WBS13 from your Withings account (unofficial endpoints, MIT attribution to withings-local), with mocked-response tests.
+- `docs/WBS13_PAIRING.md` (pairing audit) and `docs/SETUP.md`.
+- No change to WPP, KL authentication, AES-GCM/Keystore, GATT handling, sync leasing, WorkManager, Health Connect export policy or the Room schema.
+
 ## 2.1.0 (not yet built or tested)
 
 Follow-up corrections (not yet built or tested)
