@@ -2,6 +2,8 @@ package pl.local.withingsbridge.sync
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -12,36 +14,78 @@ class SyncLeaseTest {
 
     @Test
     fun secondSourceCannotAcquireWhileHeld() {
-        assertTrue(lease.tryAcquire(SyncSource.MANUAL))
-        assertFalse(lease.tryAcquire(SyncSource.AUTOMATIC))
-        assertFalse(lease.tryAcquire(SyncSource.MANUAL))
+        val token = lease.tryAcquire(SyncSource.MANUAL)
+        assertNotNull(token)
+        assertNull(lease.tryAcquire(SyncSource.AUTOMATIC))
+        assertNull(lease.tryAcquire(SyncSource.MANUAL))
         assertEquals(SyncSource.MANUAL, lease.holder())
     }
 
     @Test
-    fun releaseByNonOwnerIsIgnored() {
-        lease.tryAcquire(SyncSource.AUTOMATIC)
-        lease.release(SyncSource.MANUAL)
+    fun releaseWithForeignTokenIsIgnored() {
+        val auto = lease.tryAcquire(SyncSource.AUTOMATIC)!!
+        assertFalse(lease.release(SyncToken(SyncSource.MANUAL, auto.id)))
+        assertFalse(lease.release(SyncToken(SyncSource.AUTOMATIC, auto.id + 1)))
         assertEquals(SyncSource.AUTOMATIC, lease.holder())
-        lease.release(SyncSource.AUTOMATIC)
+        assertTrue(lease.release(auto))
         assertNull(lease.holder())
     }
 
     @Test
     fun leaseExpires() {
-        lease.tryAcquire(SyncSource.AUTOMATIC)
+        val old = lease.tryAcquire(SyncSource.AUTOMATIC)!!
         now += 100L
         assertNull(lease.holder())
-        assertTrue(lease.tryAcquire(SyncSource.MANUAL))
+        assertFalse(lease.isCurrent(old))
+        assertNotNull(lease.tryAcquire(SyncSource.MANUAL))
     }
 
     @Test
-    fun acquireOrRenewIsReentrantForSameSourceOnly() {
-        lease.tryAcquire(SyncSource.AUTOMATIC)
+    fun everySessionGetsAUniqueToken() {
+        val first = lease.tryAcquire(SyncSource.AUTOMATIC)!!
+        lease.release(first)
+        val second = lease.tryAcquire(SyncSource.AUTOMATIC)!!
+        assertEquals(first.source, second.source)
+        assertNotEquals(first, second)
+    }
+
+    @Test
+    fun lateReleaseFromOlderSessionDoesNotReleaseNewerSessionOfSameSource() {
+        val older = lease.tryAcquire(SyncSource.AUTOMATIC)!!
+        now += 100L // the older session's lease expired without a release
+        val newer = lease.tryAcquire(SyncSource.AUTOMATIC)!!
+
+        assertFalse(lease.release(older))
+
+        assertTrue(lease.isCurrent(newer))
+        assertEquals(newer, lease.currentToken())
+        assertTrue(lease.release(newer))
+    }
+
+    @Test
+    fun acquireOrRenewSharesTheExistingTokenAndRenewsExpiry() {
+        val receiverToken = lease.tryAcquire(SyncSource.AUTOMATIC)!!
         now += 60L
-        assertTrue(lease.acquireOrRenew(SyncSource.AUTOMATIC))
+        val workerToken = lease.acquireOrRenew(SyncSource.AUTOMATIC)
+        assertEquals(receiverToken, workerToken)
         now += 60L
         assertEquals(SyncSource.AUTOMATIC, lease.holder())
-        assertFalse(lease.acquireOrRenew(SyncSource.MANUAL))
+        assertNull(lease.acquireOrRenew(SyncSource.MANUAL))
+    }
+
+    @Test
+    fun acquireOrRenewIssuesNewTokenWhenFree() {
+        val token = lease.acquireOrRenew(SyncSource.AUTOMATIC)
+        assertNotNull(token)
+        assertTrue(lease.isCurrent(token!!))
+    }
+
+    @Test
+    fun sourceLevelReleaseOnlyAffectsThatSource() {
+        val manual = lease.tryAcquire(SyncSource.MANUAL)!!
+        lease.releaseSource(SyncSource.AUTOMATIC)
+        assertTrue(lease.isCurrent(manual))
+        lease.releaseSource(SyncSource.MANUAL)
+        assertNull(lease.holder())
     }
 }

@@ -22,6 +22,7 @@ import androidx.core.content.ContextCompat
 import androidx.work.WorkManager
 import pl.local.withingsbridge.data.Diagnostics
 import pl.local.withingsbridge.sync.SyncCoordinator
+import pl.local.withingsbridge.sync.SyncToken
 import pl.local.withingsbridge.sync.SyncSource
 import java.util.UUID
 import java.util.concurrent.Executor
@@ -207,7 +208,7 @@ object AutoBleController {
         reconciledInThisProcess.set(false)
         runCatching {
             WorkManager.getInstance(app).cancelUniqueWork(BackgroundBleSyncWorker.UNIQUE_WORK_NAME).result.addListener(
-                { AutoSyncSessionLock.release() },
+                { AutoSyncSessionLock.releaseSource() },
                 Executor { command -> command.run() },
             )
         }
@@ -352,17 +353,23 @@ object AutoBleController {
         ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
     }
 
-    internal fun beginAutoSync(context: Context): Boolean = AutoSyncSessionLock.acquire()
-    internal fun resumeAutoSync(context: Context): Boolean = AutoSyncSessionLock.acquireOrRenew()
-    internal fun endAutoSync(context: Context) { AutoSyncSessionLock.release() }
+    internal fun beginAutoSync(context: Context): SyncToken? = AutoSyncSessionLock.acquire()
+    /** Adopts the session announced by the receiver (sharing its token) or starts a new one; null when blocked. */
+    internal fun resumeAutoSync(context: Context): SyncToken? = AutoSyncSessionLock.acquireOrRenew()
+
+    /** Releases [token] only when it is still the current session; without a token falls back to source-level. */
+    internal fun endAutoSync(context: Context, token: SyncToken? = null) {
+        if (token != null) AutoSyncSessionLock.release(token) else AutoSyncSessionLock.releaseSource()
+    }
 }
 
 /** Thin adapter kept for the receiver and tests; the lease itself lives in [SyncCoordinator]. */
 internal object AutoSyncSessionLock {
-    fun acquire(): Boolean = SyncCoordinator.tryAcquire(SyncSource.AUTOMATIC)
+    fun acquire(): SyncToken? = SyncCoordinator.tryAcquire(SyncSource.AUTOMATIC)
     /** Used by a worker that resumes work for which the receiver already took the lease. */
-    fun acquireOrRenew(): Boolean = SyncCoordinator.acquireOrRenew(SyncSource.AUTOMATIC)
-    fun release() { SyncCoordinator.release(SyncSource.AUTOMATIC) }
+    fun acquireOrRenew(): SyncToken? = SyncCoordinator.acquireOrRenew(SyncSource.AUTOMATIC)
+    fun release(token: SyncToken): Boolean = SyncCoordinator.release(token)
+    fun releaseSource() { SyncCoordinator.releaseSource(SyncSource.AUTOMATIC) }
     fun isActive(): Boolean = SyncCoordinator.isAutomaticSessionActive()
 }
 
@@ -491,7 +498,7 @@ class Wbs13ScanReceiver : BroadcastReceiver() {
                     BackgroundBleTrace.log(context, correlationId, "BG_WBS13_MATCHED", "dispatch=skipped; reason=retry_cooldown")
                     return@Thread
                 }
-                if (!AutoBleController.beginAutoSync(context)) {
+                if (AutoBleController.beginAutoSync(context) == null) {
                     BackgroundBleTrace.log(context, correlationId, "BG_WBS13_MATCHED", "dispatch=skipped; reason=session_already_active")
                     return@Thread
                 }

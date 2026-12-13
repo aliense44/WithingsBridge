@@ -2,6 +2,8 @@ package pl.local.withingsbridge.ble
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -102,12 +104,17 @@ class BleScanStrategyTest {
 
     @Test
     fun automaticGattSessionLockPreventsParallelConnections() {
-        AutoSyncSessionLock.release()
-        assertTrue(AutoSyncSessionLock.acquire())
-        assertFalse(AutoSyncSessionLock.acquire())
-        AutoSyncSessionLock.release()
-        assertTrue(AutoSyncSessionLock.acquire())
-        AutoSyncSessionLock.release()
+        AutoSyncSessionLock.releaseSource()
+        val first = AutoSyncSessionLock.acquire()
+        assertNotNull(first)
+        assertNull(AutoSyncSessionLock.acquire())
+        assertTrue(AutoSyncSessionLock.release(first!!))
+        val second = AutoSyncSessionLock.acquire()
+        assertNotNull(second)
+        // A late release with the old token must not free the newer session.
+        assertFalse(AutoSyncSessionLock.release(first))
+        assertTrue(AutoSyncSessionLock.isActive())
+        AutoSyncSessionLock.release(second!!)
     }
 
     @Test

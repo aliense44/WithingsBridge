@@ -41,6 +41,7 @@ import pl.local.withingsbridge.sync.SyncCoordinator
 import pl.local.withingsbridge.sync.SyncFailure
 import pl.local.withingsbridge.sync.SyncPhase
 import pl.local.withingsbridge.sync.SyncSource
+import pl.local.withingsbridge.sync.SyncToken
 
 class BridgeViewModel private constructor(
     application: Application,
@@ -95,21 +96,31 @@ class BridgeViewModel private constructor(
     private val _keyMessage = MutableStateFlow<String?>(null)
     val keyMessage = _keyMessage.asStateFlow()
 
-    private val ble = ScaleBleClient(
-        application,
+    /**
+     * One client per manual session. Its callbacks capture that session's token, so a late callback from a previous
+     * (disposed) client can neither publish over nor release a newer session.
+     */
+    private var ble: ScaleBleClient? = null
+    private var manualToken: SyncToken? = null
+
+    private fun createClient(token: SyncToken) = ScaleBleClient(
+        getApplication<Application>(),
         secretStore,
         repository,
         diagnostics,
         onStatus = { _status.value = it },
         onScanDiagnostics = { _bleScanDiagnostics.value = it },
-        onPhase = { phase, failure -> SyncCoordinator.publish(SyncSource.MANUAL, phase, failure) },
-        onFinished = { _, _ -> SyncCoordinator.release(SyncSource.MANUAL) },
+        onPhase = { phase, failure -> SyncCoordinator.publish(token, phase, failure) },
+        onFinished = { _, _ ->
+            SyncCoordinator.release(token)
+            if (manualToken == token) manualToken = null
+        },
         onResult = { result ->
             _lastSync.value = result
             val completedAt = System.currentTimeMillis()
             lastSyncPreferences.edit().putLong("last_success_at", completedAt).apply()
             _lastSyncAtMillis.value = completedAt
-            if (autoExportSettingsStore.read().enabled) AutomaticExportScheduler.scheduleEnabledProfiles(application)
+            if (autoExportSettingsStore.read().enabled) AutomaticExportScheduler.scheduleEnabledProfiles(getApplication<Application>())
         },
     )
 
@@ -127,10 +138,12 @@ class BridgeViewModel private constructor(
 
     fun startSync() {
         if (startingSync) return
-        if (!SyncCoordinator.tryAcquire(SyncSource.MANUAL)) {
+        val token = SyncCoordinator.tryAcquire(SyncSource.MANUAL)
+        if (token == null) {
             SyncCoordinator.publishRefused(SyncSource.MANUAL)
             return
         }
+        manualToken = token
         startingSync = true
         viewModelScope.launch {
             try {
@@ -139,18 +152,23 @@ class BridgeViewModel private constructor(
                 if (!currentStatus.usable) {
                     _status.value = currentStatus.userMessage()
                     SyncCoordinator.publish(
-                        SyncSource.MANUAL,
+                        token,
                         SyncPhase.FAILED,
                         if (currentStatus.stage == KlStoreStage.NOT_SAVED) SyncFailure.KL_MISSING else SyncFailure.KL_UNREADABLE,
                     )
-                    SyncCoordinator.release(SyncSource.MANUAL)
+                    SyncCoordinator.release(token)
+                    manualToken = null
                     return@launch
                 }
                 // The client reports onFinished (which releases the lease) for every outcome, including early rejection.
-                ble.startScan()
+                ble?.dispose()
+                val client = createClient(token)
+                ble = client
+                client.startScan()
             } catch (e: Exception) {
-                SyncCoordinator.publish(SyncSource.MANUAL, SyncPhase.FAILED, SyncFailure.GENERIC)
-                SyncCoordinator.release(SyncSource.MANUAL)
+                SyncCoordinator.publish(token, SyncPhase.FAILED, SyncFailure.GENERIC)
+                SyncCoordinator.release(token)
+                manualToken = null
             } finally {
                 startingSync = false
             }
@@ -159,13 +177,18 @@ class BridgeViewModel private constructor(
 
     /** Surfaces a failure that happened before a session could start (for example a denied permission). */
     fun reportSyncFailure(failure: SyncFailure) {
-        if (!syncState.value.isBusy) SyncCoordinator.publish(SyncSource.MANUAL, SyncPhase.FAILED, failure)
+        // Accepted only while no session owns the lease, so it cannot overwrite a running session.
+        SyncCoordinator.publishWithoutSession(SyncSource.MANUAL, SyncPhase.FAILED, failure)
     }
 
     fun cancelSync() {
-        ble.stop()
-        SyncCoordinator.release(SyncSource.MANUAL)
-        SyncCoordinator.publish(SyncSource.MANUAL, SyncPhase.IDLE)
+        val token = manualToken
+        ble?.stop()
+        if (token != null) {
+            SyncCoordinator.publish(token, SyncPhase.IDLE)
+            SyncCoordinator.release(token)
+            manualToken = null
+        }
     }
 
     fun refreshAutoBleStatus() {
@@ -181,13 +204,13 @@ class BridgeViewModel private constructor(
     fun setAutomaticExportEnabled(enabled: Boolean) {
         autoExportSettingsStore.setEnabled(enabled)
         _autoExportSettings.value = autoExportSettingsStore.read()
-        if (enabled) AutomaticExportScheduler.scheduleEnabledProfiles(getApplication())
+        if (enabled) AutomaticExportScheduler.scheduleEnabledProfiles(getApplication<Application>())
     }
 
     fun setRepeatedWeighInPolicy(policy: RepeatedWeighInPolicy, windowMinutes: Int) {
         autoExportSettingsStore.setPolicy(policy, windowMinutes)
         _autoExportSettings.value = autoExportSettingsStore.read()
-        if (_autoExportSettings.value.enabled) AutomaticExportScheduler.scheduleEnabledProfiles(getApplication())
+        if (_autoExportSettings.value.enabled) AutomaticExportScheduler.scheduleEnabledProfiles(getApplication<Application>())
     }
 
     fun reportStatus(message: String) { _status.value = message }
@@ -380,7 +403,7 @@ class BridgeViewModel private constructor(
         viewModelScope.launch {
             repository.setProfileExportOptions(profile, consent = consent, automatic = null)
             diagnostics.add("Profile export consent: updated=$consent.")
-            if (_autoExportSettings.value.enabled && consent) AutomaticExportScheduler.scheduleEnabledProfiles(getApplication())
+            if (_autoExportSettings.value.enabled && consent) AutomaticExportScheduler.scheduleEnabledProfiles(getApplication<Application>())
         }
     }
 
@@ -388,7 +411,7 @@ class BridgeViewModel private constructor(
         viewModelScope.launch {
             repository.setProfileExportOptions(profile, consent = null, automatic = autoEnabled)
             diagnostics.add("Profile automatic export: updated=$autoEnabled.")
-            if (_autoExportSettings.value.enabled && autoEnabled) AutomaticExportScheduler.scheduleEnabledProfiles(getApplication())
+            if (_autoExportSettings.value.enabled && autoEnabled) AutomaticExportScheduler.scheduleEnabledProfiles(getApplication<Application>())
         }
     }
 
@@ -416,8 +439,9 @@ class BridgeViewModel private constructor(
     suspend fun diagnosticsText(): String = withContext(Dispatchers.IO) { diagnostics.copyableText() }
 
     override fun onCleared() {
-        ble.dispose()
-        SyncCoordinator.release(SyncSource.MANUAL)
+        ble?.dispose()
+        manualToken?.let { SyncCoordinator.release(it) }
+        manualToken = null
         super.onCleared()
     }
 }
