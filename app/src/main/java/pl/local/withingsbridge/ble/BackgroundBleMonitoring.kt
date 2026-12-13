@@ -21,6 +21,8 @@ import android.os.ParcelUuid
 import androidx.core.content.ContextCompat
 import androidx.work.WorkManager
 import pl.local.withingsbridge.data.Diagnostics
+import pl.local.withingsbridge.sync.SyncCoordinator
+import pl.local.withingsbridge.sync.SyncSource
 import java.util.UUID
 import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicBoolean
@@ -351,14 +353,17 @@ object AutoBleController {
     }
 
     internal fun beginAutoSync(context: Context): Boolean = AutoSyncSessionLock.acquire()
+    internal fun resumeAutoSync(context: Context): Boolean = AutoSyncSessionLock.acquireOrRenew()
     internal fun endAutoSync(context: Context) { AutoSyncSessionLock.release() }
 }
 
+/** Thin adapter kept for the receiver and tests; the lease itself lives in [SyncCoordinator]. */
 internal object AutoSyncSessionLock {
-    private val active = AtomicBoolean(false)
-    fun acquire(): Boolean = active.compareAndSet(false, true)
-    fun release() { active.set(false) }
-    fun isActive(): Boolean = active.get()
+    fun acquire(): Boolean = SyncCoordinator.tryAcquire(SyncSource.AUTOMATIC)
+    /** Used by a worker that resumes work for which the receiver already took the lease. */
+    fun acquireOrRenew(): Boolean = SyncCoordinator.acquireOrRenew(SyncSource.AUTOMATIC)
+    fun release() { SyncCoordinator.release(SyncSource.AUTOMATIC) }
+    fun isActive(): Boolean = SyncCoordinator.isAutomaticSessionActive()
 }
 
 internal data class PendingIntentScanPayload(

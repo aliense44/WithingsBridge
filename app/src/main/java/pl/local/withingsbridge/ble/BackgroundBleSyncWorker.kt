@@ -106,7 +106,10 @@ class BackgroundBleSyncWorker(
         }
 
         // The BroadcastReceiver normally owns the in-process lock. After process recreation, acquire it here.
-        AutoBleController.beginAutoSync(applicationContext)
+        if (!AutoBleController.resumeAutoSync(applicationContext)) {
+            // A manual session owns the radio; retry later instead of opening a second GATT connection.
+            return@withContext Result.retry()
+        }
         state.setRegistration(false, "Trwa automatyczna synchronizacja WBS13.")
         var completionStatus = "status=started"
         try {
