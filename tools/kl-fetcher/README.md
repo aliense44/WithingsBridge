@@ -60,8 +60,10 @@ cd tools/kl-fetcher
 python -m unittest discover -s tests -t . -v
 ```
 
+The same suite also runs from the repository root: `python -m unittest discover -s tools/kl-fetcher/tests -v`.
+
 The tests use synthetic, mocked Withings responses (no network, no real account). They cover response parsing, the
-KL format check, multiple-scale selection, masked MACs, logout/clear on close, and that the password, KL and session
+KL format check, multiple-scale selection, masked MACs, logout/clear on close (including closing during a running sign-in), the same-host HTTPS redirect policy, and that the password, KL and session
 never reach logs or error text. The GUI itself and the live Withings login are not covered by automated tests.
 
 ## Limitations

@@ -1,3 +1,11 @@
+import pathlib
+import sys
+
+# Allow running from any directory, e.g. `python -m unittest discover -s tools/kl-fetcher/tests`.
+_KL_FETCHER_ROOT = str(pathlib.Path(__file__).resolve().parent.parent)
+if _KL_FETCHER_ROOT not in sys.path:
+    sys.path.insert(0, _KL_FETCHER_ROOT)
+
 import unittest
 
 from kl_fetcher import api
