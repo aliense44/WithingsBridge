@@ -11,6 +11,12 @@ Withings Bridge odczytuje zapisane pomiary przez Bluetooth Low Energy, przechowu
 
 > To niezależny projekt, nieoficjalny produkt Withings; firma go nie sponsoruje, nie zatwierdza ani nie wspiera. Nazwa „Withings” służy wyłącznie do wskazania zgodnego sprzętu. Logo aplikacji należy do Withings Bridge.
 
+## Czym jest i jaki problem rozwiązuje
+
+Niektóre wagi Withings można odczytać przez Bluetooth Low Energy (BLE) bez chmury Withings, ale oficjalna aplikacja rozmawia tylko z chmurą. Withings Bridge to aplikacja Android, która łączy się bezpośrednio ze zgodną wagą, zapisuje wszystkie zapisane na wadze pomiary w lokalnej bazie na telefonie, pokazuje historię i trendy, a opcjonalnie kopiuje zatwierdzone rekordy do Health Connect. Do użytku lokalnego nie potrzebuje konta Withings, internetu ani telemetrii.
+
+Docelowy sprzęt to Withings Body Smart (WBS13) i telefon klasy Samsung Galaxy S23 Ultra, ale aplikacja jest napisana dla dowolnego Androida 10+ z BLE.
+
 ## Status obsługi urządzeń
 
 | Model | Status |
@@ -19,89 +25,174 @@ Withings Bridge odczytuje zapisane pomiary przez Bluetooth Low Energy, przechowu
 | Pozostałe wagi Withings | Brak potwierdzonej obsługi; nie zakładaj zgodności |
 | Modele Bluetooth Classic | Niezaimplementowane |
 
-## Funkcje
+Zgodność zależy od oprogramowania wagi, stosu Bluetooth Androida, stanu parowania i dostępności lokalnego sekretu powiązania (KL). Jeśli testujesz inną konfigurację, zgłoś issue ze zredagowaną diagnostyką. Nigdy nie dołączaj prawdziwego KL, danych logowania, bazy ani surowych zapisów pomiarów.
 
-- Lokalna detekcja BLE, uwierzytelnianie WPP i odczyt rekordów WBS13.
-- Historia Room z deduplikacją i jawnym mapowaniem numerycznych profili WPP.
-- Profile tworzone przez użytkownika; goście i niejednoznaczne pomiary nie są przypisywane na podstawie masy ciała.
-- Ręczna synchronizacja i automatyczna detekcja BLE w tle z przekazaniem pracy do WorkManagera.
-- Opcjonalny eksport Health Connect z osobną zgodą użytkownika.
-- KL szyfrowany AES-GCM z nieeksportowalnym kluczem Android Keystore.
-- Diagnostyka bez KL, poświadczeń, surowych reklam BLE i danych konta.
-- Ciemny interfejs z pięcioma zakładkami: Dziś, Ciało, Historia, Trendy i Waga. Historia ma filtry i ekran szczegółów, który odróżnia wartości z wagi od obliczonych. Profile i ustawienia są ekranami dodatkowymi.
-- Ekran Ciało pokazuje wyłącznie wartości całego ciała (tłuszcz, masa beztłuszczowa, woda, kości). WBS13 nie podaje danych segmentalnych, więc nie są one pokazywane ani sugerowane.
-- Pełny interfejs po polsku i angielsku. Język wybierasz na pierwszym ekranie; jest zapamiętywany i można go zmienić w Ustawieniach lub w systemowych ustawieniach języka aplikacji (Android 13+).
-- Dziewięciostopniowy kreator pierwszego uruchomienia: język, powitanie, klucz KL, przygotowanie i parowanie wagi, profile, Health Connect, automatyczna synchronizacja, praca w tle i podsumowanie.
-- Typowany stan synchronizacji współdzielony przez synchronizację ręczną i w tle; naraz tylko jedna sesja może używać radia.
+WBS13 mierzy wyłącznie całe ciało. Nie dostarcza danych segmentalnych dla rąk, nóg i tułowia, a aplikacja ich nie pokazuje ani nie sugeruje.
 
-## Wymagania i konfiguracja
+## Funkcje aplikacji
 
-Android 10 (API 29) lub nowszy, JDK 17 i Android SDK 36 do budowania. Android 10–11 wymaga uprawnienia lokalizacji do skanowania BLE, a Android 12+ systemowego uprawnienia „Urządzenia w pobliżu”. Bluetooth musi być włączony. Health Connect jest opcjonalny; brak jego zgód nie blokuje lokalnego odczytu ani historii.
+### Pięć zakładek
 
-Edycja Open Source używa osobnego identyfikatora aplikacji (`pl.local.withingsbridge.opensource`), więc może być zainstalowana obok wcześniejszej Withings Bridge. Nie importuje danych ani KL z innej instalacji; skonfiguruj ją jako nową aplikację.
+| Zakładka | Zastosowanie |
+| --- | --- |
+| Dziś | Ostatnia masa ciała ze zmianą względem poprzedniego pomiaru, ostatnia udana synchronizacja i krótki trend. |
+| Ciało | Wartości całego ciała (masa, tłuszcz, masa beztłuszczowa, woda, kości) dla wybranego profilu oraz sylwetka bez danych segmentalnych. |
+| Historia | Wszystkie zapisane pomiary od najnowszych, z filtrami i ekranem szczegółów. |
+| Trendy | Wartości w czasie dla wybranego profilu i wskaźnika. |
+| Waga | Model i status, „Synchronizuj teraz” z postępem, automatyczna synchronizacja, skróty do Health Connect i profili, pomoc przy parowaniu i diagnostyka. |
 
-Po instalacji nadaj uprawnienie BLE, włącz Bluetooth, zapisz KL uzyskany dla własnej wagi i wykonaj ręczną synchronizację. Następnie utwórz profil oraz jawnie przypisz do niego jednoznaczne ID WPP. Automatyczny eksport do Health Connect wymaga osobnych uprawnień, zgody profilu i zgody na eksport.
+Profile i Ustawienia (eksport, język, dane i diagnostyka) to ekrany dodatkowe otwierane z tych zakładek.
 
-Oficjalny przepływ OAuth Withings udostępnia chmurowe dane zdrowotne, ale nie dokumentuje pobierania lokalnego sekretu KL. Aplikacja nie prosi o hasło Withings i sama nigdy nie pobiera KL. Szczegóły: [prywatność i KL](docs/PRIVACY.md).
+### Profile, identyfikatory WPP i przypisywanie
 
-Opcjonalnie: [Withings Bridge KL Fetcher](tools/kl-fetcher/README.md) to małe narzędzie dla Windows/Pythona, które odczytuje KL Twojej wagi WBS13 z Twojego konta Withings. Korzysta z nieoficjalnych, nieudokumentowanych usług Withings, które mogą przestać działać w dowolnym momencie; nie zaloguje się na konta wymagające kodu z e-maila lub weryfikacji dwuetapowej; nie zapisuje na dysku hasła, sesji ani KL. Aplikacja Android nie ma logowania do Withings.
+- Waga podaje przy każdym rekordzie numeryczny identyfikator użytkownika WPP. Sam tworzysz lokalne profile i ręcznie mapujesz jeden, jednoznaczny identyfikator WPP na profil; aplikacja nigdy nie zgaduje osoby na podstawie masy ciała.
+- Rekordy bez użytecznego identyfikatora, z niejednoznacznym identyfikatorem i pomiary gości pozostają nieprzypisane, dopóki nie przypiszesz ich ręcznie na ekranie szczegółów.
+- Mapowanie można zastosować do istniejących nieprzypisanych rekordów. Przeniesienie identyfikatora do innego profilu wymaga potwierdzenia.
+- Profile można zmieniać nazwę, ustawiać im wzrost i zgodę na Health Connect oraz archiwizować.
 
-### Przygotowanie i parowanie wagi
+### Lokalna baza, historia i szczegóły
 
-Zobacz [docs/WBS13_PAIRING.md](docs/WBS13_PAIRING.md) (po angielsku): audyt kodu i dwa etapy. A: przełącz wagę na lokalny Bluetooth w aplikacji Withings (konfiguracja Wi-Fi, przytrzymanie przycisku ok. 3 sekundy, Inne opcje, Nie mam Wi-Fi). B: parowanie z Androidem; aplikacja rozpoczyna parowanie, gdy waga go wymaga, a Android pokazuje okno systemowe. Zachowanie okna i kodu nie zostało sprawdzone na prawdziwej wadze.
+Pomiary trafiają do lokalnej bazy Room ze stabilną deduplikacją. Historia ma filtry i otwiera ekran szczegółów, który odróżnia wartości z wagi od obliczonych przez aplikację, pokazuje przypisanie do profilu (i jego źródło), status eksportu do Health Connect oraz źródło WPP. Historię można wyeksportować do CSV w Ustawieniach.
 
-### Praca w tle
+### Health Connect
 
-Optymalizacja baterii Androida może opóźniać lub wstrzymywać wykrywanie w tle. Kreator i Ustawienia pokazują stan i otwierają systemowe ustawienia baterii; w Samsung One UI: Ustawienia, Bateria, Limity użycia w tle, Nigdy nie usypiaj aplikacji. Aplikacja nie żąda zwolnienia specjalnym uprawnieniem i nie gwarantuje pracy w tle, która zależy od Androida i producenta telefonu. Zobacz [docs/SETUP.md](docs/SETUP.md).
+- Health Connect jest opcjonalny. Historia i trendy działają bez niego.
+- Uprawnienia Androida: aplikacja prosi o zapis masy ciała, tłuszczu, masy beztłuszczowej, masy kości, masy wody, tętna i podstawowej przemiany materii. Osobne, opcjonalne uprawnienie odczytu pozwala diagnostycznie sprawdzić ostatni zapis każdego typu.
+- Zgody są warstwowe: uprawnienia Health Connect w Androidzie, zgoda eksportu per profil i zatwierdzenie przypisania każdego rekordu. Bez wszystkich z nich nic nie jest zapisywane.
+- Eksport ręczny: w Ustawieniach są przyciski eksportu oczekujących pomiarów, ponowienia błędnych i sprawdzenia ostatniego zapisu per typ.
+- Eksport automatyczny jest domyślnie wyłączony i wymaga zgody profilu, zgody na przypisanie rekordu, jednoznacznego mapowania WPP i uprawnień Health Connect. Polityka określa obsługę kolejnych ważeń: każde ważenie albo tylko ostatnie w wybranym oknie czasu (starsze zostają lokalnie z oznaczeniem pominięcia automatycznego i można je wyeksportować ręcznie).
+- Wartości obliczone przez aplikację (np. procent tłuszczu wyliczony z masy tłuszczu i masy ciała) są oznaczane jako obliczone i nie są eksportowane. Eksportowane są tylko wartości podane przez wagę.
 
-## Budowanie
+### Synchronizacja
+
+- Ręczna: skanowanie, połączenie, uwierzytelnienie WPP, odczyt zapisanych pomiarów i ich zapis. Typowany stan (skanowanie, łączenie, uwierzytelnianie, odczyt, zapis, gotowe, błąd) jest pokazywany, a radia Bluetooth może naraz używać tylko jedna sesja.
+- Automatyczna: opcjonalna detekcja BLE w tle z przekazaniem do WorkManagera i usługi pierwszoplanowej po wykryciu wagi. Dostarczanie w tle zależy od Androida i producenta telefonu i nie jest gwarantowane.
+
+### Kreator pierwszego uruchomienia (dziewięć kroków)
+
+1. Język (polski lub angielski; zapamiętywany, do zmiany w Ustawieniach lub w systemowych ustawieniach języka aplikacji w Androidzie 13+).
+2. Powitanie i obsługiwany model.
+3. Klucz KL: wklej klucz, pobierz go na komputerze narzędziem KL Fetcher albo przeczytaj, czym jest KL.
+4. Waga: przygotowanie, instrukcja parowania i test połączenia na żywo.
+5. Profile.
+6. Health Connect.
+7. Automatyczna synchronizacja.
+8. Praca w tle i optymalizacja baterii.
+9. Podsumowanie.
+
+Kroki 3–8 są opcjonalne. Na opcjonalnym kroku, którego nie skonfigurowano, główny przycisk ma etykietę „Pomiń ten krok”. Gdy konfiguracja została wykonana (zweryfikowany KL, sprawdzone połączenie z wagą, profil lub mapowanie WPP, przyznane uprawnienie zapisu Health Connect, włączona automatyczna synchronizacja albo zdjęte ograniczenia baterii), ten sam przycisk ma etykietę „Dalej”. „Przejdź do podsumowania” przenosi z dowolnego środkowego kroku do podsumowania. Podsumowanie uznaje konfigurację za zweryfikowaną tylko wtedy, gdy KL jest zweryfikowany i test połączenia z wagą się udał; w przeciwnym razie wymienia braki i nadal wpuszcza do aplikacji. Stan kroku jest odczytywany ponownie po powrocie z ekranu systemowego.
+
+### Praca w tle i optymalizacja baterii
+
+Optymalizacja baterii Androida może opóźniać lub zatrzymywać detekcję w tle. Kreator i Ustawienia pokazują aktualny stan, otwierają systemowe ustawienia baterii i oferują ponowne sprawdzenie. Na Samsung One UI ścieżka to Ustawienia, Bateria, Limity użycia w tle, Nigdy nie usypiaj aplikacji (nazwy menu różnią się między wersjami One UI). Aplikacja nie prosi o uprawnienie wyłączenia optymalizacji i nie gwarantuje dostarczania. Zobacz [dokumentację Androida o Doze i App Standby](https://developer.android.com/training/monitoring-device-state/doze-standby) oraz [docs/SETUP.md](docs/SETUP.md).
+
+### Języki
+
+Cały interfejs jest dostępny po angielsku (zasoby domyślne) i po polsku. Język wybierasz na pierwszym ekranie i możesz zmienić w Ustawieniach. Zapisane już komunikaty statusu zachowują język, który był aktywny w chwili ich powstania; po zmianie języka linia statusu jest resetowana.
+
+## KL: czym jest i jak jest chroniony
+
+KL to 32-znakowy sekret ASCII, który waga współdzieli z Twoim kontem Withings. WBS13 używa go w wymianie challenge/response WPP, więc bez niego aplikacja nie uwierzytelni się w wadze.
+
+- Jak go zdobyć: Withings nie dokumentuje odczytu. Wklej KL, który już masz, albo użyj opcjonalnego [KL Fetcher](#kl-fetcher-dla-windows). Aplikacja Android nigdy nie prosi o hasło Withings.
+- Przechowywanie: walidacja (dokładnie 32 znaki ASCII), szyfrowanie AES-GCM nieeksportowalnym kluczem Android Keystore, pamięć prywatna aplikacji, brak ponownego wyświetlania po zapisie oraz brak KL w zapisanym stanie ekranu, logach, diagnostyce, kopiach zapasowych i schowku. Kopia zapasowa Androida jest wyłączona.
+- Jeśli klucz Keystore stanie się niedostępny (przywracanie, zmiana zabezpieczeń), usuń KL i wpisz go ponownie.
+
+Zobacz [Prywatność i bezpieczeństwo](docs/PRIVACY.md#association-key-kl).
+
+## KL Fetcher dla Windows
+
+[tools/kl-fetcher](tools/kl-fetcher/README.md) to opcjonalne, osobne narzędzie desktopowe (Python 3.10+ z tkinter, tylko biblioteka standardowa), które odczytuje KL Twojej wagi WBS13 z Twojego konta Withings, aby można go było wpisać lub wkleić do aplikacji.
+
+- Użycie: wpisz e-mail i hasło Withings, zaloguj się, wybierz wagę z listy (zamaskowane adresy MAC, jawny wybór nawet przy jednej wadze), naciśnij „Show KL key”, potem „Copy KL to clipboard” i wklej do aplikacji.
+- Uruchomienie ze źródeł: `cd tools\kl-fetcher`, potem `python main.py`.
+- Budowanie EXE na Windows: `build_exe.bat` (tworzy środowisko wirtualne, instaluje PyInstaller, uruchamia testy i buduje `dist\Withings Bridge KL Fetcher.exe`). EXE nie jest podpisany, więc SmartScreen może ostrzegać. Status weryfikacji: autor tych zmian nie zbudował ani nie uruchomił EXE na Windows.
+- Bezpieczeństwo: HTTPS wyłącznie do `scalews.withings.net` z weryfikacją TLS, przekierowania tylko w obrębie tego samego hosta, brak zapisu hasła, sesji i KL na dysku ani w logach, ogólne komunikaty błędów, wylogowanie przy zamknięciu okna (także zamkniętego w trakcie logowania), schowek czyszczony po 60 sekundach, jeśli narzędzie jest nadal otwarte, a schowek wciąż zawiera klucz. Python nie gwarantuje fizycznego nadpisania sekretów w pamięci; narzędzie tego nie deklaruje.
+- Ograniczenia: korzysta z nieoficjalnych, nieudokumentowanych usług Withings, które mogą przestać działać w dowolnym momencie, i nie zaloguje się na konta wymagające kodu z e-maila lub weryfikacji dwuetapowej. Logowanie na żywo nie zostało zweryfikowane na prawdziwym koncie.
+
+## Wymagania
+
+- Android 10 (API 29) lub nowszy; Android 10–11 wymaga uprawnienia lokalizacji do skanowania BLE, a Android 12+ uprawnienia „Urządzenia w pobliżu”. Bluetooth musi być włączony.
+- Do budowania: JDK 17, Android SDK 36 i dołączony Gradle wrapper (Gradle 9.3.1).
+- Zgodna waga i jej KL.
+- Health Connect jest opcjonalny.
+- Dla KL Fetcher: Python 3.10+ (na Linuksie dodatkowo `python3-tk`).
+
+Wydanie Open Source używa identyfikatora aplikacji `pl.local.withingsbridge.opensource`, więc można je zainstalować obok wcześniejszej instalacji Withings Bridge. Nie importuje danych ani KL z innej instalacji.
+
+## Instalacja i konfiguracja krok po kroku
+
+1. Zbuduj lub zdobądź debugowy APK (patrz niżej) i zainstaluj go. Zezwól na instalację z użytego źródła.
+2. Otwórz aplikację i wybierz język.
+3. W kroku KL wpisz 32-znakowy KL i potwierdź, że aplikacja zgłasza go jako zweryfikowany.
+4. Przygotuj wagę: w [docs/WBS13_PAIRING.md](docs/WBS13_PAIRING.md) opisano (A) przełączenie wagi na lokalny Bluetooth w aplikacji Withings i (B) parowanie z Androida. Przyznaj „Urządzenia w pobliżu” po prośbie i potwierdź systemowe okno parowania, jeśli się pojawi.
+5. Uruchom „wykrycie i test połączenia”.
+6. Dodaj profile i zmapuj identyfikator WPP na każdy z nich, jeśli waga go podaje.
+7. Opcjonalnie przyznaj uprawnienia Health Connect i zgodę eksportu per profil.
+8. Opcjonalnie włącz automatyczną synchronizację i zdejmij ograniczenia baterii.
+9. Sprawdź podsumowanie. Każdy krok możesz później powtórzyć lub zmienić w Ustawieniach.
+
+## Budowanie i testy
+
+Windows:
 
 ```powershell
-.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease :app:lintDebug
+.\gradlew.bat clean :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease :app:lintDebug
+python -m unittest discover -s tools/kl-fetcher/tests -v
 ```
 
-Testy instrumentacyjne wymagają urządzenia lub emulatora:
+Testy instrumentacyjne wymagają podłączonego urządzenia lub emulatora:
 
 ```powershell
 .\gradlew.bat :app:connectedDebugAndroidTest
 ```
 
-Release nie jest podpisany kluczem do dystrybucji. Podpisuj go prywatnym kluczem przechowywanym poza repozytorium.
+Debugowy APK powstaje w `app/build/outputs/apk/debug/app-debug.apk`. Buildy release są niepodpisane; podpisz je prywatnym kluczem przechowywanym poza repozytorium. `local.properties` jest specyficzny dla maszyny i nie jest commitowany.
 
-### Status weryfikacji wersji 2.2.0
-
-W środowisku, w którym przygotowano 2.2.0 (Linux, JDK 17, Android SDK 36, bez telefonu, emulatora i wagi), polecenia Gradle `clean :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease :app:lintDebug` zakończyły się powodzeniem (163 testy jednostkowe, 0 błędów, 0 błędów Lint). Testy jednostkowe KL Fetchera (Python, atrapy odpowiedzi) również przechodzą.
+### Status weryfikacji
 
 | Sprawdzenie | Status |
 | --- | --- |
-| Testy jednostkowe (Android) | Zaliczone w opisanym środowisku. |
-| Build debug i release | Debug i niepodpisany release zbudowane w opisanym środowisku. |
-| Testy instrumentacyjne | Nie uruchomiono: brak urządzenia lub emulatora. |
-| Fizyczna waga WBS13 | Zgłoszone jako działające tylko w 1.0.4; nie sprawdzano ponownie. |
-| Okno parowania i kod z wagi | Niesprawdzone na sprzęcie (docs/WBS13_PAIRING.md). |
-| Synchronizacja w tle | Zgłoszona w 1.0.4; nie sprawdzano ponownie. |
-| Eksport Health Connect | Zgłoszony w 1.0.4; nie sprawdzano ponownie. |
-| KL Fetcher: logowanie na żywo i EXE | Niesprawdzone: logika jest testowana wyłącznie na atrapach; EXE nie zbudowano na Windows. |
+| Testy jednostkowe Android | Uruchomione w środowisku budowania Linux (JDK 17, Android SDK 36); wyniki są w pull requeście. To nie jest test na telefonie. |
+| Buildy debug i release | Zbudowane w tym środowisku; APK release jest niepodpisany. |
+| Lint | 0 błędów; ostrzeżenia pozostają (patrz pull request). |
+| Testy Python KL Fetcher | Przechodzą na atrapach odpowiedzi Withings; nie użyto prawdziwego konta. |
+| Testy instrumentacyjne | Nieuruchomione: brak urządzenia lub emulatora. |
+| Ręczna synchronizacja z fizyczną WBS13 | Zgłoszona jako działająca tylko w 1.0.4. Nie sprawdzona ponownie dla 2.x. |
+| Okno parowania WBS13 i wpisywanie kodu | Niezweryfikowane na sprzęcie (patrz docs/WBS13_PAIRING.md). |
+| Synchronizacja BLE w tle | Zgłoszona jako działająca tylko w 1.0.4. Nie sprawdzona ponownie. Polityki zasilania producentów się różnią. |
+| Eksport do Health Connect | Zgłoszony jako działający tylko w 1.0.4. Nie sprawdzony ponownie. |
+| Logowanie KL Fetcher na żywo i EXE dla Windows | Niezweryfikowane; EXE nie został zbudowany ani uruchomiony na Windows. |
 | Inne modele wag | Brak potwierdzonej obsługi. |
+
+Zrzuty ekranu zostaną dodane po wykonaniu z syntetycznymi, wyraźnie oznaczonymi pomiarami demonstracyjnymi. Repozytorium nie zawiera prawdziwych pomiarów użytkowników.
 
 ## Znane ograniczenia
 
-- Obsługiwany jest wyłącznie Withings Body Smart WBS13. Waga mierzy całe ciało; nie ma danych segmentalnych (ręce, nogi, tułów) i żadne nie są pokazywane.
-- Instrukcja parowania pochodzi z projektu społeczności [withings-local](https://github.com/pierosavi/withings-local) i jest oznaczona jako niezweryfikowana na sprzęcie przez tę aplikację.
-- Pobieranie KL narzędziem dla Windows jest nieoficjalne i może przestać działać; konta wymagające kodu z e-maila lub weryfikacji dwuetapowej nie są obsługiwane.
-- Procent tłuszczu i masa beztłuszczowa wyliczone przez aplikację są widoczne jako obliczone, ale nie są eksportowane do Health Connect. Eksportowane są tylko wartości zgłoszone przez wagę.
-- Komunikaty statusu są zapisywane w języku aktywnym w chwili ich powstania; po zmianie języka wiersz statusu jest resetowany.
-- Tabela profili nadal używa nazwy jako klucza; migrację odłożono, bo nie da się jej zweryfikować bez urządzenia.
-- Dostarczanie zdarzeń BLE w tle zależy od producenta telefonu.
+- Obsługiwany jest wyłącznie Withings Body Smart WBS13; pomiar całego ciała, bez danych segmentalnych.
+- Instrukcje parowania pochodzą ze społecznościowego projektu [withings-local](https://github.com/pierosavi/withings-local) i nie są zweryfikowane na sprzęcie przez tę aplikację.
+- Pobieranie KL narzędziem dla Windows jest nieoficjalne i może przestać działać; konta z kodem z e-maila lub weryfikacją dwuetapową nie są obsługiwane.
+- Obliczony procent tłuszczu i masa beztłuszczowa nie są eksportowane do Health Connect.
+- Zapisane komunikaty statusu zachowują język aktywny w chwili ich powstania.
+- Tabela profili jest nadal kluczowana nazwą profilu; migrację do identyfikatora zastępczego odłożono, bo nie dało się jej zweryfikować bez urządzenia.
+- Dostarczanie BLE w tle zależy od producenta telefonu i nie może być gwarantowane.
 
-### Zrzuty ekranu
+## Rozwiązywanie problemów
 
-Zrzuty zostaną dodane po przygotowaniu ich z fikcyjnymi, wyraźnie oznaczonymi pomiarami demonstracyjnymi. Repozytorium nie zawiera rzeczywistych pomiarów użytkownika.
+- Synchronizacja zostaje na skanowaniu: sprawdź Bluetooth i uprawnienie „Urządzenia w pobliżu”, stań na wadze, aby ją obudzić, trzymaj telefon blisko.
+- Parowanie nie działa lub brak okna: wykonaj dwa etapy z [docs/WBS13_PAIRING.md](docs/WBS13_PAIRING.md); usuń stare powiązanie wagi w ustawieniach Bluetooth Androida i spróbuj ponownie.
+- Uwierzytelnienie odrzucone: wpisz KL ponownie i sprawdź, że należy do tej wagi.
+- KL nieczytelny po przywróceniu lub zmianie zabezpieczeń: usuń go i wpisz ponownie.
+- Nic się nie eksportuje: sprawdź zgodę eksportu profilu, przypisanie rekordu i uprawnienia zapisu Health Connect.
+- Synchronizacja w tle jest opóźniona: zdejmij ograniczenia baterii, jak opisano wyżej.
+- Skopiuj diagnostykę z zakładki Waga, „Diagnostyka i ustawienia”. Adresy Bluetooth są skrócone, ale przejrzyj tekst przed udostępnieniem.
 
-## Prywatność i dokumentacja
+## Prywatność i dane
 
-Dane pomiarowe, profile, mapowania i zgody pozostają lokalnie. Backup Androida jest wyłączony. Aplikacja nie dodaje telemetrii. Zobacz [architekturę](docs/ARCHITECTURE.md), [audyt zależności](docs/DEPENDENCIES.md), [bezpieczeństwo](SECURITY.md) oraz [wkład w projekt](CONTRIBUTING.md).
+Pomiary, mapowania profili, wybory eksportu i diagnostyka pozostają w pamięci lokalnej aplikacji. Aplikacja nie ma analityki, telemetrii ani logowania do Withings, a kopia zapasowa Androida jest wyłączona. Opcjonalny KL Fetcher łączy się wyłącznie z Withings. Zobacz [Prywatność i bezpieczeństwo](docs/PRIVACY.md) oraz [SECURITY.md](SECURITY.md).
 
-## Licencja
+## Dokumentacja i licencja
 
-Kod aplikacji Withings Bridge jest udostępniony na licencji [MIT](LICENSE). Biblioteki i projekty referencyjne zachowują własne licencje. Licencja nie przyznaje praw do znaków towarowych, firmware’u ani usług Withings.
+[Przewodnik konfiguracji](docs/SETUP.md), [audyt parowania WBS13](docs/WBS13_PAIRING.md), [architektura](docs/ARCHITECTURE.md), [zależności](docs/DEPENDENCIES.md), [CONTRIBUTING.md](CONTRIBUTING.md) i [CHANGELOG.md](CHANGELOG.md). Kod korzysta z publicznych opisów protokołu jako odniesień technicznych; nie zawiera implementacji z komponentu ESPHome na licencji PolyForm Noncommercial.
+
+Oryginalny kod aplikacji Withings Bridge jest na [licencji MIT](LICENSE). Zależności i wspomniane projekty protokołowe mają własne licencje. Ta licencja nie daje praw do znaków towarowych, oprogramowania wagi ani usług kont Withings.
