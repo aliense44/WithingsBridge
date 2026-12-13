@@ -89,7 +89,7 @@ class BridgeViewModel private constructor(
     private val lastSyncPreferences = application.getSharedPreferences("bridge_sync_status", android.content.Context.MODE_PRIVATE)
     private val _lastSyncAtMillis = MutableStateFlow(lastSyncPreferences.getLong("last_success_at", 0L).takeIf { it > 0L })
     val lastSyncAtMillis = _lastSyncAtMillis.asStateFlow()
-    private val _healthStatus = MutableStateFlow("Sprawdzam Health Connect…")
+    private val _healthStatus = MutableStateFlow(application.ls(R.string.hc_status_checking))
     val healthStatus = _healthStatus.asStateFlow()
     private val _healthPermissionsConfigured = MutableStateFlow(false)
     val healthPermissionsConfigured = _healthPermissionsConfigured.asStateFlow()

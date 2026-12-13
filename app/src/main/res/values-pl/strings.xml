@@ -324,6 +324,7 @@
     <string name="vm_export_perm_unreadable">Nie można odczytać uprawnień Health Connect. Spróbuj ponownie.</string>
     <string name="vm_export_hc_unavailable">Health Connect nie jest dostępny. Pomiary pozostały zapisane lokalnie.</string>
     <string name="vm_export_nothing">Nie ma pomiarów oczekujących na eksport.</string>
+    <string name="hc_status_checking">Sprawdzam Health Connect…</string>
     <string name="hc_status_unavailable">Health Connect nie jest dostępny na tym urządzeniu.</string>
     <string name="hc_status_update">Zaktualizuj lub zainstaluj Health Connect w sklepie Google Play.</string>
     <string name="hc_status_available" formatted="true">Dostępny; zapis %1$s/%2$s, odczyt diagnostyczny %3$s/%4$s. Brakujące zgody są raportowane per typ.</string>

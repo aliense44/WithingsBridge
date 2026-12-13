@@ -324,6 +324,7 @@
     <string name="vm_export_perm_unreadable">Could not read the Health Connect permissions. Try again.</string>
     <string name="vm_export_hc_unavailable">Health Connect is not available. The measurements remain saved locally.</string>
     <string name="vm_export_nothing">There are no measurements waiting for export.</string>
+    <string name="hc_status_checking">Checking Health Connect…</string>
     <string name="hc_status_unavailable">Health Connect is not available on this device.</string>
     <string name="hc_status_update">Update or install Health Connect from Google Play.</string>
     <string name="hc_status_available" formatted="true">Available; write %1$s/%2$s, diagnostic read %3$s/%4$s. Missing permissions are reported per type.</string>
