@@ -18,6 +18,8 @@ import pl.local.withingsbridge.data.MeasurementRepository
 import pl.local.withingsbridge.health.AutomaticExportScheduler
 import pl.local.withingsbridge.health.AutomaticExportSettingsStore
 import pl.local.withingsbridge.security.LocalSecretStore
+import pl.local.withingsbridge.sync.SyncCoordinator
+import pl.local.withingsbridge.sync.SyncSource
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
@@ -190,6 +192,7 @@ class BackgroundBleSyncWorker(
             onBackgroundEvent = { stage, details ->
                 BackgroundBleTrace.log(applicationContext, correlationId, stage, details)
             },
+            onPhase = { phase, failure -> SyncCoordinator.publish(SyncSource.AUTOMATIC, phase, failure) },
         )
         ble = client
         continuation.invokeOnCancellation {

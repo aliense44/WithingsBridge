@@ -20,6 +20,8 @@ import pl.local.withingsbridge.data.MeasurementRepository
 import pl.local.withingsbridge.health.AutomaticExportScheduler
 import pl.local.withingsbridge.health.AutomaticExportSettingsStore
 import pl.local.withingsbridge.security.LocalSecretStore
+import pl.local.withingsbridge.sync.SyncCoordinator
+import pl.local.withingsbridge.sync.SyncSource
 import java.util.UUID
 
 class BackgroundScaleSyncService : Service() {
@@ -55,6 +57,9 @@ class BackgroundScaleSyncService : Service() {
         val state = AutoBleStateStore(this)
         state.setRegistration(false, "Trwa automatyczna synchronizacja WBS13.")
         val repository = MeasurementRepository(BridgeDatabase.get(this))
+        // A new session after a finished one must be able to report its own result.
+        terminal = false
+        ble?.dispose()
         ble = ScaleBleClient(
             context = this,
             secretStore = LocalSecretStore(this),
@@ -77,6 +82,7 @@ class BackgroundScaleSyncService : Service() {
             },
             onFinished = { success, message -> finish(success, message) },
             onBackgroundEvent = { stage, details -> BackgroundBleTrace.log(this, attemptId, stage, details) },
+            onPhase = { phase, failure -> SyncCoordinator.publish(SyncSource.AUTOMATIC, phase, failure) },
         )
         try {
             ble?.startFromDetectedDevice(device)
