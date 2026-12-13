@@ -2,7 +2,7 @@
 
 ## Data location
 
-Measurements, profile names, WPP-ID mappings, export choices and diagnostics are stored locally by the app. The application does not add analytics, advertising SDKs, a developer-operated server or cloud synchronization. Android backup is disabled. User-selected exports go to Health Connect only after the required Android permissions and per-profile consent are granted.
+Measurements, profile names, WPP-ID mappings, export choices and diagnostics are stored locally by the app. The application does not add analytics, advertising SDKs, a developer-operated server or cloud synchronization. Android backup is disabled and, additionally, data-extraction and legacy backup rules exclude all app data (preferences, database, private files). User-selected exports go to Health Connect only after the required Android permissions and per-profile consent are granted.
 
 Diagnostics contain event stages, exception class names, timestamps, aggregate counts and non-secret BLE metadata. They must never contain KL, a KL substring, decrypted secret bytes, Withings passwords/tokens, raw WPP frames, raw BLE advertisement bytes, private databases or personal measurement values.
 
@@ -28,3 +28,10 @@ The app disables Android automatic backup. Users may export their own non-secret
 ## Reporting a vulnerability
 
 Use the private reporting instructions in [SECURITY.md](../SECURITY.md). Include app version, Android version, device model and redacted diagnostic stages. Remove KL, account credentials, health data, stable BLE identifiers, databases and raw captures before sharing.
+
+## Version 2.1 notes
+
+- The KL entry field uses a password keyboard with autocorrect and suggestions disabled, is never kept in saved instance state, is cleared when the screen stops or the field is closed, and the window is marked secure (no screenshots or recents thumbnail) while it is shown.
+- Diagnostics are stored in non-backed-up app storage and redact Bluetooth addresses to the last byte. The in-app device list also shows the redacted form. The diagnostic text is still user-visible; review it before sharing.
+- Health Connect export covers only measurements whose profile has export consent. The exporter re-checks eligibility immediately before writing. Values the app derived (fat percentage from fat mass and weight, lean mass from weight minus fat mass) are exported and are marked as derived in the app.
+- The Body screen shows whole-body values only. No segmental (arm, leg, torso) values exist in the data.

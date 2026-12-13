@@ -28,7 +28,9 @@ Withings Bridge odczytuje zapisane pomiary przez Bluetooth Low Energy, przechowu
 - Opcjonalny eksport Health Connect z osobną zgodą użytkownika.
 - KL szyfrowany AES-GCM z nieeksportowalnym kluczem Android Keystore.
 - Diagnostyka bez KL, poświadczeń, surowych reklam BLE i danych konta.
-- Ciemny interfejs: Start, Pomiary, Analiza, Profile i Więcej.
+- Ciemny interfejs z czterema zakładkami: Dziś, Ciało, Trendy i Waga. Historia pomiarów, profile i ustawienia są ekranami dodatkowymi.
+- Ekran Ciało pokazuje wyłącznie wartości całego ciała (tłuszcz, masa beztłuszczowa, woda, kości). WBS13 nie podaje danych segmentalnych, więc nie są one pokazywane ani sugerowane.
+- Typowany stan synchronizacji współdzielony przez synchronizację ręczną i w tle; naraz tylko jedna sesja może używać radia.
 
 ## Wymagania i konfiguracja
 
@@ -43,7 +45,7 @@ Oficjalny przepływ OAuth Withings udostępnia chmurowe dane zdrowotne, ale nie 
 ## Budowanie
 
 ```powershell
-.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease
+.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease :app:lintDebug
 ```
 
 Testy instrumentacyjne wymagają urządzenia lub emulatora:
@@ -54,19 +56,27 @@ Testy instrumentacyjne wymagają urządzenia lub emulatora:
 
 Release nie jest podpisany kluczem do dystrybucji. Podpisuj go prywatnym kluczem przechowywanym poza repozytorium.
 
-### Zapisany status weryfikacji wersji 2.0.1
+### Status weryfikacji wersji 2.1.0
 
-Poniższe wyniki pochodzą z ostatniej odnotowanej walidacji kopii roboczej. Nie uruchamiano ich ponownie podczas przygotowania publicznej kopii.
+Wersja 2.1.0 powstała bez dostępu do kompilatora, emulatora ani wagi. **Nic w 2.1.0 nie zostało skompilowane, przetestowane jednostkowo ani instrumentacyjnie, ani uruchomione na sprzęcie.** Nie zakładaj, że projekt się buduje, dopóki nie uruchomisz powyższych poleceń. Szczegóły: [docs/AUDIT_2_1_MAPPING.md](docs/AUDIT_2_1_MAPPING.md).
 
-| Sprawdzenie | Zapisany wynik i zakres |
+| Sprawdzenie | Status |
 | --- | --- |
-| Testy jednostkowe | 83 zaliczone; nie obejmuje to testów instrumentacyjnych. |
-| Build debug | `assembleDebug` zakończył się powodzeniem. |
-| Build release | `assembleRelease` zakończył się powodzeniem i utworzył niepodpisany APK. |
-| Testy instrumentacyjne | `compileDebugAndroidTestKotlin` zakończył się powodzeniem; nie uruchomiono testów na podłączonym urządzeniu. |
-| Ręczna synchronizacja WBS13 BLE/WPP | Wcześniej zgłoszona jako działająca na Androidzie w wersji 1.0.4; niezweryfikowana ponownie w 2.0.1. |
-| Synchronizacja BLE w tle | Wcześniej zgłoszona jako działająca w wersji 1.0.4; niezweryfikowana ponownie w 2.0.1. Dostarczanie zdarzeń w tle zależy od producenta telefonu i ustawień oszczędzania energii. |
-| Eksport Health Connect | Wcześniej zgłoszony jako działający w wersji 1.0.4; niezweryfikowany ponownie w 2.0.1. |
+| Testy jednostkowe | Nie uruchomiono dla 2.1.0; dodane testy istnieją jako kod. |
+| Build debug i release | Nie uruchomiono dla 2.1.0. |
+| Testy instrumentacyjne | Nie uruchomiono. Schematy Room powstaną przy pierwszym buildzie. |
+| Fizyczna waga WBS13 | Zgłoszone jako działające tylko w 1.0.4; nie sprawdzano ponownie. |
+| Synchronizacja w tle | Zgłoszona w 1.0.4; nie sprawdzano ponownie. |
+| Eksport Health Connect | Zgłoszony w 1.0.4; nie sprawdzano ponownie. |
+| Inne modele wag | Niezweryfikowane; brak deklaracji zgodności. |
+
+## Znane ograniczenia
+
+- Przeprojektowane ekrany mają zasoby tekstowe po polsku i angielsku; starsze ekrany (ustawienia, okna historii, mapowanie profili, część kreatora) nadal mają tekst tylko po polsku.
+- Instrukcja parowania pochodzi z projektu społeczności [withings-local](https://github.com/pierosavi/withings-local) i jest oznaczona jako niezweryfikowana na sprzęcie przez tę aplikację.
+- Do Health Connect trafiają także procent tłuszczu i masa beztłuszczowa wyliczone przez aplikację, gdy waga ich nie przesyła; w interfejsie są oznaczone jako obliczone.
+- Tabela profili nadal używa nazwy jako klucza; migrację na identyfikator zastępczy odłożono, bo nie da się jej zweryfikować bez builda.
+- Dostarczanie zdarzeń BLE w tle zależy od producenta telefonu.
 
 ### Zrzuty ekranu
 

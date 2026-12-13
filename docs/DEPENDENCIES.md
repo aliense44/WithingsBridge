@@ -30,3 +30,7 @@ This repository contains source, tests, documentation, and the author-supplied l
 The project uses MIT for its original application source: it permits reuse, modification and commercial distribution with a short notice and warranty disclaimer. It is compatible with the project's Apache-2.0 AndroidX/Kotlin ecosystem and the other permissive licenses recorded in the dependency report. MIT does not provide Apache-2.0's express patent grant or detailed contributor patent termination clauses. This license covers only code the project can license; it grants no rights to Withings marks, firmware, accounts, or third-party components.
 
 No repository is published or pushed by this project task.
+
+## 2.1.0 change
+
+No dependency was added, removed or upgraded. Newly used APIs (`collectAsStateWithLifecycle`, `BackHandler`, text measurement in Canvas) come from artifacts already declared: `lifecycle-runtime-compose`, `activity-compose` and Compose UI. Unit tests still depend only on JUnit 4; the new tests avoid coroutine and mocking libraries.
