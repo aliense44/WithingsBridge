@@ -15,7 +15,7 @@ Nothing here was compiled, unit-tested or run on a device.
 | Sync | Single coordinator, typed state, WorkManager retry when a manual session is active | DONE |
 | Sync | Monitoring re-registration after a session | PRE-EXISTING behavior kept; not re-verified |
 | Health Connect | Shared exporter and mutex, batching, eligibility re-check | DONE |
-| Health Connect | Derived fat percent and lean mass still exported | Decision: kept, flagged as derived in UI. Easy to disable if preferred |
+| Health Connect | Derived fat percent and lean mass exported as if measured | Changed in the follow-up: derived values stay local and visible (marked as derived) and are excluded from Health Connect export. Not exposed as an opt-in setting |
 | Room | Schema export, canonical profile names | DONE |
 | Room | `setProfileHeight` atomicity, transactional rename, map and archive | PRE-EXISTING |
 | Room | Surrogate profile id migration | DEFERRED (cannot be verified without a build; risk to user data) |

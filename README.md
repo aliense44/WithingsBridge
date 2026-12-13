@@ -93,7 +93,7 @@ Screenshots will be added after capture with synthetic, clearly labeled demo mea
 
 - Redesigned screens use string resources in English and Polish. Older screens (settings, history dialogs, profile mapping, parts of the setup wizard) still contain Polish-only text.
 - Pairing instructions in the app come from the community project [withings-local](https://github.com/pierosavi/withings-local) and are marked as not verified on hardware by this app.
-- Health Connect export includes body-fat percentage and lean mass that the app computes from fat mass and weight when the scale does not send them. They are marked as derived in the UI.
+- Body-fat percentage and lean mass that the app computes from fat mass and weight (when the scale does not send them) are shown in the app, marked as derived, but are not exported to Health Connect. Only values the scale reported are exported.
 - The profile table is still keyed by profile name. A surrogate-id migration was deferred because it could not be verified without a build.
 - Background BLE delivery depends on the phone vendor and cannot be guaranteed.
 

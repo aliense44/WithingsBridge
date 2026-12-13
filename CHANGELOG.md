@@ -2,6 +2,12 @@
 
 ## 2.1.0 (not yet built or tested)
 
+Follow-up corrections (not yet built or tested)
+- Sync ownership: the lease hands out a unique `SyncToken` per session. State is published and the lease released only with the current token, so stale callbacks and late releases from an older session (also of the same source) are ignored.
+- Manual sync uses one client per session whose callbacks capture that session's token.
+- Background worker and legacy service wait for GATT cleanup (scan stop, disconnect, close) before releasing the lease and re-registering monitoring. The worker wait is bounded (3 s) and runs non-cancellable.
+- Health Connect: body-fat percentage and lean mass calculated by the app are no longer exported; they remain stored and visible in the app, marked as derived.
+
 Security
 - Backup and data-extraction rules exclude all app data.
 - KL input: not in saved state, password keyboard, autocorrect off, cleared on stop/exit, FLAG_SECURE while shown.

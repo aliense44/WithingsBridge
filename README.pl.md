@@ -74,7 +74,7 @@ Wersja 2.1.0 powstała bez dostępu do kompilatora, emulatora ani wagi. **Nic w 
 
 - Przeprojektowane ekrany mają zasoby tekstowe po polsku i angielsku; starsze ekrany (ustawienia, okna historii, mapowanie profili, część kreatora) nadal mają tekst tylko po polsku.
 - Instrukcja parowania pochodzi z projektu społeczności [withings-local](https://github.com/pierosavi/withings-local) i jest oznaczona jako niezweryfikowana na sprzęcie przez tę aplikację.
-- Do Health Connect trafiają także procent tłuszczu i masa beztłuszczowa wyliczone przez aplikację, gdy waga ich nie przesyła; w interfejsie są oznaczone jako obliczone.
+- Procent tłuszczu i masa beztłuszczowa wyliczone przez aplikację (gdy waga ich nie przesyła) są widoczne w aplikacji jako obliczone, ale nie są eksportowane do Health Connect. Eksportowane są tylko wartości zgłoszone przez wagę.
 - Tabela profili nadal używa nazwy jako klucza; migrację na identyfikator zastępczy odłożono, bo nie da się jej zweryfikować bez builda.
 - Dostarczanie zdarzeń BLE w tle zależy od producenta telefonu.
 

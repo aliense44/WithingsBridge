@@ -538,8 +538,9 @@ private fun historyMetrics(records: List<MeasurementEntity>): List<Pair<String, 
 
 private fun healthConnectTypeNames(record: MeasurementEntity): List<String> = buildList {
     if (record.weightKg != null) add("masa ciała")
-    if (record.bodyFatPercent != null) add("procent tkanki tłuszczowej")
-    if (record.leanMassKg != null) add("masa beztłuszczowa")
+    // Values calculated by the app are not exported to Health Connect.
+    if (record.bodyFatPercent != null && !record.bodyFatPercentDerived) add("procent tkanki tłuszczowej")
+    if (record.leanMassKg != null && !record.leanMassDerived) add("masa beztłuszczowa")
     if (record.boneMassKg != null) add("masa kostna")
     if (record.waterMassKg != null) add("masa wody")
     if (record.heartRateBpm != null) add("tętno")

@@ -111,10 +111,15 @@ internal object MeasurementMapper {
         )
     }
 
-    fun healthConnectMetrics(record: MeasurementEntity): Set<HealthMetric> = buildSet {
+    /**
+     * Metrics that may be written to Health Connect. Body-fat percentage and lean mass calculated by the app
+     * (flagged as derived, not reported by the scale) are excluded unless [includeDerived] is true; they stay in the
+     * local database and the app UI.
+     */
+    fun healthConnectMetrics(record: MeasurementEntity, includeDerived: Boolean = false): Set<HealthMetric> = buildSet {
         if (record.weightKg != null) add(HealthMetric.WEIGHT)
-        if (record.bodyFatPercent != null) add(HealthMetric.BODY_FAT_PERCENT)
-        if (record.leanMassKg != null) add(HealthMetric.LEAN_MASS)
+        if (record.bodyFatPercent != null && (includeDerived || !record.bodyFatPercentDerived)) add(HealthMetric.BODY_FAT_PERCENT)
+        if (record.leanMassKg != null && (includeDerived || !record.leanMassDerived)) add(HealthMetric.LEAN_MASS)
         if (record.boneMassKg != null) add(HealthMetric.BONE_MASS)
         if (record.waterMassKg != null) add(HealthMetric.WATER_MASS)
         if (record.heartRateBpm != null) add(HealthMetric.HEART_RATE)

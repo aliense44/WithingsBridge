@@ -33,5 +33,5 @@ Use the private reporting instructions in [SECURITY.md](../SECURITY.md). Include
 
 - The KL entry field uses a password keyboard with autocorrect and suggestions disabled, is never kept in saved instance state, is cleared when the screen stops or the field is closed, and the window is marked secure (no screenshots or recents thumbnail) while it is shown.
 - Diagnostics are stored in non-backed-up app storage and redact Bluetooth addresses to the last byte. The in-app device list also shows the redacted form. The diagnostic text is still user-visible; review it before sharing.
-- Health Connect export covers only measurements whose profile has export consent. The exporter re-checks eligibility immediately before writing. Values the app derived (fat percentage from fat mass and weight, lean mass from weight minus fat mass) are exported and are marked as derived in the app.
+- Health Connect export covers only measurements whose profile has export consent. The exporter re-checks eligibility immediately before writing. Values the app derived (fat percentage from fat mass and weight, lean mass from weight minus fat mass) stay local: they are shown in the app, marked as derived, and are not exported to Health Connect.
 - The Body screen shows whole-body values only. No segmental (arm, leg, torso) values exist in the data.
