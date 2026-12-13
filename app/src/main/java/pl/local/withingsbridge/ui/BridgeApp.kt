@@ -137,7 +137,25 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
     val scope = rememberCoroutineScope()
     // The KL text lives only in plain remember state: never saved instance state, never the ViewModel.
     var keyInput by remember { mutableStateOf("") }
-    var setupCompleted by rememberSaveable { mutableStateOf(SetupWizardStore.isComplete(context) || klStatus.usable) }
+    // Installs that already work (usable KL key, language never chosen) predate the wizard: do not interrupt them.
+    var setupCompleted by rememberSaveable {
+        val legacyUser = klStatus.usable && !pl.local.withingsbridge.AppLanguage.storage(context).chosen
+        if (legacyUser && !SetupWizardStore.isComplete(context)) SetupWizardStore.markComplete(context)
+        mutableStateOf(SetupWizardStore.isComplete(context))
+    }
+    val currentLanguage = pl.local.withingsbridge.AppLanguage.current(context)
+    val onLanguageSelected: (String) -> Unit = { tag ->
+        viewModel.onLanguageChanged()
+        pl.local.withingsbridge.AppLanguage.set(context, tag)
+    }
+    val openBatterySettings: () -> Unit = {
+        val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+        runCatching { context.startActivity(intent) }.onFailure {
+            runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))) }
+            Unit
+        }
+        Unit
+    }
     var openGroupKey by rememberSaveable { mutableStateOf<String?>(null) }
     var batteryOptimizationIgnored by remember { mutableStateOf(AutoBleController.batteryOptimizationIgnored(context)) }
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -194,8 +212,9 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
         }
     }
 
-    val finishSetup = {
+    val finishSetup: (SetupSummary) -> Unit = { summary ->
         SetupWizardStore.markComplete(context)
+        SetupWizardStore.markVerified(context, summary.setupVerified)
         setupCompleted = true
     }
 
@@ -218,8 +237,14 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                 keyInput = keyInput,
                 keyMessage = keyMessage,
                 syncState = syncState,
+                lastSyncAtMillis = listOfNotNull(manualLastSyncAt, autoBle.lastSyncMillis).maxOrNull(),
                 healthStatus = healthStatus,
                 autoBle = autoBle,
+                batteryIgnored = batteryOptimizationIgnored,
+                currentLanguage = currentLanguage,
+                onLanguageSelected = onLanguageSelected,
+                onOpenBatterySettings = openBatterySettings,
+                onRecheckBattery = { batteryOptimizationIgnored = AutoBleController.batteryOptimizationIgnored(context) },
                 sourceUserIds = knownSourceUserIds,
                 profileMappings = profileMappings,
                 profiles = profiles,
@@ -332,12 +357,9 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                             onAutoExportEnabled = viewModel::setAutomaticExportEnabled,
                             onExportPolicy = viewModel::setRepeatedWeighInPolicy,
                             onVerifyHealthReadback = viewModel::verifyHealthReadback,
-                            onOpenBatterySettings = {
-                                val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-                                runCatching { context.startActivity(intent) }.onFailure {
-                                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
-                                }
-                            },
+                            onOpenBatterySettings = openBatterySettings,
+                            currentLanguage = currentLanguage,
+                            onLanguageSelected = onLanguageSelected,
                             onCopyDiagnostics = {
                                 // Reading the persisted log is disk I/O: do it off the main thread.
                                 scope.launch {
@@ -595,6 +617,8 @@ private fun SettingsPage(
     onExportPolicy: (RepeatedWeighInPolicy, Int) -> Unit,
     onVerifyHealthReadback: () -> Unit,
     onOpenBatterySettings: () -> Unit,
+    currentLanguage: String,
+    onLanguageSelected: (String) -> Unit,
     onCopyDiagnostics: () -> Unit,
 ) {
     val hasKl = klStatus.usable
@@ -602,6 +626,13 @@ private fun SettingsPage(
     var editingKl by rememberSaveable { mutableStateOf(!hasKl) }
     LaunchedEffect(hasKl) { editingKl = !hasKl }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.set_language_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.set_language_body), style = MaterialTheme.typography.bodySmall)
+                LanguageButtons(currentLanguage, onLanguageSelected)
+            }
+        }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.set_device), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)

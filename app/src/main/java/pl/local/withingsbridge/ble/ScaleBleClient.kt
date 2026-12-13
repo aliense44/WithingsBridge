@@ -684,7 +684,7 @@ internal class ScaleBleClient(
                     fail(str(R.string.ble_fail_cccd_rejected, status, GattRecoveryPolicy.descriptorStatusName(status)))
                 } else {
                     gattStage = "WPP_PROBE"
-                    diagnostics.add("BLE: CCCD zapisany; powiadomienia zdalne aktywne.")
+                    diagnostics.add("BLE: CCCD written; remote notifications active.")
                     state = State.WAIT_PROBE
                     onStatus(str(R.string.ble_status_checking))
                     send(Wpp.probeFrame())

@@ -159,8 +159,15 @@ internal fun PairingHelpCard() {
     BridgeCard {
         Text(stringResource(R.string.pairing_title), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.pairing_unverified), style = MaterialTheme.typography.bodySmall, color = BridgePalette.teal)
-        listOf(R.string.pairing_step_1, R.string.pairing_step_2, R.string.pairing_step_3).forEachIndexed { i, res ->
+        Text(stringResource(R.string.pairing_stage_a), style = MaterialTheme.typography.titleSmall)
+        listOf(R.string.pairing_a_1, R.string.pairing_a_2, R.string.pairing_a_3).forEachIndexed { i, res ->
             Text("${i + 1}. " + stringResource(res), style = MaterialTheme.typography.bodyMedium)
         }
+        Text(stringResource(R.string.pairing_a_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.pairing_stage_b), style = MaterialTheme.typography.titleSmall)
+        listOf(R.string.pairing_b_1, R.string.pairing_b_2, R.string.pairing_b_3, R.string.pairing_b_4).forEachIndexed { i, res ->
+            Text("${i + 1}. " + stringResource(res), style = MaterialTheme.typography.bodyMedium)
+        }
+        Text(stringResource(R.string.pairing_b_note), style = MaterialTheme.typography.bodySmall, color = BridgePalette.teal)
     }
 }

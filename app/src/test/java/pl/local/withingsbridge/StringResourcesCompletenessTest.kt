@@ -38,7 +38,8 @@ class StringResourcesCompletenessTest {
 
     @Test fun defaultResourcesContainNoPolishDiacritics() {
         val polish = Regex("[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]")
-        load("values").filterValues { polish.containsMatchIn(it) }.let { assertEquals("Polish text in default values: ${it.keys}", emptyMap<String, String>(), it) }
+        // The bilingual first-run title intentionally names both languages.
+        load("values").filterKeys { it != "lang_screen_title" }.filterValues { polish.containsMatchIn(it) }.let { assertEquals("Polish text in default values: ${it.keys}", emptyMap<String, String>(), it) }
     }
 
     @Test fun localeConfigListsPolishAndEnglish() {
