@@ -11,6 +11,11 @@ Withings Bridge reads stored measurements over Bluetooth Low Energy, keeps the h
 
 > This is an independent project. It is not an official Withings product and is not sponsored, endorsed or supported by Withings. “Withings” is used only to identify compatible hardware. The included app logo is the Withings Bridge logo, not a Withings logo.
 
+## Language / Język
+
+- **English:** This is the primary README. The complete Polish documentation is available in [README.pl.md](README.pl.md).
+- **Polski:** To jest główny plik README w języku angielskim. Pełna polska dokumentacja znajduje się w pliku [README.pl.md](README.pl.md).
+
 ## What it is and what problem it solves
 
 Some Withings scales can be read over Bluetooth Low Energy (BLE) without the Withings cloud, but the official app only talks to the Withings cloud. Withings Bridge is an Android app that talks to a compatible scale directly, stores every stored measurement in a local database on the phone, shows it with history and trends, and can optionally copy approved records to Health Connect. It keeps working for local use without any Withings account, internet connection or telemetry.
