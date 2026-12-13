@@ -277,7 +277,7 @@ object AutoBleController {
 
         // A fresh process cannot query Android's registered PendingIntent scans. Stop the stable token
         // once before reinstalling it; subsequent Activity ON_RESUME calls are no-ops.
-        if (reconcile) runCatching { scanner.stopScan(pendingIntent(app, state.correlationId())) }
+        if (reconcile) stopScanSafely(app)
         val correlationId = UUID.randomUUID().toString()
         state.setCorrelationId(correlationId)
         val environment = AutoBleRuntimeDiagnostics.describe(app)
