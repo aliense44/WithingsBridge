@@ -48,7 +48,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import pl.local.withingsbridge.R
+import pl.local.withingsbridge.data.DiagnosticsRedactor
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -83,38 +89,53 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private enum class Page(val label: String, val icon: BridgeIconKind) {
-    HOME("Start", BridgeIconKind.HOME),
-    HISTORY("Pomiary", BridgeIconKind.HISTORY),
-    ANALYSIS("Analiza", BridgeIconKind.ANALYSIS),
-    PROFILES("Profile", BridgeIconKind.PROFILE),
-    MORE("Więcej", BridgeIconKind.MORE),
+private enum class Tab(val labelRes: Int, val icon: BridgeIconKind) {
+    TODAY(R.string.nav_today, BridgeIconKind.HOME),
+    BODY(R.string.nav_body, BridgeIconKind.BODY),
+    TRENDS(R.string.nav_trends, BridgeIconKind.ANALYSIS),
+    DEVICE(R.string.nav_device, BridgeIconKind.SCALE),
+}
+
+/** Secondary screens reached from Today or Device; Back returns to the tab that opened them. */
+private enum class SubPage(val labelRes: Int) {
+    HISTORY(R.string.sub_history),
+    PROFILES(R.string.sub_profiles),
+    SETTINGS(R.string.sub_settings),
 }
 
 @Composable
 fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
     val context = LocalContext.current
-    val status by viewModel.status.collectAsState()
-    val manualLastSyncAt by viewModel.lastSyncAtMillis.collectAsState()
-    val healthStatus by viewModel.healthStatus.collectAsState()
-    val measurements by viewModel.measurements.collectAsState()
-    val count by viewModel.measurementCount.collectAsState()
-    val pending by viewModel.pendingCount.collectAsState()
-    val exported by viewModel.exportedCount.collectAsState()
-    val exportErrors by viewModel.exportErrorCount.collectAsState()
-    val knownSourceUserIds by viewModel.knownSourceUserIds.collectAsState()
-    val profileMappings by viewModel.profileMappings.collectAsState()
-    val profiles by viewModel.activeProfiles.collectAsState()
-    val allProfiles by viewModel.profiles.collectAsState()
-    val keyMessage by viewModel.keyMessage.collectAsState()
-    val klStatus by viewModel.klStatus.collectAsState()
-    val bleScanDiagnostics by viewModel.bleScanDiagnostics.collectAsState()
-    val autoBle by viewModel.autoBle.collectAsState()
-    val autoExportSettings by viewModel.autoExportSettings.collectAsState()
-    val healthReadback by viewModel.healthReadback.collectAsState()
+    val status by viewModel.status.collectAsStateWithLifecycle()
+    val manualLastSyncAt by viewModel.lastSyncAtMillis.collectAsStateWithLifecycle()
+    val healthStatus by viewModel.healthStatus.collectAsStateWithLifecycle()
+    val measurements by viewModel.measurements.collectAsStateWithLifecycle()
+    val count by viewModel.measurementCount.collectAsStateWithLifecycle()
+    val pending by viewModel.pendingCount.collectAsStateWithLifecycle()
+    val exported by viewModel.exportedCount.collectAsStateWithLifecycle()
+    val exportErrors by viewModel.exportErrorCount.collectAsStateWithLifecycle()
+    val knownSourceUserIds by viewModel.knownSourceUserIds.collectAsStateWithLifecycle()
+    val profileMappings by viewModel.profileMappings.collectAsStateWithLifecycle()
+    val profiles by viewModel.activeProfiles.collectAsStateWithLifecycle()
+    val allProfiles by viewModel.profiles.collectAsStateWithLifecycle()
+    val keyMessage by viewModel.keyMessage.collectAsStateWithLifecycle()
+    val klStatus by viewModel.klStatus.collectAsStateWithLifecycle()
+    val bleScanDiagnostics by viewModel.bleScanDiagnostics.collectAsStateWithLifecycle()
+    val autoBle by viewModel.autoBle.collectAsStateWithLifecycle()
+    val autoExportSettings by viewModel.autoExportSettings.collectAsStateWithLifecycle()
+    val healthReadback by viewModel.healthReadback.collectAsStateWithLifecycle()
     val hasKl = klStatus.usable
-    var page by rememberSaveable { mutableStateOf(Page.HOME) }
-    var keyInput by rememberSaveable { mutableStateOf("") }
+    val syncState by viewModel.syncState.collectAsStateWithLifecycle()
+    var tabName by rememberSaveable { mutableStateOf(Tab.TODAY.name) }
+    var subPageName by rememberSaveable { mutableStateOf<String?>(null) }
+    var profileKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val tab = Tab.valueOf(tabName)
+    val subPage = subPageName?.let { SubPage.valueOf(it) }
+    val selection = ProfileSelectionLogic.resolve(profileKey, profiles)
+    val onSelectProfile: (ProfileSelection) -> Unit = { profileKey = ProfileSelectionLogic.keyOf(it) }
+    val scope = rememberCoroutineScope()
+    // The KL text lives only in plain remember state: never saved instance state, never the ViewModel.
+    var keyInput by remember { mutableStateOf("") }
     var setupCompleted by rememberSaveable { mutableStateOf(SetupWizardStore.isComplete(context) || klStatus.usable) }
     var selectedHistoryRecords by remember { mutableStateOf<List<MeasurementEntity>?>(null) }
     var batteryOptimizationIgnored by remember { mutableStateOf(AutoBleController.batteryOptimizationIgnored(context)) }
@@ -125,7 +146,10 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
     }
     val bluetoothPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         if (result.values.all { it }) viewModel.startSync()
-        else viewModel.reportStatus("Nadaj aplikacji uprawnienie „Urządzenia w pobliżu” w ustawieniach Androida, aby odczytywać wagę.")
+        else {
+            viewModel.reportStatus("Nadaj aplikacji uprawnienie „Urządzenia w pobliżu” w ustawieniach Androida, aby odczytywać wagę.")
+            viewModel.reportSyncFailure(pl.local.withingsbridge.sync.SyncFailure.PERMISSION)
+        }
     }
     val backgroundPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ ->
         val bluetoothGranted = bluetoothPermissions.all { permission ->
@@ -192,7 +216,7 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                 klStatus = klStatus,
                 keyInput = keyInput,
                 keyMessage = keyMessage,
-                status = status,
+                syncState = syncState,
                 healthStatus = healthStatus,
                 autoBle = autoBle,
                 sourceUserIds = knownSourceUserIds,
@@ -216,6 +240,9 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                 onFinish = finishSetup,
             )
         } else {
+            BackHandler(enabled = subPage != null || tab != Tab.TODAY) {
+                if (subPage != null) subPageName = null else tabName = Tab.TODAY.name
+            }
             Scaffold(
                 modifier = Modifier.fillMaxSize()
                     .background(BridgePalette.background)
@@ -223,52 +250,40 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                     .imePadding(),
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 containerColor = MaterialTheme.colorScheme.background,
-                topBar = { BridgeHeader(title = page.label, onMore = { page = Page.MORE }) },
+                topBar = {
+                    BridgeHeader(
+                        title = stringResource(subPage?.labelRes ?: tab.labelRes),
+                        onMore = { subPageName = SubPage.SETTINGS.name },
+                    )
+                },
                 bottomBar = {
                     NavigationBar(
                         containerColor = BridgePalette.backgroundLift,
                         tonalElevation = 0.dp,
                         windowInsets = WindowInsets(0, 0, 0, 0),
                     ) {
-                        Page.entries.forEach { destination ->
+                        Tab.entries.forEach { destination ->
+                            val label = stringResource(destination.labelRes)
                             NavigationBarItem(
-                                selected = page == destination,
-                                onClick = { page = destination },
+                                selected = subPage == null && tab == destination,
+                                onClick = { subPageName = null; tabName = destination.name },
                                 icon = {
                                     BridgeIcon(
                                         destination.icon,
-                                        tint = if (page == destination) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        tint = if (tab == destination) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 },
-                                label = { Text(destination.label) },
+                                label = { Text(label, maxLines = 1) },
                             )
                         }
                     }
                 },
             ) { padding ->
                 Column(Modifier.fillMaxSize().padding(padding)) {
-                    when (page) {
-                        Page.HOME -> HomePage(
-                            status = status,
-                            measurements = measurements,
-                            healthStatus = healthStatus,
-                            count = count,
-                            pending = pending,
-                            klStatus = klStatus,
-                            autoBle = autoBle,
-                            lastSyncAtMillis = listOfNotNull(manualLastSyncAt, autoBle.lastSyncMillis).maxOrNull(),
-                            profiles = profiles,
-                            onSync = requestSync,
-                            onCancel = viewModel::cancelSync,
-                            onHistory = { page = Page.HISTORY },
-                            onProfiles = { page = Page.PROFILES },
-                            onAnalysis = { page = Page.ANALYSIS },
-                            onMore = { page = Page.MORE },
-                            onAutoBleEnabled = setAutoBleEnabled,
-                        )
-                        Page.HISTORY -> HistoryPage(measurements, onSelect = { selectedHistoryRecords = it })
-                        Page.ANALYSIS -> AnalysisPage(measurements, allProfiles)
-                        Page.PROFILES -> ProfilesPage(
+                    val lastSyncAt = listOfNotNull(manualLastSyncAt, autoBle.lastSyncMillis).maxOrNull()
+                    when (subPage) {
+                        SubPage.HISTORY -> HistoryPage(measurements, onSelect = { selectedHistoryRecords = it })
+                        SubPage.PROFILES -> ProfilesPage(
                             sourceUserIds = knownSourceUserIds,
                             mappings = profileMappings,
                             profiles = profiles,
@@ -280,7 +295,7 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                             onProfileAutoExport = viewModel::setProfileAutoExport,
                             onArchiveProfile = viewModel::archiveProfile,
                         )
-                        Page.MORE -> SettingsPage(
+                        SubPage.SETTINGS -> SettingsPage(
                             klStatus = klStatus,
                             keyMessage = keyMessage,
                             keyInput = keyInput,
@@ -320,11 +335,46 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                                 }
                             },
                             onCopyDiagnostics = {
-                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                clipboard.setPrimaryClip(ClipData.newPlainText("Withings Bridge — diagnostyka", viewModel.diagnosticsText()))
-                                viewModel.reportStatus("Skopiowano dziennik diagnostyczny bez klucza KL.")
+                                // Reading the persisted log is disk I/O: do it off the main thread.
+                                scope.launch {
+                                    val text = viewModel.diagnosticsText()
+                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    clipboard.setPrimaryClip(ClipData.newPlainText("Withings Bridge — diagnostyka", text))
+                                    viewModel.reportStatus("Skopiowano dziennik diagnostyczny bez klucza KL i pełnych adresów BT.")
+                                }
                             },
                         )
+                        null -> when (tab) {
+                            Tab.TODAY -> TodayPage(
+                                measurements = measurements,
+                                profiles = profiles,
+                                selection = selection,
+                                onSelectProfile = onSelectProfile,
+                                syncState = syncState,
+                                klStatus = klStatus,
+                                lastSyncAtMillis = lastSyncAt,
+                                pendingExport = pending,
+                                onSync = requestSync,
+                                onCancel = viewModel::cancelSync,
+                                onHistory = { subPageName = SubPage.HISTORY.name },
+                                onTrends = { tabName = Tab.TRENDS.name },
+                            )
+                            Tab.BODY -> BodyPage(measurements, profiles, selection, onSelectProfile)
+                            Tab.TRENDS -> TrendsPage(measurements, profiles, selection, onSelectProfile)
+                            Tab.DEVICE -> DevicePage(
+                                syncState = syncState,
+                                klStatus = klStatus,
+                                lastSyncAtMillis = lastSyncAt,
+                                autoBle = autoBle,
+                                healthStatus = healthStatus,
+                                pendingExport = pending,
+                                onSync = requestSync,
+                                onCancel = viewModel::cancelSync,
+                                onAutoBleEnabled = setAutoBleEnabled,
+                                onProfiles = { subPageName = SubPage.PROFILES.name },
+                                onSettings = { subPageName = SubPage.SETTINGS.name },
+                            )
+                        }
                     }
                 }
             }
@@ -734,14 +784,11 @@ private fun SettingsPage(
                     OutlinedButton(onClick = onRemoveKey, modifier = Modifier.fillMaxWidth()) { Text("Usuń klucz") }
                 } else {
                     Text(klStatus.userMessage())
-                    OutlinedTextField(
+                    SecureKlTextField(
                         value = keyInput,
                         onValueChange = onKeyInput,
+                        label = "Dokładnie 32 znaki ASCII",
                         modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Dokładnie 32 znaki ASCII") },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
                     )
                     PrimaryButton("Zapisz klucz", onSaveKey, Modifier.fillMaxWidth(), enabled = KlInput.isValid(keyInput))
                     if (hasKl) OutlinedButton(onClick = onRemoveKey, modifier = Modifier.fillMaxWidth()) { Text("Usuń zapisany klucz") }
@@ -865,7 +912,7 @@ private fun SettingsPage(
                         Text(
                             buildString {
                                 append(device.name ?: "(brak nazwy)")
-                                append(" • ").append(device.address)
+                                append(" • ").append(DiagnosticsRedactor.redactAddress(device.address))
                                 append(" • ").append(device.addressType)
                                 append(" • ").append(device.rssi).append(" dBm")
                                 append(" • ").append(device.kind.name)
@@ -918,7 +965,7 @@ private fun SettingsPage(
     }
 }
 
-private fun formatDate(epochMillis: Long): String = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", Locale.forLanguageTag("pl-PL"))
+private fun formatDate(epochMillis: Long): String = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", Locale.getDefault())
     .withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(epochMillis))
 
 private fun profileLabel(record: MeasurementEntity): String = when {

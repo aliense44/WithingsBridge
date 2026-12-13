@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import pl.local.withingsbridge.security.KlInput
 import pl.local.withingsbridge.R
 import pl.local.withingsbridge.ble.AutoBleSnapshot
@@ -80,7 +81,7 @@ internal fun SetupWizardScreen(
     klStatus: KlStoreStatus,
     keyInput: String,
     keyMessage: String?,
-    status: String,
+    syncState: pl.local.withingsbridge.sync.SyncUiState,
     healthStatus: String,
     autoBle: AutoBleSnapshot,
     sourceUserIds: List<Long>,
@@ -133,14 +134,11 @@ internal fun SetupWizardScreen(
                             Text("Sekret pozostaje zaszyfrowany i nie jest ponownie wyświetlany.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             SecondaryButton("Zmień klucz KL", onClick = { editingKl = true; onKeyInput("") }, modifier = Modifier.fillMaxWidth())
                         } else {
-                            OutlinedTextField(
+                            SecureKlTextField(
                                 value = keyInput,
                                 onValueChange = onKeyInput,
+                                label = "Dokładnie 32 znaki ASCII",
                                 modifier = Modifier.fillMaxWidth(),
-                                label = { Text("Dokładnie 32 znaki ASCII") },
-                                singleLine = true,
-                                visualTransformation = PasswordVisualTransformation(),
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
                             )
                             val validKey = remember(keyInput) {
                                 KlInput.isValid(keyInput)
@@ -156,9 +154,11 @@ internal fun SetupWizardScreen(
                     2 -> {
                         Text("Dodaj wagę", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                         Text("Zweryfikowany adapter: ${pl.local.withingsbridge.devices.Wbs13ScaleAdapter.descriptor.displayName} (${pl.local.withingsbridge.devices.Wbs13ScaleAdapter.descriptor.model}) · BLE GATT · WPP.")
-                        Text("Włącz Bluetooth i nadaj uprawnienie „Urządzenia w pobliżu”. Sparuj wagę w systemowym oknie Androida, jeśli się pojawi.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.wizard_pairing_note), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        PairingHelpCard()
                         Button(onClick = onSync, enabled = klStatus.usable, modifier = Modifier.fillMaxWidth()) { Text("Wykryj i sprawdź połączenie") }
-                        Text(status, style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(syncState.phase.labelRes()), style = MaterialTheme.typography.titleSmall)
+                        syncState.failure.messageRes()?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                         Text("Pominięcie tego kroku nie blokuje lokalnej historii ani późniejszego skanowania.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     3 -> {

@@ -40,18 +40,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 internal object BridgePalette {
-    val background = Color(0xFF061827)
-    val backgroundLift = Color(0xFF0A2031)
-    val surface = Color(0xFF0D2639)
-    val surfaceRaised = Color(0xFF123047)
+    val background = Color(0xFF050E1A)
+    val backgroundLift = Color(0xFF071A2B)
+    val surface = Color(0xFF08243A)
+    val surfaceRaised = Color(0xFF0C3150)
     val surfaceHighlight = Color(0xFF163A51)
     val outline = Color(0xFF28516A)
     val text = Color(0xFFF3F8FC)
     val textSecondary = Color(0xFFA9BBC9)
-    val cyan = Color(0xFF54D9EA)
-    val cyanBright = Color(0xFF6DE8F2)
-    val blue = Color(0xFF438BFF)
-    val teal = Color(0xFF38D6BC)
+    val cyan = Color(0xFF27E6FF)
+    val cyanBright = Color(0xFF6DF0FF)
+    val blue = Color(0xFF3487FF)
+    val teal = Color(0xFF19D4C1)
     val green = Color(0xFF52D6A3)
     val error = Color(0xFFFF9E9E)
 }
@@ -103,9 +103,12 @@ internal fun BridgeTheme(content: @Composable () -> Unit) {
             onError = Color(0xFF410002),
         ),
         typography = Typography().copy(
-            headlineLarge = Typography().headlineLarge.copy(fontWeight = FontWeight.SemiBold),
-            headlineMedium = Typography().headlineMedium.copy(fontWeight = FontWeight.SemiBold),
-            titleLarge = Typography().titleLarge.copy(fontWeight = FontWeight.SemiBold),
+            displayMedium = Typography().displayMedium.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+            headlineLarge = Typography().headlineLarge.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+            headlineMedium = Typography().headlineMedium.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+            titleLarge = Typography().titleLarge.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+            bodySmall = Typography().bodySmall.copy(fontFeatureSettings = "tnum"),
+            labelSmall = Typography().labelSmall.copy(fontFeatureSettings = "tnum"),
             titleMedium = Typography().titleMedium.copy(fontWeight = FontWeight.SemiBold),
             labelLarge = Typography().labelLarge.copy(fontWeight = FontWeight.SemiBold),
         ),
@@ -182,6 +185,7 @@ internal fun DeviceCard(
     modifier: Modifier = Modifier,
     syncLabel: String = "Synchronizuj teraz",
     syncEnabled: Boolean = true,
+    positive: Boolean = false,
 ) {
     BridgeCard(modifier, featured = true) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -189,7 +193,7 @@ internal fun DeviceCard(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Waga", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(model, style = MaterialTheme.typography.titleLarge)
-                StatusBadge(status, positive = status.contains("gotow", ignoreCase = true) || status.contains("działa", ignoreCase = true))
+                StatusBadge(status, positive = positive)
             }
         }
         Text("Ostatnia synchronizacja · $lastSync", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -280,7 +284,7 @@ internal fun SecondaryButton(label: String, onClick: () -> Unit, modifier: Modif
     }
 }
 
-internal enum class BridgeIconKind { HOME, HISTORY, ANALYSIS, PROFILE, MORE, SETTINGS }
+internal enum class BridgeIconKind { HOME, HISTORY, ANALYSIS, PROFILE, MORE, SETTINGS, BODY, SCALE }
 
 @Composable
 internal fun BridgeIcon(kind: BridgeIconKind, modifier: Modifier = Modifier, tint: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
@@ -311,6 +315,15 @@ internal fun BridgeIcon(kind: BridgeIconKind, modifier: Modifier = Modifier, tin
                 val path = Path().apply { moveTo(size.width * .18f, size.height * .88f); cubicTo(size.width * .18f, size.height * .63f, size.width * .82f, size.height * .63f, size.width * .82f, size.height * .88f) }
                 drawPath(path, tint, style = stroke)
             }
+            BridgeIconKind.BODY -> {
+                drawCircle(tint, size.minDimension * .11f, Offset(size.width * .5f, size.height * .18f), style = stroke)
+                line(.5f to .32f, .5f to .62f); line(.28f to .42f, .72f to .42f)
+                line(.5f to .62f, .34f to .90f); line(.5f to .62f, .66f to .90f)
+            }
+            BridgeIconKind.SCALE -> {
+                drawRoundRect(tint, Offset(size.width * .12f, size.height * .14f), androidx.compose.ui.geometry.Size(size.width * .76f, size.height * .72f), androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()), style = stroke)
+                line(.32f to .42f, .50f to .58f, .68f to .42f)
+            }
             BridgeIconKind.MORE -> listOf(.25f, .5f, .75f).forEach { drawCircle(tint, size.minDimension * .075f, Offset(size.width * .5f, size.height * it)) }
             BridgeIconKind.SETTINGS -> {
                 drawCircle(tint, size.minDimension * .27f, Offset(size.width * .5f, size.height * .5f), style = stroke)
@@ -335,5 +348,14 @@ private fun ScaleGlyph(modifier: Modifier = Modifier) {
         drawRoundRect(BridgePalette.cyan.copy(alpha = .85f), Offset(size.width * .18f, size.height * .16f), androidx.compose.ui.geometry.Size(size.width * .64f, size.height * .68f), androidx.compose.ui.geometry.CornerRadius(9.dp.toPx()), style = Stroke(1.6.dp.toPx()))
         drawRoundRect(BridgePalette.cyan, Offset(cx - 8.dp.toPx(), size.height * .28f), androidx.compose.ui.geometry.Size(16.dp.toPx(), 5.dp.toPx()), androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()))
         drawLine(BridgePalette.teal.copy(alpha = .8f), Offset(size.width * .30f, size.height * .67f), Offset(size.width * .70f, size.height * .67f), 1.dp.toPx(), cap = StrokeCap.Round)
+    }
+}
+
+/** True when the user has disabled system animations (animator duration scale 0). Animations should then be skipped. */
+@Composable
+internal fun rememberAnimationsEnabled(): Boolean {
+    val resolver = androidx.compose.ui.platform.LocalContext.current.contentResolver
+    return androidx.compose.runtime.remember(resolver) {
+        android.provider.Settings.Global.getFloat(resolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
     }
 }
