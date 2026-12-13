@@ -105,4 +105,70 @@
     <string name="metric_muscle">Muscle mass</string>
     <string name="trend_range_label">Range</string>
     <string name="trend_axis_date">Date</string>
+    <string name="nav_history">History</string>
+    <string name="unit_kcal_per_day">kcal/day</string>
+    <string name="unit_years">yr</string>
+    <string name="metric_visceral_fat">Visceral fat</string>
+    <string name="metric_vascular_age">Vascular age</string>
+    <string name="metric_metabolic_age">Metabolic age</string>
+    <string name="export_status_exported">exported</string>
+    <string name="export_status_pending">waiting for export</string>
+    <string name="export_status_no_consent">no export consent</string>
+    <string name="export_status_unassigned">not assigned to a profile</string>
+    <string name="export_status_unsupported">no exportable values</string>
+    <string name="export_status_skipped">skipped automatically (can be exported manually)</string>
+    <string name="export_status_error">export failed</string>
+    <string name="history_empty_title">No measurements yet</string>
+    <string name="history_empty_body">Saved readings appear here after a sync.</string>
+    <string name="history_filter_all">All</string>
+    <string name="history_filter_unassigned">Unassigned</string>
+    <string name="history_filter_assigned">Assigned</string>
+    <string name="history_filter_all_profiles">All profiles</string>
+    <string name="history_filter_cd">Filter measurements by assignment</string>
+    <string name="history_filter_profile_cd">Filter measurements by profile</string>
+    <string name="history_none_in_filter">No measurements in this category.</string>
+    <string name="history_estimated_time">approximate time</string>
+    <string name="history_no_weight">No weight</string>
+    <string name="history_combined" formatted="true">One weigh-in · %1$d WPP source records</string>
+    <string name="history_open_cd">Open measurement details</string>
+    <string name="detail_title">Measurement details</string>
+    <string name="detail_weigh_in_title">Weigh-in details</string>
+    <string name="detail_back">Back to history</string>
+    <string name="detail_profile">Profile</string>
+    <string name="detail_values">Values</string>
+    <string name="detail_no_values">This record contains no displayable values.</string>
+    <string name="detail_source_scale">From the scale</string>
+    <string name="detail_source_calculated">Calculated by the app</string>
+    <string name="detail_health_connect">Health Connect export</string>
+    <string name="detail_status">Status</string>
+    <string name="detail_source_n" formatted="true">Source record %1$d</string>
+    <string name="detail_guest_note">WPP marks this measurement as ambiguous (attribution=1). It stays on this phone and is never exported to Health Connect.</string>
+    <string name="detail_assign_title" formatted="true">Profile assignment for %1$d record(s)</string>
+    <string name="detail_profile_name">Profile name</string>
+    <string name="detail_no_export_types">This record has no types supported by Health Connect.</string>
+    <string name="detail_export_consent_covers" formatted="true">Explicit consent will cover: %1$s.</string>
+    <string name="detail_partial_consent">Consent is currently set for only some source records. Saving without changing the box keeps those consents separate.</string>
+    <string name="detail_allow_export">Allow export of the listed values</string>
+    <string name="detail_save_assignment">Save assignment</string>
+    <string name="detail_source_records">WPP source records</string>
+    <string name="detail_source_count" formatted="true">This weigh-in is made of %1$d WPP source records.</string>
+    <string name="detail_source_single">One WPP source record.</string>
+    <string name="detail_show_wpp">Show WPP diagnostics</string>
+    <string name="detail_hide_wpp">Hide WPP diagnostics</string>
+    <string name="detail_wpp_source" formatted="true">WPP source %1$d · UID=%2$s; userIdCnt=%3$s; users=%4$s; sourceUserId=%5$s; algo=%6$s</string>
+    <string name="detail_wpp_raw" formatted="true">WPP types and values: %1$s</string>
+    <string name="value_none">—</string>
+    <string name="profile_label_wpp_map" formatted="true">Profile: %1$s (WPP mapping)</string>
+    <string name="profile_label_manual" formatted="true">Profile: %1$s (manual)</string>
+    <string name="profile_label_guest">WPP attribution=1 — profile not confirmed</string>
+    <string name="profile_label_wpp_unassigned" formatted="true">WPP ID %1$s — unassigned</string>
+    <string name="profile_label_ambiguous">Ambiguous WPP ID — unassigned</string>
+    <string name="profile_label_none">Unassigned — no unambiguous WPP ID</string>
+    <string name="export_type_weight">body weight</string>
+    <string name="export_type_body_fat">body fat percentage</string>
+    <string name="export_type_lean">lean body mass</string>
+    <string name="export_type_bone">bone mass</string>
+    <string name="export_type_water">body water mass</string>
+    <string name="export_type_heart_rate">heart rate</string>
+    <string name="export_type_bmr">BMR</string>
 </resources>

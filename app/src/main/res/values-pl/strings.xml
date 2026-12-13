@@ -105,4 +105,70 @@
     <string name="metric_muscle">Masa mięśniowa</string>
     <string name="trend_range_label">Zakres</string>
     <string name="trend_axis_date">Data</string>
+    <string name="nav_history">Historia</string>
+    <string name="unit_kcal_per_day">kcal/dzień</string>
+    <string name="unit_years">lat</string>
+    <string name="metric_visceral_fat">Tłuszcz trzewny</string>
+    <string name="metric_vascular_age">Wiek naczyniowy</string>
+    <string name="metric_metabolic_age">Wiek metaboliczny</string>
+    <string name="export_status_exported">wyeksportowano</string>
+    <string name="export_status_pending">oczekuje na eksport</string>
+    <string name="export_status_no_consent">brak zgody na eksport</string>
+    <string name="export_status_unassigned">nieprzypisany do profilu</string>
+    <string name="export_status_unsupported">brak wartości do eksportu</string>
+    <string name="export_status_skipped">pominięto automatycznie (można wyeksportować ręcznie)</string>
+    <string name="export_status_error">błąd eksportu</string>
+    <string name="history_empty_title">Brak pomiarów</string>
+    <string name="history_empty_body">Zapisane odczyty pojawią się tutaj po synchronizacji.</string>
+    <string name="history_filter_all">Wszystkie</string>
+    <string name="history_filter_unassigned">Nieprzypisane</string>
+    <string name="history_filter_assigned">Przypisane</string>
+    <string name="history_filter_all_profiles">Wszystkie profile</string>
+    <string name="history_filter_cd">Filtruj pomiary według przypisania</string>
+    <string name="history_filter_profile_cd">Filtruj pomiary według profilu</string>
+    <string name="history_none_in_filter">Brak pomiarów w tej kategorii.</string>
+    <string name="history_estimated_time">czas przybliżony</string>
+    <string name="history_no_weight">Brak masy</string>
+    <string name="history_combined" formatted="true">Jedno ważenie · rekordów źródłowych WPP: %1$d</string>
+    <string name="history_open_cd">Otwórz szczegóły pomiaru</string>
+    <string name="detail_title">Szczegóły pomiaru</string>
+    <string name="detail_weigh_in_title">Szczegóły ważenia</string>
+    <string name="detail_back">Wróć do historii</string>
+    <string name="detail_profile">Profil</string>
+    <string name="detail_values">Wartości</string>
+    <string name="detail_no_values">Ten rekord nie zawiera wartości do wyświetlenia.</string>
+    <string name="detail_source_scale">Z wagi</string>
+    <string name="detail_source_calculated">Obliczone przez aplikację</string>
+    <string name="detail_health_connect">Eksport do Health Connect</string>
+    <string name="detail_status">Status</string>
+    <string name="detail_source_n" formatted="true">Rekord źródłowy %1$d</string>
+    <string name="detail_guest_note">WPP oznacza ten pomiar jako niejednoznaczny (attribution=1). Pozostaje lokalnie i nie jest eksportowany do Health Connect.</string>
+    <string name="detail_assign_title" formatted="true">Przypisanie profilu dla rekordów: %1$d</string>
+    <string name="detail_profile_name">Nazwa profilu</string>
+    <string name="detail_no_export_types">Ten pomiar nie zawiera typów obsługiwanych przez Health Connect.</string>
+    <string name="detail_export_consent_covers" formatted="true">Jawna zgoda obejmie: %1$s.</string>
+    <string name="detail_partial_consent">Zgoda jest obecnie ustawiona tylko dla części źródeł. Zapis bez zmiany pola zachowa te zgody osobno.</string>
+    <string name="detail_allow_export">Zezwól na eksport wymienionych wartości</string>
+    <string name="detail_save_assignment">Zapisz przypisanie</string>
+    <string name="detail_source_records">Rekordy źródłowe WPP</string>
+    <string name="detail_source_count" formatted="true">To ważenie składa się z rekordów źródłowych WPP: %1$d.</string>
+    <string name="detail_source_single">Jeden rekord źródłowy WPP.</string>
+    <string name="detail_show_wpp">Pokaż diagnostykę WPP</string>
+    <string name="detail_hide_wpp">Ukryj diagnostykę WPP</string>
+    <string name="detail_wpp_source" formatted="true">Źródło WPP %1$d · UID=%2$s; userIdCnt=%3$s; users=%4$s; sourceUserId=%5$s; algo=%6$s</string>
+    <string name="detail_wpp_raw" formatted="true">Typy i wartości WPP: %1$s</string>
+    <string name="value_none">—</string>
+    <string name="profile_label_wpp_map" formatted="true">Profil: %1$s (mapowanie WPP)</string>
+    <string name="profile_label_manual" formatted="true">Profil: %1$s (ręcznie)</string>
+    <string name="profile_label_guest">WPP attribution=1 — profil niepotwierdzony</string>
+    <string name="profile_label_wpp_unassigned" formatted="true">WPP ID %1$s — nieprzypisany</string>
+    <string name="profile_label_ambiguous">Niejednoznaczne ID WPP — nieprzypisany</string>
+    <string name="profile_label_none">Nieprzypisany — brak jednoznacznego ID WPP</string>
+    <string name="export_type_weight">masa ciała</string>
+    <string name="export_type_body_fat">procent tkanki tłuszczowej</string>
+    <string name="export_type_lean">masa beztłuszczowa</string>
+    <string name="export_type_bone">masa kostna</string>
+    <string name="export_type_water">masa wody</string>
+    <string name="export_type_heart_rate">tętno</string>
+    <string name="export_type_bmr">BMR</string>
 </resources>

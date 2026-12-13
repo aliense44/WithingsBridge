@@ -1,5 +1,7 @@
 package pl.local.withingsbridge.ui
 
+import androidx.annotation.StringRes
+import pl.local.withingsbridge.R
 import pl.local.withingsbridge.data.HealthMetric
 import pl.local.withingsbridge.data.MeasurementEntity
 import pl.local.withingsbridge.data.MeasurementMapper
@@ -16,19 +18,20 @@ internal object HealthExportTypes {
     fun metrics(records: List<MeasurementEntity>): Set<HealthMetric> =
         exportableRecords(records).flatMapTo(linkedSetOf()) { MeasurementMapper.healthConnectMetrics(it) }
 
-    /** Labels in [HealthMetric] declaration order, without duplicates. */
-    fun labels(records: List<MeasurementEntity>): List<String> {
+    /** String resources in [HealthMetric] declaration order, without duplicates. */
+    fun labelRes(records: List<MeasurementEntity>): List<Int> {
         val present = metrics(records)
-        return HealthMetric.values().filter { it in present }.map(::label)
+        return HealthMetric.values().filter { it in present }.map(::labelRes)
     }
 
-    fun label(metric: HealthMetric): String = when (metric) {
-        HealthMetric.WEIGHT -> "masa ciała"
-        HealthMetric.BODY_FAT_PERCENT -> "procent tkanki tłuszczowej"
-        HealthMetric.LEAN_MASS -> "masa beztłuszczowa"
-        HealthMetric.BONE_MASS -> "masa kostna"
-        HealthMetric.WATER_MASS -> "masa wody"
-        HealthMetric.HEART_RATE -> "tętno"
-        HealthMetric.BASAL_METABOLIC_RATE -> "BMR"
+    @StringRes
+    fun labelRes(metric: HealthMetric): Int = when (metric) {
+        HealthMetric.WEIGHT -> R.string.export_type_weight
+        HealthMetric.BODY_FAT_PERCENT -> R.string.export_type_body_fat
+        HealthMetric.LEAN_MASS -> R.string.export_type_lean
+        HealthMetric.BONE_MASS -> R.string.export_type_bone
+        HealthMetric.WATER_MASS -> R.string.export_type_water
+        HealthMetric.HEART_RATE -> R.string.export_type_heart_rate
+        HealthMetric.BASAL_METABOLIC_RATE -> R.string.export_type_bmr
     }
 }

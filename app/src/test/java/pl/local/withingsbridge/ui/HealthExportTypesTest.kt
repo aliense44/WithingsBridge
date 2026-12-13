@@ -3,6 +3,7 @@ package pl.local.withingsbridge.ui
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import pl.local.withingsbridge.R
 import pl.local.withingsbridge.ble.WppMeasurement
 import pl.local.withingsbridge.ble.WppValue
 import pl.local.withingsbridge.data.HealthMetric
@@ -19,14 +20,14 @@ class HealthExportTypesTest {
     @Test
     fun directValuesAreListed() {
         assertEquals(
-            listOf("masa ciała", "procent tkanki tłuszczowej", "masa beztłuszczowa"),
-            HealthExportTypes.labels(listOf(entity(values = direct))),
+            listOf(R.string.export_type_weight, R.string.export_type_body_fat, R.string.export_type_lean),
+            HealthExportTypes.labelRes(listOf(entity(values = direct))),
         )
     }
 
     @Test
     fun derivedBodyFatAndLeanMassAreNotListed() {
-        assertEquals(listOf("masa ciała"), HealthExportTypes.labels(listOf(entity(values = derived))))
+        assertEquals(listOf(R.string.export_type_weight), HealthExportTypes.labelRes(listOf(entity(values = derived))))
     }
 
     @Test
@@ -40,14 +41,14 @@ class HealthExportTypesTest {
     fun guestRecordsAreExcluded() {
         val guest = entity(values = direct).copy(guest = true)
         assertTrue(HealthExportTypes.exportableRecords(listOf(guest)).isEmpty())
-        assertTrue(HealthExportTypes.labels(listOf(guest)).isEmpty())
+        assertTrue(HealthExportTypes.labelRes(listOf(guest)).isEmpty())
     }
 
     @Test
     fun timestampEstimatedRecordsAreExcluded() {
         val estimated = entity(timestamp = null, values = direct)
         assertTrue(estimated.timestampEstimated)
-        assertTrue(HealthExportTypes.labels(listOf(estimated)).isEmpty())
+        assertTrue(HealthExportTypes.labelRes(listOf(estimated)).isEmpty())
     }
 
     @Test

@@ -124,3 +124,13 @@ internal fun formatDateLocal(epochMillis: Long): String = DateTimeFormatter
     .withLocale(Locale.getDefault())
     .withZone(ZoneId.systemDefault())
     .format(Instant.ofEpochMilli(epochMillis))
+
+/** Long date plus short time in the app language, e.g. "13 grudnia 2026, 19:22" / "December 13, 2026, 7:22 PM". */
+internal fun formatHistoryDateTime(epochMillis: Long): String {
+    val zone = ZoneId.systemDefault()
+    val locale = Locale.getDefault()
+    val instant = Instant.ofEpochMilli(epochMillis)
+    val date = DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale).withZone(zone).format(instant)
+    val time = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).withZone(zone).format(instant)
+    return "$date, $time"
+}

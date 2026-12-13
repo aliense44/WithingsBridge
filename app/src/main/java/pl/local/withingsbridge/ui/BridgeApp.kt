@@ -92,13 +92,13 @@ import java.util.Locale
 private enum class Tab(val labelRes: Int, val icon: BridgeIconKind) {
     TODAY(R.string.nav_today, BridgeIconKind.HOME),
     BODY(R.string.nav_body, BridgeIconKind.BODY),
+    HISTORY(R.string.nav_history, BridgeIconKind.HISTORY),
     TRENDS(R.string.nav_trends, BridgeIconKind.ANALYSIS),
     DEVICE(R.string.nav_device, BridgeIconKind.SCALE),
 }
 
 /** Secondary screens reached from Today or Device; Back returns to the tab that opened them. */
 private enum class SubPage(val labelRes: Int) {
-    HISTORY(R.string.sub_history),
     PROFILES(R.string.sub_profiles),
     SETTINGS(R.string.sub_settings),
 }
@@ -137,7 +137,7 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
     // The KL text lives only in plain remember state: never saved instance state, never the ViewModel.
     var keyInput by remember { mutableStateOf("") }
     var setupCompleted by rememberSaveable { mutableStateOf(SetupWizardStore.isComplete(context) || klStatus.usable) }
-    var selectedHistoryRecords by remember { mutableStateOf<List<MeasurementEntity>?>(null) }
+    var openGroupKey by rememberSaveable { mutableStateOf<String?>(null) }
     var batteryOptimizationIgnored by remember { mutableStateOf(AutoBleController.batteryOptimizationIgnored(context)) }
     val lifecycleOwner = LocalLifecycleOwner.current
     val bluetoothPermissions = remember {
@@ -240,8 +240,12 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                 onFinish = finishSetup,
             )
         } else {
-            BackHandler(enabled = subPage != null || tab != Tab.TODAY) {
-                if (subPage != null) subPageName = null else tabName = Tab.TODAY.name
+            BackHandler(enabled = subPage != null || tab != Tab.TODAY || openGroupKey != null) {
+                when {
+                    subPage != null -> subPageName = null
+                    tab == Tab.HISTORY && openGroupKey != null -> openGroupKey = null
+                    else -> tabName = Tab.TODAY.name
+                }
             }
             Scaffold(
                 modifier = Modifier.fillMaxSize()
@@ -266,7 +270,7 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                             val label = stringResource(destination.labelRes)
                             NavigationBarItem(
                                 selected = subPage == null && tab == destination,
-                                onClick = { subPageName = null; tabName = destination.name },
+                                onClick = { subPageName = null; if (destination != Tab.HISTORY) openGroupKey = null; tabName = destination.name },
                                 icon = {
                                     BridgeIcon(
                                         destination.icon,
@@ -282,7 +286,6 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                 Column(Modifier.fillMaxSize().padding(padding)) {
                     val lastSyncAt = listOfNotNull(manualLastSyncAt, autoBle.lastSyncMillis).maxOrNull()
                     when (subPage) {
-                        SubPage.HISTORY -> HistoryPage(measurements, onSelect = { selectedHistoryRecords = it })
                         SubPage.PROFILES -> ProfilesPage(
                             sourceUserIds = knownSourceUserIds,
                             mappings = profileMappings,
@@ -356,10 +359,24 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                                 pendingExport = pending,
                                 onSync = requestSync,
                                 onCancel = viewModel::cancelSync,
-                                onHistory = { subPageName = SubPage.HISTORY.name },
+                                onHistory = { tabName = Tab.HISTORY.name; openGroupKey = null },
                                 onTrends = { tabName = Tab.TRENDS.name },
                             )
                             Tab.BODY -> BodyPage(measurements, profiles, selection, onSelectProfile)
+                            Tab.HISTORY -> {
+                                val groups = remember(measurements) { MeasurementHistoryGrouper.group(measurements) }
+                                val openGroup = HistoryLogic.find(groups, openGroupKey)
+                                if (openGroup != null) {
+                                    MeasurementDetailPage(
+                                        group = openGroup,
+                                        profiles = allProfiles,
+                                        onBack = { openGroupKey = null },
+                                        onAssign = { groupRecords, name, export -> viewModel.assignProfiles(groupRecords, name, export) },
+                                    )
+                                } else {
+                                    HistoryPage(measurements, profiles) { openGroupKey = it.key }
+                                }
+                            }
                             Tab.TRENDS -> TrendsPage(measurements, profiles, selection, onSelectProfile)
                             Tab.DEVICE -> DevicePage(
                                 syncState = syncState,
@@ -379,178 +396,7 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                 }
             }
         }
-        selectedHistoryRecords?.let { records ->
-            MeasurementGroupDialog(
-                records = records,
-                onDismiss = { selectedHistoryRecords = null },
-                onAssign = { groupRecords, name, export -> viewModel.assignProfiles(groupRecords, name, export) },
-            )
-        }
     }
-}
-
-@Composable
-private fun HistoryPage(measurements: List<MeasurementEntity>, onSelect: (List<MeasurementEntity>) -> Unit) {
-    if (measurements.isEmpty()) {
-        Column(Modifier.fillMaxSize().padding(BridgeSpacing.page), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-            BridgeCard(featured = true) {
-                Text("Historia pomiarów", style = MaterialTheme.typography.headlineSmall)
-                Text("Zapisane odczyty pojawią się tutaj po synchronizacji.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        return
-    }
-    var filter by remember { mutableStateOf(0) }
-    val groups = remember(measurements) { MeasurementHistoryGrouper.group(measurements) }
-    val visible = groups.filter { group ->
-        val assigned = !group.primary.manualProfile.isNullOrBlank()
-        when (filter) {
-            1 -> !assigned
-            2 -> assigned
-            else -> true
-        }
-    }
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilterChip(selected = filter == 0, onClick = { filter = 0 }, label = { Text("Wszystkie") })
-            FilterChip(selected = filter == 1, onClick = { filter = 1 }, label = { Text("Do przypisania") })
-            FilterChip(selected = filter == 2, onClick = { filter = 2 }, label = { Text("Przypisane") })
-        }
-        if (visible.isEmpty()) {
-            Text("Brak pomiarów w tej kategorii.", modifier = Modifier.padding(vertical = 20.dp))
-        }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            items(visible, key = { it.key }) { group ->
-                val primary = group.primary
-                val value = primary.weightKg?.let { "${number(it)} kg" }
-                    ?: primary.heartRateBpm?.let { "${number(it)} bpm" } ?: "Brak masy"
-                val extraMetrics = historyMetrics(group.records)
-                    .filterNot { it.first == "Masa ciała" }
-                    .joinToString(" · ") { (label, amount) -> "$label: $amount" }
-                val details = buildList {
-                    if (extraMetrics.isNotBlank()) add(extraMetrics)
-                    add("Health Connect: ${historyExportStatus(group)}")
-                    if (group.isCombinedWeighIn) add("Jedno ważenie · ${group.records.size} rekordy źródłowe WPP")
-                    add(if (group.records.size > 1) "Dotknij, aby zobaczyć ${group.records.size} źródła" else "Dotknij, aby zobaczyć szczegóły")
-                }.joinToString("\n")
-                MeasurementRow(
-                    title = formatDate(group.measuredAtMillis),
-                    subtitle = profileLabel(primary) + if (primary.timestampEstimated) " · czas przybliżony" else "",
-                    value = value,
-                    detail = details,
-                    onClick = { onSelect(group.records) },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun MeasurementGroupDialog(
-    records: List<MeasurementEntity>,
-    onDismiss: () -> Unit,
-    onAssign: (List<MeasurementEntity>, String?, Boolean?) -> Unit,
-) {
-    val group = remember(records) { MeasurementHistoryGroup(records) }
-    val primary = group.primary
-    val groupKey = group.key
-    var profile by remember(groupKey, primary.manualProfile) { mutableStateOf(primary.manualProfile.orEmpty()) }
-    val exportableRecords = HealthExportTypes.exportableRecords(records)
-    var exportApprovalChoice by remember(groupKey) { mutableStateOf<Boolean?>(null) }
-    val initiallyAllApproved = exportableRecords.isNotEmpty() && exportableRecords.all { it.exportApproved }
-    val exportApproved = exportApprovalChoice ?: initiallyAllApproved
-    var showWppDetails by remember(groupKey) { mutableStateOf(false) }
-    val exportTypes = HealthExportTypes.labels(exportableRecords)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (group.isCombinedWeighIn) "Szczegóły ważenia" else "Szczegóły pomiaru") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text(formatDate(group.measuredAtMillis) + if (records.any { it.timestampEstimated }) " (czas przybliżony)" else "")
-                Text(profileLabel(primary))
-                if (records.any { it.guest }) Text("WPP oznacza ten pomiar jako niejednoznaczny (attribution=1). Pozostaje lokalnie i nie jest eksportowany do Health Connect.")
-                historyMetrics(records).forEach { (label, value) -> MetricLine(label, value) }
-                records.forEach { record ->
-                    Text("Status eksportu źródła: ${exportStatusLabel(record.exportStatus)}", style = MaterialTheme.typography.bodySmall)
-                    if (!record.exportError.isNullOrBlank()) Text(record.exportError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
-                androidx.compose.material3.HorizontalDivider()
-                Text("Przypisanie profilu dla ${records.size} rekordu(ów)", fontWeight = FontWeight.SemiBold)
-                OutlinedTextField(profile, { profile = it }, label = { Text("Nazwa profilu") }, singleLine = true)
-                Text(
-                    if (exportTypes.isEmpty()) "Ta karta nie zawiera obsługiwanych typów Health Connect."
-                    else "Jawna zgoda obejmie: ${exportTypes.joinToString() }.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                if (exportableRecords.map { it.exportApproved }.distinct().size > 1 && exportApprovalChoice == null) {
-                    Text("Zgoda jest obecnie ustawiona tylko dla części źródeł. Zapis bez zmiany pola zachowa te zgody osobno.", style = MaterialTheme.typography.bodySmall)
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(
-                        checked = exportApproved,
-                        onCheckedChange = { exportApprovalChoice = it },
-                        enabled = profile.isNotBlank() && exportableRecords.isNotEmpty(),
-                    )
-                    Text("Zezwól na eksport wymienionych wartości", style = MaterialTheme.typography.bodySmall)
-                }
-                TextButton(onClick = { showWppDetails = !showWppDetails }) {
-                    Text(if (showWppDetails) "Ukryj diagnostykę WPP" else "Pokaż diagnostykę WPP")
-                }
-                if (showWppDetails) {
-                    records.forEachIndexed { index, record ->
-                        Text("WPP źródło ${index + 1} · UID=${record.measurementUid ?: "—"}; userIdCnt=${record.validUserIdCount ?: "—"}; users=${record.scaleUserIds.ifBlank { "—" }}; sourceUserId=${record.sourceUserId ?: "—"}; algo=${record.algorithm ?: "—"}", style = MaterialTheme.typography.bodySmall)
-                        if (record.rawValues.isNotBlank()) Text("Typy i wartości WPP: ${record.rawValues}", style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onAssign(records, profile.trim().takeIf(String::isNotEmpty), exportApprovalChoice); onDismiss() }) { Text("Zapisz przypisanie") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Zamknij") } },
-    )
-}
-
-@Composable
-private fun MetricLine(label: String, value: String) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, modifier = Modifier.weight(1f))
-        Text(value, fontWeight = FontWeight.Medium)
-    }
-}
-
-private fun historyMetrics(records: List<MeasurementEntity>): List<Pair<String, String>> = records.flatMap { record ->
-    buildList {
-        record.weightKg?.let { add("Masa ciała" to "${number(it)} kg") }
-        record.bodyFatPercent?.let { add("Tkanka tłuszczowa" to "${number(it)}%${if (record.bodyFatPercentDerived) " · obliczono" else ""}") }
-        record.fatMassKg?.let { add("Masa tłuszczu" to "${number(it)} kg") }
-        record.leanMassKg?.let { add("Masa beztłuszczowa" to "${number(it)} kg${if (record.leanMassDerived) " · obliczono" else ""}") }
-        record.muscleMassKg?.let { add("Masa mięśniowa" to "${number(it)} kg") }
-        record.boneMassKg?.let { add("Masa kostna" to "${number(it)} kg") }
-        record.waterMassKg?.let { add("Masa wody" to "${number(it)} kg") }
-        record.heartRateBpm?.let { add("Tętno" to "${number(it)} bpm") }
-        record.basalMetabolicKcalPerDay?.let { add("BMR" to "${number(it)} kcal/dzień") }
-        record.visceralFatIndex?.let { add("Tłuszcz trzewny" to number(it)) }
-        record.vascularAgeYears?.let { add("Wiek naczyniowy" to "${number(it)} lat") }
-        record.metabolicAgeYears?.let { add("Wiek metaboliczny" to "${number(it)} lat") }
-    }
-}.distinctBy { it.first }
-
-private fun historyExportStatus(group: MeasurementHistoryGroup): String = group.records
-    .groupingBy { exportStatusLabel(it.exportStatus) }
-    .eachCount()
-    .entries
-    .joinToString(" · ") { (status, count) -> if (count == 1) status else "$status ×$count" }
-
-private fun exportStatusLabel(status: String): String = when (status) {
-    "WYEKSPORTOWANO" -> "wyeksportowano"
-    "OCZEKUJE" -> "oczekuje"
-    "BRAK_ZGODY" -> "brak zgody"
-    "NIEPRZYPISANY" -> "nieprzypisany"
-    "NIEOBSŁUGIWANY" -> "nieobsługiwany"
-    "POMINIĘTO_AUTOMATYCZNIE" -> "pominięto automatycznie (można wyeksportować ręcznie)"
-    "BŁĄD" -> "błąd"
-    else -> status
 }
 
 @Composable
@@ -957,14 +803,3 @@ private fun SettingsPage(
 
 private fun formatDate(epochMillis: Long): String = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", Locale.getDefault())
     .withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(epochMillis))
-
-private fun profileLabel(record: MeasurementEntity): String = when {
-    !record.manualProfile.isNullOrBlank() && record.profileAssignmentSource == "WPP_MAP" -> "Profil: ${record.manualProfile} (mapowanie WPP)"
-    !record.manualProfile.isNullOrBlank() -> "Profil: ${record.manualProfile} (ręcznie)"
-    record.guest -> "WPP attribution=1 — profil niepotwierdzony"
-    record.sourceUserId != null -> "WPP ID ${record.sourceUserId} — nieprzypisany"
-    record.validUserIdCount != null && record.validUserIdCount > 1 -> "Niejednoznaczne ID WPP — nieprzypisany"
-    else -> "Nieprzypisany — brak jednoznacznego ID WPP"
-}
-
-private fun number(value: Double): String = String.format(Locale.getDefault(), "%.1f", value)
