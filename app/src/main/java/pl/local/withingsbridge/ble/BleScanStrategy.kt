@@ -1,0 +1,150 @@
+package pl.local.withingsbridge.ble
+
+import android.content.Context
+
+internal enum class BleScanMode { WPP_UUID_FILTERED, UNFILTERED }
+
+internal fun BleScanMode.label(): String = when (this) {
+    BleScanMode.WPP_UUID_FILTERED -> "WPP UUID filtered"
+    BleScanMode.UNFILTERED -> "bez filtra"
+}
+
+/** WBS13 keeps a device-specific tail in the WPP service UUID; that tail is deliberately masked. */
+internal object WppServiceUuidFilter {
+    const val SERVICE_UUID = "00000020-5749-5448-0010-000000000000"
+    const val SERVICE_UUID_MASK = "FFFFFFFF-FFFF-FFFF-FFFF-000000000000"
+
+    fun matches(uuid: String): Boolean {
+        val actual = runCatching { java.util.UUID.fromString(uuid) }.getOrNull() ?: return false
+        val value = java.util.UUID.fromString(SERVICE_UUID)
+        val mask = java.util.UUID.fromString(SERVICE_UUID_MASK)
+        return (actual.mostSignificantBits and mask.mostSignificantBits) ==
+            (value.mostSignificantBits and mask.mostSignificantBits) &&
+            (actual.leastSignificantBits and mask.leastSignificantBits) ==
+            (value.leastSignificantBits and mask.leastSignificantBits)
+    }
+}
+
+internal object BleScanStrategy {
+    const val FILTERED_SCAN_WINDOW_MS = 12_000L
+
+    fun initialMode(knownWbs13: Boolean): BleScanMode =
+        if (knownWbs13) BleScanMode.WPP_UUID_FILTERED else BleScanMode.UNFILTERED
+
+    fun shouldFallback(mode: BleScanMode, fallbackUsed: Boolean, elapsedMillis: Long): Boolean =
+        mode == BleScanMode.WPP_UUID_FILTERED && !fallbackUsed && elapsedMillis >= FILTERED_SCAN_WINDOW_MS
+}
+
+internal data class ServiceUuidScanFilter(val uuid: String, val mask: String)
+
+/** Match the WBS13 service/model prefix while leaving its device-specific identity tail unconstrained. */
+internal object Wbs13PendingIntentFilterPlan {
+    val filter = ServiceUuidScanFilter(
+        uuid = WppServiceUuidFilter.SERVICE_UUID,
+        mask = WppServiceUuidFilter.SERVICE_UUID_MASK,
+    )
+    val filters: List<ServiceUuidScanFilter> = listOf(filter)
+}
+
+/** Android fills scan results into this broadcast, so the PendingIntent must be mutable on S+. */
+internal object PendingIntentScanConfiguration {
+    const val REQUEST_CODE = 8301
+    const val RECEIVER_ACTION = "pl.local.withingsbridge.action.WBS13_SCAN_RESULT"
+    const val EXTRA_CORRELATION_ID = "pl.local.withingsbridge.extra.BG_SCAN_CORRELATION_ID"
+
+    fun flagsForApi(apiLevel: Int): Int = android.app.PendingIntent.FLAG_UPDATE_CURRENT or
+        (if (apiLevel >= 31) android.app.PendingIntent.FLAG_MUTABLE else 0)
+
+    fun create(context: android.content.Context, correlationId: String?, requestCode: Int = REQUEST_CODE): android.app.PendingIntent =
+        android.app.PendingIntent.getBroadcast(
+            context,
+            requestCode,
+            android.content.Intent(context, Wbs13ScanReceiver::class.java)
+                .setAction(RECEIVER_ACTION)
+                .putExtra(EXTRA_CORRELATION_ID, correlationId),
+            flagsForApi(android.os.Build.VERSION.SDK_INT),
+        )
+}
+
+internal object BackgroundBleWorkPolicy {
+    const val UNIQUE_WORK_NAME = "withings-background-ble-sync"
+    fun existingWorkPolicy(): androidx.work.ExistingWorkPolicy = androidx.work.ExistingWorkPolicy.APPEND_OR_REPLACE
+    fun input(requestId: String, correlationId: String): BackgroundBleWorkInput = BackgroundBleWorkInput(requestId, correlationId)
+}
+
+internal data class BackgroundBleWorkInput(val requestId: String, val correlationId: String)
+
+internal object BackgroundBleScanSettingsPlan {
+    const val SCAN_MODE = android.bluetooth.le.ScanSettings.SCAN_MODE_BALANCED
+    const val CALLBACK_TYPE = android.bluetooth.le.ScanSettings.CALLBACK_TYPE_ALL_MATCHES
+    const val REPORT_DELAY_MS = 3_000L
+}
+
+/** Stores model/service-family facts only. A rotating BLE address is never persisted. */
+internal class KnownScaleStore(context: Context) {
+    private val preferences = context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+
+    val isWbs13Configured: Boolean
+        get() = preferences.getBoolean(KEY_CONFIGURED, false) &&
+            preferences.getString(KEY_MODEL, null) == MODEL_WBS13 &&
+            preferences.getString(KEY_SERVICE_PREFIX, null) == Wpp.SERVICE_PREFIX
+
+    fun rememberWbs13() {
+        preferences.edit()
+            .putBoolean(KEY_CONFIGURED, true)
+            .putString(KEY_MODEL, MODEL_WBS13)
+            .putString(KEY_SERVICE_PREFIX, Wpp.SERVICE_PREFIX)
+            .apply()
+    }
+
+    private companion object {
+        const val PREFERENCES = "known_withings_scale"
+        const val KEY_CONFIGURED = "wbs13_configured"
+        const val KEY_MODEL = "model"
+        const val KEY_SERVICE_PREFIX = "wpp_service_prefix"
+        const val MODEL_WBS13 = "WBS13"
+    }
+}
+
+internal enum class GattFailureAction { RETRY_AFTER_RESCAN, FAIL }
+
+/** Guarantees cleanup happens before either a fresh scan or terminal error handling. */
+internal object GattRecoveryPolicy {
+    const val GATT_ERROR_133 = 133
+    const val GATT_CONNECTION_TIMEOUT = 147
+    const val MAX_RETRIES = 1
+
+    fun connectionStatusName(status: Int): String = when (status) {
+        0 -> "GATT_SUCCESS"
+        GATT_ERROR_133 -> "GATT_ERROR_133"
+        GATT_CONNECTION_TIMEOUT -> "GATT_CONNECTION_TIMEOUT"
+        5 -> "GATT_INSUFFICIENT_AUTHENTICATION"
+        8 -> "GATT_CONNECTION_TIMEOUT_OR_SUPERVISION_TIMEOUT"
+        15 -> "GATT_INSUFFICIENT_ENCRYPTION"
+        else -> "GATT_STATUS_UNKNOWN"
+    }
+
+    fun descriptorStatusName(status: Int): String = when (status) {
+        0 -> "GATT_SUCCESS"
+        5 -> "GATT_INSUFFICIENT_AUTHENTICATION"
+        13 -> "GATT_INVALID_ATTRIBUTE_LENGTH"
+        15 -> "GATT_INSUFFICIENT_ENCRYPTION"
+        else -> "GATT_STATUS_UNKNOWN"
+    }
+
+    fun handleConnectionFailure(
+        status: Int,
+        retriesUsed: Int,
+        closeExistingGatt: () -> Unit,
+        rescan: () -> Unit,
+        fail: () -> Unit,
+    ): GattFailureAction {
+        closeExistingGatt()
+        if (status in setOf(GATT_ERROR_133, GATT_CONNECTION_TIMEOUT) && retriesUsed < MAX_RETRIES) {
+            rescan()
+            return GattFailureAction.RETRY_AFTER_RESCAN
+        }
+        fail()
+        return GattFailureAction.FAIL
+    }
+}

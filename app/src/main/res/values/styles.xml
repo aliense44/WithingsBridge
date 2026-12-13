@@ -1,0 +1,11 @@
+<resources>
+    <style name="Theme.WithingsBridge" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#54D9EA</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:statusBarColor">#061522</item>
+        <item name="android:navigationBarColor">#061522</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+</resources>

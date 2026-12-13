@@ -1,0 +1,171 @@
+package pl.local.withingsbridge.ble
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BleScanStrategyTest {
+    @Test
+    fun knownScaleUsesMaskedWppUuidAndCanMatchRotatingUuidTail() {
+        assertEquals(BleScanMode.WPP_UUID_FILTERED, BleScanStrategy.initialMode(knownWbs13 = true))
+        assertTrue(WppServiceUuidFilter.matches("00000020-5749-5448-0010-010203040506"))
+        assertTrue(WppServiceUuidFilter.matches("00000020-5749-5448-0010-000000000000"))
+        assertFalse(WppServiceUuidFilter.matches("00000020-5749-5448-0012-010203040506"))
+    }
+
+    @Test
+    fun firstUseScansBroadlyThenKnownScaleScansFilteredFirst() {
+        assertEquals(BleScanMode.UNFILTERED, BleScanStrategy.initialMode(knownWbs13 = false))
+        assertEquals(BleScanMode.WPP_UUID_FILTERED, BleScanStrategy.initialMode(knownWbs13 = true))
+    }
+
+    @Test
+    fun filteredScanFallsBackOnceAfterTwelveSecondsWithinNinetySecondWindow() {
+        assertFalse(BleScanStrategy.shouldFallback(BleScanMode.WPP_UUID_FILTERED, false, 11_999))
+        assertTrue(BleScanStrategy.shouldFallback(BleScanMode.WPP_UUID_FILTERED, false, 12_000))
+        assertFalse(BleScanStrategy.shouldFallback(BleScanMode.WPP_UUID_FILTERED, true, 30_000))
+        assertFalse(BleScanStrategy.shouldFallback(BleScanMode.UNFILTERED, false, 30_000))
+        assertEquals(90_000L, BleScanMetrics.SCAN_WINDOW_MS)
+    }
+
+    @Test
+    fun identificationUsesServiceMetadataAndDoesNotNeedAnyMacAddress() {
+        val advertisement = WppAdvertisementMatcher.classify(
+            listOf("00000020-5749-5448-0010-010203040506"),
+            emptyMap(),
+        )
+
+        assertEquals(AdvertisementKind.WBS13, advertisement.kind)
+        assertTrue(advertisement.hasSupportedWbs13GattService)
+    }
+
+    @Test
+    fun backgroundPendingIntentUsesOnlyNarrowSignaturesAndNoAddressFilter() {
+        val filters = Wbs13PendingIntentFilterPlan.filters
+
+        assertEquals(1, filters.size)
+        assertEquals(WppServiceUuidFilter.SERVICE_UUID, filters.single().uuid)
+        assertEquals(WppServiceUuidFilter.SERVICE_UUID_MASK, filters.single().mask)
+        assertTrue(WppServiceUuidFilter.matches("00000020-5749-5448-0010-010203040506"))
+        assertTrue(WppServiceUuidFilter.matches("00000020-5749-5448-0010-ffffffffffff"))
+        assertFalse(WppServiceUuidFilter.matches("00000020-5749-5448-0012-010203040506"))
+    }
+
+    @Test
+    fun backgroundPendingIntentIsMutableOnlyWhereSystemMustFillScanResults() {
+        val android12Flags = PendingIntentScanConfiguration.flagsForApi(31)
+        val legacyFlags = PendingIntentScanConfiguration.flagsForApi(30)
+
+        assertTrue(android12Flags and android.app.PendingIntent.FLAG_MUTABLE != 0)
+        assertTrue(android12Flags and android.app.PendingIntent.FLAG_UPDATE_CURRENT != 0)
+        assertEquals(0, android12Flags and android.app.PendingIntent.FLAG_IMMUTABLE)
+        assertTrue(legacyFlags and android.app.PendingIntent.FLAG_UPDATE_CURRENT != 0)
+        assertEquals(0, legacyFlags and (android.app.PendingIntent.FLAG_MUTABLE or android.app.PendingIntent.FLAG_IMMUTABLE))
+    }
+
+    @Test
+    fun activityRefreshDoesNotReRegisterAnAcceptedScanWithinTheSameProcess() {
+        assertFalse(AutoBleRegistrationPolicy.shouldRegister(enabled = false, alreadyAccepted = false, confirmedInProcess = false))
+        assertFalse(AutoBleRegistrationPolicy.shouldRegister(enabled = true, alreadyAccepted = true, confirmedInProcess = true))
+        assertTrue(AutoBleRegistrationPolicy.shouldRegister(enabled = true, alreadyAccepted = true, confirmedInProcess = false))
+        assertTrue(AutoBleRegistrationPolicy.shouldRegister(enabled = true, alreadyAccepted = false, confirmedInProcess = true))
+    }
+
+    @Test
+    fun workUsesAStableUniqueChainWithoutDroppingAQueuedCurrentDevice() {
+        assertEquals("withings-background-ble-sync", BackgroundBleWorkPolicy.UNIQUE_WORK_NAME)
+        assertEquals(androidx.work.ExistingWorkPolicy.APPEND_OR_REPLACE, BackgroundBleWorkPolicy.existingWorkPolicy())
+        assertEquals(BackgroundBleWorkInput("request", "correlation"), BackgroundBleWorkPolicy.input("request", "correlation"))
+    }
+
+    @Test
+    fun backgroundScanUsesBalancedAllMatchesWithShortScreenOffBatching() {
+        assertEquals(android.bluetooth.le.ScanSettings.SCAN_MODE_BALANCED, BackgroundBleScanSettingsPlan.SCAN_MODE)
+        assertEquals(android.bluetooth.le.ScanSettings.CALLBACK_TYPE_ALL_MATCHES, BackgroundBleScanSettingsPlan.CALLBACK_TYPE)
+        assertEquals(3_000L, BackgroundBleScanSettingsPlan.REPORT_DELAY_MS)
+    }
+
+    @Test
+    fun backgroundAutoSyncHasBoundedRetryInterval() {
+        assertFalse(AutoBleTriggerPolicy.canStart(159_999L, 100_000L))
+        assertTrue(AutoBleTriggerPolicy.canStart(160_000L, 100_000L))
+        assertTrue(AutoBleTriggerPolicy.canStart(220_000L, 100_000L))
+    }
+
+    @Test
+    fun backgroundScanHandsOffToWorkManagerOnAndroid12AndLater() {
+        assertFalse(AutoBleDispatchPolicy.useWorkManager(30))
+        assertTrue(AutoBleDispatchPolicy.useWorkManager(31))
+        assertTrue(AutoBleDispatchPolicy.useWorkManager(37))
+    }
+
+    @Test
+    fun automaticGattSessionLockPreventsParallelConnections() {
+        AutoSyncSessionLock.release()
+        assertTrue(AutoSyncSessionLock.acquire())
+        assertFalse(AutoSyncSessionLock.acquire())
+        AutoSyncSessionLock.release()
+        assertTrue(AutoSyncSessionLock.acquire())
+        AutoSyncSessionLock.release()
+    }
+
+    @Test
+    fun gatt133ClosesOldSessionBeforeExactlyOneRediscoveryRetry() {
+        val events = mutableListOf<String>()
+        val action = GattRecoveryPolicy.handleConnectionFailure(
+            status = 133,
+            retriesUsed = 0,
+            closeExistingGatt = { events += "close" },
+            rescan = { events += "rescan" },
+            fail = { events += "fail" },
+        )
+        assertEquals(GattFailureAction.RETRY_AFTER_RESCAN, action)
+        assertEquals(listOf("close", "rescan"), events)
+    }
+
+    @Test
+    fun repeatedGatt133ClosesSessionAndDoesNotStartUnboundedRetries() {
+        val events = mutableListOf<String>()
+        val action = GattRecoveryPolicy.handleConnectionFailure(
+            status = 133,
+            retriesUsed = 1,
+            closeExistingGatt = { events += "close" },
+            rescan = { events += "rescan" },
+            fail = { events += "fail" },
+        )
+        assertEquals(GattFailureAction.FAIL, action)
+        assertEquals(listOf("close", "fail"), events)
+    }
+
+    @Test
+    fun gattConnectionTimeout147GetsOneBoundedFreshScanRetry() {
+        val events = mutableListOf<String>()
+        val action = GattRecoveryPolicy.handleConnectionFailure(
+            status = GattRecoveryPolicy.GATT_CONNECTION_TIMEOUT,
+            retriesUsed = 0,
+            closeExistingGatt = { events += "close" },
+            rescan = { events += "rescan" },
+            fail = { events += "fail" },
+        )
+        assertEquals(GattFailureAction.RETRY_AFTER_RESCAN, action)
+        assertEquals(listOf("close", "rescan"), events)
+        assertEquals("GATT_CONNECTION_TIMEOUT", GattRecoveryPolicy.connectionStatusName(147))
+    }
+
+    @Test
+    fun gattTimeoutRetryRemainsBoundedAndCccdStatusIsDiagnosable() {
+        val events = mutableListOf<String>()
+        val action = GattRecoveryPolicy.handleConnectionFailure(
+            status = GattRecoveryPolicy.GATT_CONNECTION_TIMEOUT,
+            retriesUsed = 1,
+            closeExistingGatt = { events += "close" },
+            rescan = { events += "rescan" },
+            fail = { events += "fail" },
+        )
+        assertEquals(GattFailureAction.FAIL, action)
+        assertEquals(listOf("close", "fail"), events)
+        assertEquals("GATT_INSUFFICIENT_AUTHENTICATION", GattRecoveryPolicy.descriptorStatusName(5))
+        assertEquals("GATT_INSUFFICIENT_ENCRYPTION", GattRecoveryPolicy.descriptorStatusName(15))
+    }
+}

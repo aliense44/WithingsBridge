@@ -1,0 +1,12 @@
+<resources>
+    <color name="ic_launcher_background">#061522</color>
+    <color name="bridge_navy">#061522</color>
+    <color name="bridge_surface">#0D2233</color>
+    <color name="bridge_surface_elevated">#123047</color>
+    <color name="bridge_cyan">#54D9EA</color>
+    <color name="bridge_blue">#3487FF</color>
+    <color name="bridge_teal">#19D4C1</color>
+    <color name="bridge_text_primary">#F4F8FC</color>
+    <color name="bridge_text_secondary">#A9BBC9</color>
+    <color name="bridge_success">#57D9A3</color>
+</resources>
