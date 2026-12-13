@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.2.1-rc.1 (public test build)
+
+- Corrected first-run wizard actions: an untouched optional step shows “Skip this step”; a configured step shows “Next”. Profile progress is based on an active profile or WPP mapping. Health Connect progress requires at least one actually granted write permission.
+- Localized the initial Health Connect status in Polish and English.
+- Added focused unit coverage for wizard progress, Health Connect permission handling and profile setup.
+- Expanded the Polish and English README files to cover the current app, setup flow, privacy, limitations and Windows KL Fetcher.
+- Public test build based on the merged 2.2.0 code. Android unit tests: 171 passed; KL Fetcher Python tests: 47 passed; lint: 0 errors (70 warnings). The project owner also smoke-tested the final build on a physical Android phone. Instrumented tests and the standalone Windows EXE build were not verified in this cycle.
+
+## 2.2.0
+
 ## 2.2.0
 
 KL Fetcher security hardening (tools/kl-fetcher only)
