@@ -783,7 +783,13 @@ internal class ScaleBleClient(
         if (Build.VERSION.SDK_INT >= 31 &&
             ContextCompat.checkSelfPermission(appContext, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
         ) return fail("Brak uprawnienia do parowania Bluetooth.")
-        if (device.bondState == BluetoothDevice.BOND_BONDED) return fail("Waga odrzuciła zabezpieczony kanał Bluetooth.", SyncFailure.PAIRING_FAILED)
+        // The permission can be revoked between the check above and this read.
+        val bondState = try {
+            device.bondState
+        } catch (_: SecurityException) {
+            return fail("Brak uprawnienia do parowania Bluetooth.", SyncFailure.PERMISSION)
+        }
+        if (bondState == BluetoothDevice.BOND_BONDED) return fail("Waga odrzuciła zabezpieczony kanał Bluetooth.", SyncFailure.PAIRING_FAILED)
         if (waitingForBond) return
         waitingForBond = true
         cancelTimeout()
