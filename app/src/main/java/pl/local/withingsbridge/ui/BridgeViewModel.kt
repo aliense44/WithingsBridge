@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import pl.local.withingsbridge.BuildConfig
+import pl.local.withingsbridge.R
 import pl.local.withingsbridge.ble.ScaleBleClient
 import pl.local.withingsbridge.ble.AutoBleController
 import pl.local.withingsbridge.ble.AutoBleSnapshot
@@ -140,7 +141,9 @@ class BridgeViewModel private constructor(
         if (startingSync) return
         val token = SyncCoordinator.tryAcquire(SyncSource.MANUAL)
         if (token == null) {
+            // Never overwrites the running session's state; the refusal is reported as a separate status message.
             SyncCoordinator.publishRefused(SyncSource.MANUAL)
+            _status.value = getApplication<Application>().getString(R.string.sync_fail_other_session)
             return
         }
         manualToken = token

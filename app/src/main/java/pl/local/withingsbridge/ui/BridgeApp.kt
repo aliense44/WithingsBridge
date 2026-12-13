@@ -455,12 +455,12 @@ private fun MeasurementGroupDialog(
     val primary = group.primary
     val groupKey = group.key
     var profile by remember(groupKey, primary.manualProfile) { mutableStateOf(primary.manualProfile.orEmpty()) }
-    val exportableRecords = records.filter { !it.guest && healthConnectTypeNames(it).isNotEmpty() }
+    val exportableRecords = HealthExportTypes.exportableRecords(records)
     var exportApprovalChoice by remember(groupKey) { mutableStateOf<Boolean?>(null) }
     val initiallyAllApproved = exportableRecords.isNotEmpty() && exportableRecords.all { it.exportApproved }
     val exportApproved = exportApprovalChoice ?: initiallyAllApproved
     var showWppDetails by remember(groupKey) { mutableStateOf(false) }
-    val exportTypes = records.flatMap(::healthConnectTypeNames).distinct()
+    val exportTypes = HealthExportTypes.labels(exportableRecords)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (group.isCombinedWeighIn) "Szczegóły ważenia" else "Szczegóły pomiaru") },
@@ -535,17 +535,6 @@ private fun historyMetrics(records: List<MeasurementEntity>): List<Pair<String, 
         record.metabolicAgeYears?.let { add("Wiek metaboliczny" to "${number(it)} lat") }
     }
 }.distinctBy { it.first }
-
-private fun healthConnectTypeNames(record: MeasurementEntity): List<String> = buildList {
-    if (record.weightKg != null) add("masa ciała")
-    // Values calculated by the app are not exported to Health Connect.
-    if (record.bodyFatPercent != null && !record.bodyFatPercentDerived) add("procent tkanki tłuszczowej")
-    if (record.leanMassKg != null && !record.leanMassDerived) add("masa beztłuszczowa")
-    if (record.boneMassKg != null) add("masa kostna")
-    if (record.waterMassKg != null) add("masa wody")
-    if (record.heartRateBpm != null) add("tętno")
-    if (record.basalMetabolicKcalPerDay != null) add("BMR")
-}
 
 private fun historyExportStatus(group: MeasurementHistoryGroup): String = group.records
     .groupingBy { exportStatusLabel(it.exportStatus) }

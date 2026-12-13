@@ -83,9 +83,15 @@ internal class SyncCoordinatorCore(
         return true
     }
 
-    /** Publishes that a request was refused because another session owns the radio. */
+    /**
+     * A request was refused because another session owns the radio. The shared [state] belongs to the running
+     * session and is never touched here; the caller reports the refusal through its own status message. Only in the
+     * unlikely race where the lease was freed in the meantime is the refusal recorded as state (the caller's own
+     * request was not started, so there is no running session to protect). Returns true when state was changed.
+     */
     @Synchronized
-    fun publishRefused(source: SyncSource) {
+    fun publishRefused(source: SyncSource): Boolean {
+        if (lease.holder() != null) return false
         _state.value = SyncUiState(
             phase = SyncPhase.FAILED,
             source = source,
@@ -93,6 +99,7 @@ internal class SyncCoordinatorCore(
             updatedAtMillis = clock(),
         )
         publisher = null
+        return true
     }
 
     @Synchronized
@@ -119,6 +126,6 @@ object SyncCoordinator {
         core.publish(token, phase, failure)
     fun publishWithoutSession(source: SyncSource, phase: SyncPhase, failure: SyncFailure = SyncFailure.NONE): Boolean =
         core.publishWithoutSession(source, phase, failure)
-    fun publishRefused(source: SyncSource) = core.publishRefused(source)
+    fun publishRefused(source: SyncSource): Boolean = core.publishRefused(source)
     internal fun resetForTests() = core.reset()
 }

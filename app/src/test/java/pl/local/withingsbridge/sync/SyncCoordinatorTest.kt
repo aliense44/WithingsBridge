@@ -2,6 +2,7 @@ package pl.local.withingsbridge.sync
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -89,5 +90,26 @@ class SyncCoordinatorTest {
         core.release(token)
         assertTrue(core.publishWithoutSession(SyncSource.MANUAL, SyncPhase.FAILED, SyncFailure.GENERIC))
         assertEquals(SyncFailure.GENERIC, core.state.value.failure)
+    }
+
+    @Test
+    fun manualRefusalCannotReplaceRunningAutomaticSessionState() {
+        val auto = core.tryAcquire(SyncSource.AUTOMATIC)!!
+        core.publish(auto, SyncPhase.READING)
+        val before = core.state.value
+
+        assertNull(core.tryAcquire(SyncSource.MANUAL))
+        assertFalse(core.publishRefused(SyncSource.MANUAL))
+
+        assertEquals(before, core.state.value)
+        assertEquals(SyncSource.AUTOMATIC, core.state.value.source)
+        assertEquals(SyncPhase.READING, core.state.value.phase)
+        assertTrue(core.publish(auto, SyncPhase.SAVING))
+    }
+
+    @Test
+    fun refusalIsRecordedOnlyWhenNoSessionOwnsTheLease() {
+        assertTrue(core.publishRefused(SyncSource.MANUAL))
+        assertEquals(SyncFailure.OTHER_SESSION_ACTIVE, core.state.value.failure)
     }
 }
