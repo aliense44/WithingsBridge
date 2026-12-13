@@ -101,4 +101,81 @@ class SetupWizardLogicTest {
         assertFalse(BackgroundGuidance.isSamsung("Google"))
         assertFalse(BackgroundGuidance.isSamsung(null))
     }
+
+    @Test fun skipLabelMatrixCoversEveryStepWithAndWithoutProgress() {
+        val steps = WizardStep.entries
+        val progress = mapOf(
+            WizardStep.KL to WizardStepCompletion(klVerified = true),
+            WizardStep.SCALE to WizardStepCompletion(scaleTested = true),
+            WizardStep.PROFILES to WizardStepCompletion(profilesConfigured = true),
+            WizardStep.HEALTH_CONNECT to WizardStepCompletion(healthConnectConfigured = true),
+            WizardStep.AUTO_SYNC to WizardStepCompletion(autoSyncEnabled = true),
+            WizardStep.BACKGROUND to WizardStepCompletion(backgroundUnrestricted = true),
+        )
+        steps.forEach { step ->
+            val untouched = WizardStepCompletion().isComplete(step)
+            assertFalse("${step.name} must not look configured when untouched", untouched)
+            val expectSkipWhenEmpty = step.optional
+            assertEquals(step.name, expectSkipWhenEmpty, SetupWizardProgress.offersSkipLabel(step.index, untouched))
+            val own = progress[step]
+            if (own != null) {
+                assertTrue("${step.name} must be complete after its own setup", own.isComplete(step))
+                assertFalse("${step.name} must read Next once configured", SetupWizardProgress.offersSkipLabel(step.index, true))
+            }
+        }
+    }
+
+    @Test fun progressOfOneStepNeverMarksAnotherStepComplete() {
+        val owners = mapOf(
+            WizardStepCompletion(klVerified = true) to WizardStep.KL,
+            WizardStepCompletion(scaleTested = true) to WizardStep.SCALE,
+            WizardStepCompletion(profilesConfigured = true) to WizardStep.PROFILES,
+            WizardStepCompletion(healthConnectConfigured = true) to WizardStep.HEALTH_CONNECT,
+            WizardStepCompletion(autoSyncEnabled = true) to WizardStep.AUTO_SYNC,
+            WizardStepCompletion(backgroundUnrestricted = true) to WizardStep.BACKGROUND,
+        )
+        owners.forEach { (completion, owner) ->
+            WizardStep.entries.forEach { step ->
+                assertEquals("$owner vs $step", step == owner, completion.isComplete(step))
+            }
+        }
+    }
+
+    @Test fun mandatoryStepsAlwaysReadNext() {
+        val all = WizardStepCompletion(true, true, true, true, true, true)
+        listOf(WizardStep.LANGUAGE, WizardStep.WELCOME, WizardStep.DONE).forEach {
+            assertFalse(SetupWizardProgress.offersSkipLabel(it.index, all.isComplete(it)))
+            assertFalse(SetupWizardProgress.offersSkipLabel(it.index, false))
+        }
+    }
+
+    @Test fun skippingToSummaryRemainsAvailableOnEveryMiddleStep() {
+        (WizardStep.WELCOME.index until WizardStep.DONE.index).forEach { assertTrue(SetupWizardProgress.showsSkipToSummary(it)) }
+        assertEquals(WizardStep.DONE.index, SetupWizardProgress.summaryStep())
+    }
+
+    @Test fun healthConnectNeedsAGrantedWritePermissionNotJustAvailability() {
+        val write = setOf("write.weight", "write.fat", "write.hr")
+        assertFalse(HealthConnectProgress.writeAccessGranted(emptySet(), write))
+        assertFalse("read grants are not export consent", HealthConnectProgress.writeAccessGranted(setOf("read.weight", "read.fat"), write))
+        assertFalse(HealthConnectProgress.writeAccessGranted(setOf("android.permission.CAMERA"), write))
+        assertFalse("no known write permissions", HealthConnectProgress.writeAccessGranted(setOf("write.weight"), emptySet()))
+        assertTrue(HealthConnectProgress.writeAccessGranted(setOf("write.weight"), write))
+        assertTrue(HealthConnectProgress.writeAccessGranted(write + "read.weight", write))
+    }
+
+    @Test fun profileStepDetectsProfileOrWppMapping() {
+        assertFalse(ProfileSetupProgress.configured(0, 0))
+        assertTrue(ProfileSetupProgress.configured(1, 0))
+        assertTrue(ProfileSetupProgress.configured(0, 1))
+        assertTrue(ProfileSetupProgress.configured(2, 3))
+    }
+
+    @Test fun withdrawingHealthConnectPermissionsReturnsTheStepToSkip() {
+        val write = setOf("write.weight")
+        val granted = WizardStepCompletion(healthConnectConfigured = HealthConnectProgress.writeAccessGranted(write, write))
+        val revoked = WizardStepCompletion(healthConnectConfigured = HealthConnectProgress.writeAccessGranted(emptySet(), write))
+        assertFalse(SetupWizardProgress.offersSkipLabel(WizardStep.HEALTH_CONNECT.index, granted.isComplete(WizardStep.HEALTH_CONNECT)))
+        assertTrue(SetupWizardProgress.offersSkipLabel(WizardStep.HEALTH_CONNECT.index, revoked.isComplete(WizardStep.HEALTH_CONNECT)))
+    }
 }

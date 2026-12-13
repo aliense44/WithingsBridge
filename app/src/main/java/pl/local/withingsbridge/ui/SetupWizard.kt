@@ -143,7 +143,7 @@ internal fun SetupWizardScreen(
     val stepDone = WizardStepCompletion(
         klVerified = klStatus.usable,
         scaleTested = summary.scaleTested,
-        profilesConfigured = profiles.isNotEmpty() || profileMappings.isNotEmpty(),
+        profilesConfigured = ProfileSetupProgress.configured(profiles.size, profileMappings.size),
         healthConnectConfigured = healthPermissionsConfigured,
         autoSyncEnabled = autoBle.enabled,
         backgroundUnrestricted = batteryIgnored,

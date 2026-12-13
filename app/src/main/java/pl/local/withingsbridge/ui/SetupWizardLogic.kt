@@ -89,3 +89,15 @@ internal data class WizardStepCompletion(
         else -> false
     }
 }
+
+/** The Health Connect step counts as configured only when at least one WRITE permission is really granted. */
+internal object HealthConnectProgress {
+    /** Read-only grants, unrelated permissions and mere availability of the service never count. */
+    fun writeAccessGranted(granted: Set<String>, writePermissions: Set<String>): Boolean =
+        writePermissions.isNotEmpty() && granted.any { it in writePermissions }
+}
+
+/** The Profiles step counts as configured once a profile exists or a WPP user id has been mapped to one. */
+internal object ProfileSetupProgress {
+    fun configured(activeProfileCount: Int, mappingCount: Int): Boolean = activeProfileCount > 0 || mappingCount > 0
+}

@@ -270,7 +270,7 @@ class BridgeViewModel private constructor(
                     val granted = runCatching { healthConnect.grantedPermissions() }.getOrDefault(emptySet())
                     val allowed = granted.intersect(healthPermissions)
                     val readAllowed = granted.intersect(healthReadPermissions)
-                    _healthPermissionsConfigured.value = allowed.isNotEmpty()
+                    _healthPermissionsConfigured.value = HealthConnectProgress.writeAccessGranted(granted, healthPermissions)
                     _healthStatus.value = getApplication<Application>().ls(R.string.hc_status_available, allowed.size, healthPermissions.size, readAllowed.size, healthReadPermissions.size)
                 }
                 HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> {
