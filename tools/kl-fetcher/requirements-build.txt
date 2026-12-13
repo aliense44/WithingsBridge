@@ -1,0 +1,2 @@
+# Only needed to build the Windows EXE. The tool itself uses the Python standard library only.
+pyinstaller>=6.0
