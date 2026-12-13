@@ -21,12 +21,13 @@ import pl.local.withingsbridge.health.AutomaticExportScheduler
 import pl.local.withingsbridge.health.AutomaticExportSettingsStore
 import pl.local.withingsbridge.security.LocalSecretStore
 import pl.local.withingsbridge.sync.SyncCoordinator
-import pl.local.withingsbridge.sync.SyncSource
+import pl.local.withingsbridge.sync.SyncToken
 import java.util.UUID
 
 class BackgroundScaleSyncService : Service() {
     private var ble: ScaleBleClient? = null
     private var terminal = false
+    private var sessionToken: SyncToken? = null
     private var correlationId: String? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -42,6 +43,16 @@ class BackgroundScaleSyncService : Service() {
             ?: AutoBleStateStore(this).correlationId()
             ?: UUID.randomUUID().toString()
         correlationId = attemptId
+        // Adopt the receiver's session (shared token). A manual session owning the radio blocks this one.
+        val token = AutoBleController.resumeAutoSync(this)
+        if (token == null) {
+            BackgroundBleTrace.log(this, attemptId, "BG_WORK_FINISHED", "status=skipped; reason=other_session_active")
+            terminal = true
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        sessionToken = token
         BackgroundBleTrace.log(this, attemptId, "BG_WORK_STARTED", "transport=connectedDevice_service; api=${Build.VERSION.SDK_INT}; ${AutoBleRuntimeDiagnostics.describe(this)}")
         val device = if (Build.VERSION.SDK_INT >= 33) {
             intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
@@ -82,7 +93,7 @@ class BackgroundScaleSyncService : Service() {
             },
             onFinished = { success, message -> finish(success, message) },
             onBackgroundEvent = { stage, details -> BackgroundBleTrace.log(this, attemptId, stage, details) },
-            onPhase = { phase, failure -> SyncCoordinator.publish(SyncSource.AUTOMATIC, phase, failure) },
+            onPhase = { phase, failure -> SyncCoordinator.publish(token, phase, failure) },
         )
         try {
             ble?.startFromDetectedDevice(device)
@@ -102,15 +113,24 @@ class BackgroundScaleSyncService : Service() {
             state.recordError(error)
             Diagnostics(this).add("BLE background: synchronizacja nieudana; przyczyna=$error")
         }
-        ble?.dispose()
-        ble?.reportBackgroundGattClosedIfNeeded()
+        val client = ble
+        val token = sessionToken
         ble = null
-        AutoBleController.endAutoSync(this)
-        BackgroundBleTrace.log(this, attemptId, "BG_WORK_FINISHED", "status=${if (success) "success" else "failed"}; errorPresent=${message != null}")
+        sessionToken = null
+        // Lease release and monitoring refresh wait for the GATT cleanup. dispose() runs inline on the main thread
+        // (where service callbacks arrive) and otherwise posts; the callback fires after cleanup in both cases.
+        val afterCleanup = {
+            AutoBleController.endAutoSync(this, token)
+            BackgroundBleTrace.log(this, attemptId, "BG_WORK_FINISHED", "status=${if (success) "success" else "failed"}; errorPresent=${message != null}")
+            if (state.snapshot().enabled) AutoBleController.refresh(this)
+            if (success) state.setRegistration(state.snapshot().registered, state.snapshot().message)
+        }
+        if (client == null) afterCleanup() else client.dispose {
+            client.reportBackgroundGattClosedIfNeeded()
+            afterCleanup()
+        }
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
-        if (state.snapshot().enabled) AutoBleController.refresh(this)
-        if (success) state.setRegistration(state.snapshot().registered, state.snapshot().message)
     }
 
     override fun onDestroy() {

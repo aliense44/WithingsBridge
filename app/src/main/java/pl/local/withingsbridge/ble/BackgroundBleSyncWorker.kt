@@ -9,6 +9,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.CoroutineWorker
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -19,7 +20,7 @@ import pl.local.withingsbridge.health.AutomaticExportScheduler
 import pl.local.withingsbridge.health.AutomaticExportSettingsStore
 import pl.local.withingsbridge.security.LocalSecretStore
 import pl.local.withingsbridge.sync.SyncCoordinator
-import pl.local.withingsbridge.sync.SyncSource
+import pl.local.withingsbridge.sync.SyncToken
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
@@ -108,10 +109,10 @@ class BackgroundBleSyncWorker(
         }
 
         // The BroadcastReceiver normally owns the in-process lock. After process recreation, acquire it here.
-        if (!AutoBleController.resumeAutoSync(applicationContext)) {
+        // The token identifies this session; it is the receiver's token when the receiver already holds the lease.
+        val sessionToken = AutoBleController.resumeAutoSync(applicationContext)
             // A manual session owns the radio; retry later instead of opening a second GATT connection.
-            return@withContext Result.retry()
-        }
+            ?: return@withContext Result.retry()
         state.setRegistration(false, "Trwa automatyczna synchronizacja WBS13.")
         var completionStatus = "status=started"
         try {
@@ -127,7 +128,7 @@ class BackgroundBleSyncWorker(
             }
 
             val completed = withTimeoutOrNull(TimeUnit.MINUTES.toMillis(MAX_RUNTIME_MINUTES)) {
-                runScaleSync(device, correlationId)
+                runScaleSync(device, correlationId, sessionToken)
             }
             if (completed == null) {
                 state.recordError("Synchronizacja BLE przekroczyła limit pracy w tle.")
@@ -150,16 +151,26 @@ class BackgroundBleSyncWorker(
             completionStatus = "status=failed; exception=${e.javaClass.simpleName}; retry=${runAttemptCount < MAX_AUTO_RETRIES}"
             if (runAttemptCount < MAX_AUTO_RETRIES) Result.retry() else Result.success()
         } finally {
-            ble?.dispose()
-            ble?.reportBackgroundGattClosedIfNeeded()
-            ble = null
-            AutoBleController.endAutoSync(applicationContext)
-            BackgroundBleTrace.log(applicationContext, correlationId, "BG_WORK_FINISHED", completionStatus)
-            if (state.snapshot().enabled) AutoBleController.refresh(applicationContext)
+            // NonCancellable: this block must finish even when the worker coroutine was cancelled.
+            withContext(NonCancellable) {
+                // GATT cleanup runs on the main thread. Wait (bounded) until it is done before releasing the lease
+                // and re-registering monitoring, so no new session or scan can start while the old GATT is open.
+                val client = ble
+                ble = null
+                val closed = client?.disposeAndAwait(GATT_CLEANUP_TIMEOUT_MILLIS) ?: true
+                if (!closed) {
+                    // Main thread did not acknowledge in time. The lease is still released so that it is never held
+                    // forever, but the situation is recorded.
+                    BackgroundBleTrace.log(applicationContext, correlationId, "BG_GATT_CLOSED", "status=dispose_not_acknowledged; timeoutMs=$GATT_CLEANUP_TIMEOUT_MILLIS")
+                }
+                AutoBleController.endAutoSync(applicationContext, sessionToken)
+                BackgroundBleTrace.log(applicationContext, correlationId, "BG_WORK_FINISHED", completionStatus)
+                if (state.snapshot().enabled) AutoBleController.refresh(applicationContext)
+            }
         }
     }
 
-    private suspend fun runScaleSync(device: BluetoothDevice?, correlationId: String): Boolean = suspendCancellableCoroutine { continuation ->
+    private suspend fun runScaleSync(device: BluetoothDevice?, correlationId: String, sessionToken: SyncToken): Boolean = suspendCancellableCoroutine { continuation ->
         val state = AutoBleStateStore(applicationContext)
         val diagnostics = Diagnostics(applicationContext)
         val terminal = AtomicBoolean(false)
@@ -192,7 +203,7 @@ class BackgroundBleSyncWorker(
             onBackgroundEvent = { stage, details ->
                 BackgroundBleTrace.log(applicationContext, correlationId, stage, details)
             },
-            onPhase = { phase, failure -> SyncCoordinator.publish(SyncSource.AUTOMATIC, phase, failure) },
+            onPhase = { phase, failure -> SyncCoordinator.publish(sessionToken, phase, failure) },
         )
         ble = client
         continuation.invokeOnCancellation {
@@ -219,6 +230,7 @@ class BackgroundBleSyncWorker(
         const val TAG = "withings-background-ble-sync"
         const val UNIQUE_WORK_NAME = BackgroundBleWorkPolicy.UNIQUE_WORK_NAME
         const val MAX_AUTO_RETRIES = 2
+        private const val GATT_CLEANUP_TIMEOUT_MILLIS = 3_000L
         private const val MAX_RUNTIME_MINUTES = 9L
     }
 }

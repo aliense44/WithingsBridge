@@ -28,6 +28,8 @@ import android.os.ParcelUuid
 import android.util.SparseArray
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
@@ -467,11 +469,30 @@ internal class ScaleBleClient(
     }
 
     /** Serialized with every other entry point on the main thread; later calls become no-ops. */
-    fun dispose() = runOnMain {
-        if (disposed) return@runOnMain
-        stopOnMain()
-        disposed = true
-        scope.cancel()
+    fun dispose(onDisposed: () -> Unit = {}) = runOnMain {
+        try {
+            if (disposed) return@runOnMain
+            stopOnMain()
+            disposed = true
+            scope.cancel()
+        } finally {
+            // Always acknowledged, also for repeated calls, and only after GATT cleanup has run on the main thread.
+            onDisposed()
+        }
+    }
+
+    /**
+     * [dispose] that suspends until the main-thread cleanup (scan stop, GATT disconnect and close) has completed.
+     * Returns false when it was not acknowledged within [timeoutMillis] (for example a blocked main thread), so the
+     * caller can decide to continue instead of holding a lease forever. Safe to call from any thread.
+     */
+    suspend fun disposeAndAwait(timeoutMillis: Long): Boolean {
+        val done = CompletableDeferred<Unit>()
+        dispose {
+            reportBackgroundGattClosedIfNeeded()
+            done.complete(Unit)
+        }
+        return withTimeoutOrNull(timeoutMillis) { done.await(); true } ?: false
     }
 
     private fun handleScanResult(result: ScanResult) {
