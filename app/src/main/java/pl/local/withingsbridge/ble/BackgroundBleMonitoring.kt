@@ -200,9 +200,29 @@ object AutoBleController {
         else register(app, reconcile = !reconciledInThisProcess.get())
     }
 
+    /**
+     * Stops the PendingIntent scan. On Android 12+ BLUETOOTH_SCAN is checked first (the permission can be revoked
+     * while monitoring is registered); a SecurityException raised between the check and the call is swallowed
+     * because stopping a scan that cannot run is a no-op for the caller.
+     */
+    private fun stopScanSafely(app: Context): Boolean {
+        if (Build.VERSION.SDK_INT >= 31 &&
+            ContextCompat.checkSelfPermission(app, Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED
+        ) return false
+        return try {
+            val scanner = scanner(app) ?: return false
+            scanner.stopScan(pendingIntent(app, AutoBleStateStore(app).correlationId()))
+            true
+        } catch (_: SecurityException) {
+            false
+        } catch (_: RuntimeException) {
+            false
+        }
+    }
+
     fun disable(context: Context): AutoBleSnapshot {
         val app = context.applicationContext
-        runCatching { scanner(app)?.stopScan(pendingIntent(app, AutoBleStateStore(app).correlationId())) }
+        stopScanSafely(app)
         AutoBleStateStore(app).setEnabled(false)
         AutoBleStateStore(app).setRegistration(false, "Nasłuchiwanie wyłączone przez użytkownika.")
         reconciledInThisProcess.set(false)
@@ -218,7 +238,7 @@ object AutoBleController {
 
     internal fun disableScanOnly(context: Context) {
         val app = context.applicationContext
-        runCatching { scanner(app)?.stopScan(pendingIntent(app, AutoBleStateStore(app).correlationId())) }
+        stopScanSafely(app)
         AutoBleStateStore(app).setRegistration(false, "WBS13 wykryto; trwa synchronizacja BLE.")
     }
 
@@ -390,7 +410,9 @@ internal object PendingIntentScanPayloadReader {
             intent.getIntExtra(BluetoothLeScanner.EXTRA_CALLBACK_TYPE, 0)
         } else null
         val hasResultsExtra = intent.hasExtra(BluetoothLeScanner.EXTRA_LIST_SCAN_RESULT)
-        val results = if (apiLevel >= 33) {
+        // Build.VERSION.SDK_INT is checked directly so that Android Lint recognises the API 33 guard; apiLevel only
+        // lets callers force the legacy path.
+        val results = if (apiLevel >= 33 && Build.VERSION.SDK_INT >= 33) {
             intent.getParcelableArrayListExtra(BluetoothLeScanner.EXTRA_LIST_SCAN_RESULT, ScanResult::class.java).orEmpty()
         } else {
             @Suppress("DEPRECATION")
@@ -539,8 +561,8 @@ class Wbs13ScanReceiver : BroadcastReceiver() {
 
     private fun resultDiagnostic(result: ScanResult, recognized: Boolean): String {
         val record = result.scanRecord
-        val name = (record?.deviceName?.takeIf(String::isNotBlank)
-            ?: runCatching { result.device.name }.getOrNull())
+        // Diagnostic only: BluetoothDevice.name needs BLUETOOTH_CONNECT, which monitoring must not require.
+        val name = record?.deviceName?.takeIf(String::isNotBlank)
             ?.filter { it.code >= 0x20 && it.code != 0x7f }
             ?.take(64)
             ?: "(brak)"

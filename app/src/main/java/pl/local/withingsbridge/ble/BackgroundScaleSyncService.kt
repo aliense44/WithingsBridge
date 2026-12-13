@@ -9,9 +9,12 @@ import android.bluetooth.BluetoothDevice
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import pl.local.withingsbridge.MainActivity
 import pl.local.withingsbridge.R
 import pl.local.withingsbridge.data.BridgeDatabase
@@ -149,8 +152,16 @@ class BackgroundScaleSyncService : Service() {
     }
 
     private fun updateNotification(message: String) {
+        // Only the update is skipped without POST_NOTIFICATIONS; startForeground() never depends on it.
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        }
         val manager = getSystemService(NotificationManager::class.java) ?: return
-        manager.notify(NOTIFICATION_ID, buildNotification(message))
+        try {
+            manager.notify(NOTIFICATION_ID, buildNotification(message))
+        } catch (_: SecurityException) {
+            // Permission revoked between the check and the call.
+        }
     }
 
     private fun buildNotification(message: String): Notification {
