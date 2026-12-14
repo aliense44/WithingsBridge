@@ -146,6 +146,9 @@ class BackgroundBleSyncWorker(
                 completionStatus = "status=skipped; reason=bluetooth_disabled"
                 return@withContext Result.success()
             }
+            // The receiver stops the system scan before the first attempt. A WorkManager retry starts without the
+            // receiver, so claim the radio explicitly and never keep a PendingIntent scan beside the worker scan.
+            AutoBleController.disableScanOnly(applicationContext)
 
             val completed = withTimeoutOrNull(TimeUnit.MINUTES.toMillis(MAX_RUNTIME_MINUTES)) {
                 runScaleSync(device, correlationId, sessionToken)
@@ -235,7 +238,7 @@ class BackgroundBleSyncWorker(
                 diagnostics.add("BLE background: using the BluetoothDevice from the current ScanResult; the address is not persisted.")
                 client.startFromDetectedDevice(device)
             } else {
-                diagnostics.add("BLE background: no device object after process recreation; retrying filtered BLE detection.")
+                diagnostics.add("BLE background: no live device for this worker attempt; starting a filtered BLE scan.")
                 client.startScan()
             }
         } catch (e: Exception) {

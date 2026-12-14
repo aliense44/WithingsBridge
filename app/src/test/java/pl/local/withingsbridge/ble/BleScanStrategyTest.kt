@@ -147,6 +147,20 @@ class BleScanStrategyTest {
     }
 
     @Test
+    fun gattConnectWaitsBrieflyAfterStoppingTheScan() {
+        assertEquals(500L, GattConnectPolicy.SETTLE_DELAY_MS)
+        assertTrue(GattConnectPolicy.SETTLE_DELAY_MS in 250L..2_000L)
+    }
+
+    @Test
+    fun acceptedScanRegistrationIsNotTreatedAsScanResultDelivery() {
+        assertFalse(AutoBleDeliveryPolicy.isConfirmedForRegistration(null, null))
+        assertFalse(AutoBleDeliveryPolicy.isConfirmedForRegistration("registration-a", null))
+        assertFalse(AutoBleDeliveryPolicy.isConfirmedForRegistration("registration-b", "registration-a"))
+        assertTrue(AutoBleDeliveryPolicy.isConfirmedForRegistration("registration-a", "registration-a"))
+    }
+
+    @Test
     fun gatt133ClosesOldSessionBeforeExactlyOneRediscoveryRetry() {
         val events = mutableListOf<String>()
         val action = GattRecoveryPolicy.handleConnectionFailure(

@@ -113,6 +113,14 @@ internal class KnownScaleStore(context: Context) {
     }
 }
 
+/**
+ * Android's BLE stack can reject a connect with status 133 when connectGatt() follows stopScan() immediately.
+ * A short bounded settle delay lets the controller finish releasing the scan before the central opens GATT.
+ */
+internal object GattConnectPolicy {
+    const val SETTLE_DELAY_MS = 500L
+}
+
 internal enum class GattFailureAction { RETRY_AFTER_RESCAN, FAIL }
 
 /** Guarantees cleanup happens before either a fresh scan or terminal error handling. */

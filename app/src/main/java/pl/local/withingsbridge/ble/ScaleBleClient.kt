@@ -143,6 +143,7 @@ internal class ScaleBleClient(
     private var waitingForBond = false
     private var finishReported = false
     private var retryScanRunnable: Runnable? = null
+    private var connectRunnable: Runnable? = null
     private val frameDecoder = WppFrameDecoder()
     private val storedPayloads = mutableListOf<ByteArray>()
     private val replyTimeout = Runnable {
@@ -555,7 +556,29 @@ internal class ScaleBleClient(
         connect(device)
     }
 
+    /**
+     * The scanner must be fully stopped before connectGatt(). Both a foreground scan result and a PendingIntent scan
+     * result arrive immediately after scan activity, and Android can answer an immediate connect with status 133.
+     */
     private fun connect(device: BluetoothDevice) {
+        if (!hasPermission(Manifest.permission.BLUETOOTH_CONNECT)) {
+            rejectStart(str(R.string.ble_fail_connect_permission), SyncFailure.PERMISSION)
+            return
+        }
+        connectRunnable?.let(main::removeCallbacks)
+        state = State.CONNECTING
+        gattStage = "GATT_CONNECT_SETTLE"
+        backgroundEvent("BG_GATT_CONNECT_SCHEDULED", "delayMs=${GattConnectPolicy.SETTLE_DELAY_MS}; transport=LE")
+        val scheduled = Runnable {
+            connectRunnable = null
+            if (disposed || state != State.CONNECTING) return@Runnable
+            connectNow(device)
+        }
+        connectRunnable = scheduled
+        main.postDelayed(scheduled, GattConnectPolicy.SETTLE_DELAY_MS)
+    }
+
+    private fun connectNow(device: BluetoothDevice) {
         if (!hasPermission(Manifest.permission.BLUETOOTH_CONNECT)) {
             rejectStart(str(R.string.ble_fail_connect_permission), SyncFailure.PERMISSION)
             return
@@ -1270,6 +1293,8 @@ internal class ScaleBleClient(
         main.removeCallbacks(filteredScanTimeout)
         retryScanRunnable?.let(main::removeCallbacks)
         retryScanRunnable = null
+        connectRunnable?.let(main::removeCallbacks)
+        connectRunnable = null
         state = State.FAILED
         diagnostics.add("BLE: $message")
         onStatus(message)
@@ -1289,6 +1314,8 @@ internal class ScaleBleClient(
 
     private fun closeGatt(expected: BluetoothGatt?, expectedSession: Long?) {
         cancelTimeout()
+        connectRunnable?.let(main::removeCallbacks)
+        connectRunnable = null
         if (expectedSession != null && (activeGattSession != expectedSession || gatt !== expected)) {
             expected?.let(::closeDetachedGatt)
             return

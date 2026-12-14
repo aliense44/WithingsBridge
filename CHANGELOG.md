@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 2.2.2
+
+- Version 2.2.2 (versionCode 12). Package id and signing configuration are unchanged.
 
 ### Health Connect export
 
@@ -31,9 +33,17 @@
 - Unexpected WPP replies during probe, protocol error replies and timeouts now include safe routing diagnostics: protocol state, command id, GATT stage, session number and response class. Keys, challenges, authentication responses and frame payloads are never logged.
 - Trend tooltips show a third line with the measurement clock time in the phone's local zone. A timestamp estimated from receive time is marked with `~` and announced as approximate in the accessibility description. No database schema or grouping logic was changed.
 
-### Verification for BLE and trend changes
+### BLE background reliability in 2.2.2
 
-- Android unit tests: 201 passed. KL Fetcher Python tests: 47 passed. Debug and release builds successful. Lint: 0 errors, 70 warnings. Instrumented tests were compiled but not executed; no physical-device test was performed in this cycle.
+- GATT connect is now scheduled 500 ms after the scan is stopped. The log showed both failed connections starting immediately after scan activity and ending with status 133; the bounded settle delay lets the Android controller release the scan before opening GATT.
+- A WorkManager retry now stops the system PendingIntent scan before starting its own filtered scan. This prevents a retry from scanning beside the background receiver and keeps a single owner of BLE radio activity. The 60-second post-success duplicate guard and the single-session lease are unchanged.
+- Scan registration and scan-result delivery are diagnosed separately. `BG_SCAN_REGISTERED accepted=true` is no longer treated as proof of delivery; a later `BG_SCAN_DELIVERY_CONFIRMED` records the first actual result for that registration and its latency. Persistent state exposes the registration time, last delivery time and whether delivery was confirmed for the current registration.
+- The `retry_cooldown` log now records the active retry interval and post-success guard. The supplied log confirms that skipped scan batches occurred while WorkManager already had a retry scheduled, not because a required retry was permanently blocked.
+- The fallback diagnostic no longer claims that a missing in-memory device proves process recreation; it now describes the actual worker condition.
+
+### Verification for 2.2.2
+
+- Android unit tests: 203 passed. Android instrumented tests were compiled but not executed. Debug and release builds successful. Lint: 0 errors, 70 warnings. No physical-device or emulator test was performed in this cycle; GATT 133 recovery, task-removal behavior and background delivery therefore still require a hardware test.
 
 ## 2.2.1-rc.1 (public test build)
 

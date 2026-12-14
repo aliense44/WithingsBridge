@@ -19,6 +19,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.os.ParcelUuid
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import androidx.work.WorkManager
 import pl.local.withingsbridge.R
 import pl.local.withingsbridge.data.Diagnostics
@@ -42,6 +43,14 @@ data class AutoBleSnapshot(
     val backgroundWbs13MatchCount: Int = 0,
     val lastBackgroundEvent: String? = null,
     val reconciliationPending: Boolean = false,
+    val registrationAcceptedAtMillis: Long? = null,
+    val lastScanDeliveryMillis: Long? = null,
+    val deliveryConfirmedForCurrentRegistration: Boolean = false,
+)
+
+data class BackgroundScanDelivery(
+    val firstForRegistration: Boolean,
+    val registrationLatencyMillis: Long?,
 )
 
 /** Durable user preference and conservative status for the system PendingIntent scan. */
@@ -55,6 +64,8 @@ class AutoBleStateStore(context: Context) {
         val registered = persistedRegistered && AutoBleController.registrationConfirmedInThisProcess()
         val reconciliationPending = persistedRegistered && !registered
         val activeSince = prefs.getLong(KEY_ACTIVE_SINCE, 0L)
+        val registrationCorrelation = prefs.getString(KEY_CORRELATION_ID, null)
+        val deliveredCorrelation = prefs.getString(KEY_DELIVERY_CORRELATION_ID, null)
         return AutoBleSnapshot(
             enabled = prefs.getBoolean(KEY_ENABLED, false),
             registered = registered,
@@ -68,6 +79,12 @@ class AutoBleStateStore(context: Context) {
             backgroundWbs13MatchCount = prefs.getInt(KEY_BG_MATCH_COUNT, 0),
             lastBackgroundEvent = prefs.getString(KEY_BG_LAST_EVENT, null),
             reconciliationPending = reconciliationPending,
+            registrationAcceptedAtMillis = prefs.getLong(KEY_REGISTRATION_ACCEPTED_AT, 0L).takeIf { it > 0L },
+            lastScanDeliveryMillis = prefs.getLong(KEY_LAST_SCAN_DELIVERY, 0L).takeIf { it > 0L },
+            deliveryConfirmedForCurrentRegistration = AutoBleDeliveryPolicy.isConfirmedForRegistration(
+                registrationCorrelation,
+                deliveredCorrelation,
+            ),
         )
     }
 
@@ -112,17 +129,41 @@ class AutoBleStateStore(context: Context) {
 
     fun setCorrelationId(value: String) { prefs.edit().putString(KEY_CORRELATION_ID, value).apply() }
 
+    fun recordRegistrationAccepted(correlationId: String, nowMillis: Long = System.currentTimeMillis()) {
+        prefs.edit {
+            putLong(KEY_REGISTRATION_ACCEPTED_AT, nowMillis)
+            putString(KEY_REGISTRATION_ACCEPTED_CORRELATION_ID, correlationId)
+        }
+    }
+
     fun recordBackgroundEvent(event: String) {
         prefs.edit().putString(KEY_BG_LAST_EVENT, event.take(700)).apply()
     }
 
-    fun recordBackgroundScanDelivery(resultCount: Int) {
-        synchronized(BG_COUNTER_LOCK) {
-            prefs.edit()
-                .putInt(KEY_BG_RECEIVER_COUNT, prefs.getInt(KEY_BG_RECEIVER_COUNT, 0) + 1)
-                .putInt(KEY_BG_RESULT_COUNT, prefs.getInt(KEY_BG_RESULT_COUNT, 0) + resultCount.coerceAtLeast(0))
-                .apply()
-        }
+    fun recordBackgroundScanDelivery(
+        resultCount: Int,
+        deliveredCorrelationId: String? = null,
+        nowMillis: Long = System.currentTimeMillis(),
+    ): BackgroundScanDelivery = synchronized(BG_COUNTER_LOCK) {
+        val registrationCorrelation = prefs.getString(KEY_CORRELATION_ID, null)
+        val previousDeliveryCorrelation = prefs.getString(KEY_DELIVERY_CORRELATION_ID, null)
+        val deliveryCorrelation = deliveredCorrelationId ?: registrationCorrelation
+        val firstForRegistration =
+            AutoBleDeliveryPolicy.isConfirmedForRegistration(registrationCorrelation, deliveryCorrelation) &&
+                !AutoBleDeliveryPolicy.isConfirmedForRegistration(registrationCorrelation, previousDeliveryCorrelation)
+        val acceptedCorrelation = prefs.getString(KEY_REGISTRATION_ACCEPTED_CORRELATION_ID, null)
+        val acceptedAt = prefs.getLong(KEY_REGISTRATION_ACCEPTED_AT, 0L)
+        val latency = if (
+            acceptedAt > 0L &&
+            AutoBleDeliveryPolicy.isConfirmedForRegistration(deliveryCorrelation, acceptedCorrelation)
+        ) (nowMillis - acceptedAt).coerceAtLeast(0L) else null
+        prefs.edit()
+            .putInt(KEY_BG_RECEIVER_COUNT, prefs.getInt(KEY_BG_RECEIVER_COUNT, 0) + 1)
+            .putInt(KEY_BG_RESULT_COUNT, prefs.getInt(KEY_BG_RESULT_COUNT, 0) + resultCount.coerceAtLeast(0))
+            .putLong(KEY_LAST_SCAN_DELIVERY, nowMillis)
+            .putString(KEY_DELIVERY_CORRELATION_ID, deliveryCorrelation)
+            .apply()
+        BackgroundScanDelivery(firstForRegistration, latency)
     }
 
     fun recordBackgroundWbs13Match() {
@@ -149,6 +190,10 @@ class AutoBleStateStore(context: Context) {
         const val KEY_LAST_ATTEMPT = "last_attempt_wall_time"
         const val KEY_LAST_REGISTRATION_RECOVERY = "last_registration_recovery_wall_time"
         const val KEY_CORRELATION_ID = "scan_correlation_id"
+        const val KEY_REGISTRATION_ACCEPTED_AT = "scan_registration_accepted_wall_time"
+        const val KEY_REGISTRATION_ACCEPTED_CORRELATION_ID = "scan_registration_accepted_correlation_id"
+        const val KEY_LAST_SCAN_DELIVERY = "scan_last_delivery_wall_time"
+        const val KEY_DELIVERY_CORRELATION_ID = "scan_delivery_correlation_id"
         const val KEY_BG_RECEIVER_COUNT = "bg_receiver_count"
         const val KEY_BG_RESULT_COUNT = "bg_scan_result_count"
         const val KEY_BG_MATCH_COUNT = "bg_wbs13_match_count"
@@ -179,6 +224,15 @@ internal object AutoBleTriggerPolicy {
 internal object AutoBleRegistrationPolicy {
     fun shouldRegister(enabled: Boolean, alreadyAccepted: Boolean, confirmedInProcess: Boolean): Boolean =
         enabled && !(alreadyAccepted && confirmedInProcess)
+}
+
+/**
+ * Accepting startScan() only proves that Android registered the PendingIntent. It does not prove that a scan result
+ * will be delivered later. Delivery is therefore tied to the correlation id of the registration that produced it.
+ */
+internal object AutoBleDeliveryPolicy {
+    fun isConfirmedForRegistration(registrationCorrelationId: String?, deliveredCorrelationId: String?): Boolean =
+        !registrationCorrelationId.isNullOrBlank() && registrationCorrelationId == deliveredCorrelationId
 }
 
 internal object AutoBleRuntimeDiagnostics {
@@ -297,6 +351,7 @@ object AutoBleController {
         // A fresh process cannot query Android's registered PendingIntent scans. Stop the stable token
         // once before reinstalling it; subsequent Activity ON_RESUME calls are no-ops.
         if (reconcile) stopScanSafely(app)
+        val previousRegistration = state.snapshot()
         val correlationId = UUID.randomUUID().toString()
         state.setCorrelationId(correlationId)
         val environment = AutoBleRuntimeDiagnostics.describe(app)
@@ -304,7 +359,10 @@ object AutoBleController {
             app,
             correlationId,
             "BG_SCAN_REGISTER_REQUESTED",
-            "origin=auto_ble; filtry=service_uuid_prefix:${Wbs13PendingIntentFilterPlan.filter.uuid}; mask=${Wbs13PendingIntentFilterPlan.filter.mask}; mode=BALANCED(background_low_power); callback=ALL_MATCHES; reportDelayMs=${BackgroundBleScanSettingsPlan.REPORT_DELAY_MS}; reconcile=$reconcile; $environment",
+            "origin=auto_ble; filtry=service_uuid_prefix:${Wbs13PendingIntentFilterPlan.filter.uuid}; mask=${Wbs13PendingIntentFilterPlan.filter.mask}; mode=BALANCED(background_low_power); callback=ALL_MATCHES; reportDelayMs=${BackgroundBleScanSettingsPlan.REPORT_DELAY_MS}; reconcile=$reconcile; " +
+                "previousDeliveryConfirmed=${previousRegistration.deliveryConfirmedForCurrentRegistration}; " +
+                "previousRegistrationAcceptedAtMillis=${previousRegistration.registrationAcceptedAtMillis ?: "none"}; " +
+                "previousLastDeliveryMillis=${previousRegistration.lastScanDeliveryMillis ?: "none"}; $environment",
         )
         val code = runCatching {
             scanner.startScan(filters(), backgroundScanSettings(), pendingIntent(app, correlationId))
@@ -322,6 +380,7 @@ object AutoBleController {
                 app.ls(R.string.auto_msg_registered)
             }
             state.setRegistration(true, label)
+            state.recordRegistrationAccepted(correlationId)
             state.recordError("")
             reconciledInThisProcess.set(true)
             BackgroundBleTrace.log(app, correlationId, "BG_SCAN_REGISTERED", "accepted=true; androidResult=$code; systemAccepted=true; $environment")
@@ -450,7 +509,8 @@ class Wbs13ScanReceiver : BroadcastReceiver() {
             ?: state.correlationId()
             ?: UUID.randomUUID().toString()
         val payload = runCatching { PendingIntentScanPayloadReader.read(intent, Build.VERSION.SDK_INT) }.getOrElse { error ->
-            state.recordBackgroundScanDelivery(0)
+            val delivery = state.recordBackgroundScanDelivery(0, correlationId)
+            logScanDelivery(context, correlationId, delivery)
             BackgroundBleTrace.log(
                 context,
                 correlationId,
@@ -460,7 +520,8 @@ class Wbs13ScanReceiver : BroadcastReceiver() {
             BackgroundBleTrace.log(context, correlationId, "BG_SCAN_ERROR", "stage=payload_parse; exception=${error.javaClass.simpleName}")
             return
         }
-        state.recordBackgroundScanDelivery(payload.results.size)
+        val delivery = state.recordBackgroundScanDelivery(payload.results.size, correlationId)
+        logScanDelivery(context, correlationId, delivery)
         BackgroundBleTrace.log(
             context,
             correlationId,
@@ -538,7 +599,13 @@ class Wbs13ScanReceiver : BroadcastReceiver() {
                 }
                 BackgroundBleTrace.log(context, correlationId, "BG_WBS13_MATCHED", resultDiagnostic(match, recognized = true))
                 if (!state.mayStartAutoSync()) {
-                    BackgroundBleTrace.log(context, correlationId, "BG_WBS13_MATCHED", "dispatch=skipped; reason=retry_cooldown")
+                    BackgroundBleTrace.log(
+                        context,
+                        correlationId,
+                        "BG_WBS13_MATCHED",
+                        "dispatch=skipped; reason=retry_cooldown; minRetryIntervalMs=${AutoBleTriggerPolicy.MIN_RETRY_INTERVAL_MS}; " +
+                            "postSuccessGuardMs=${AutoBleTriggerPolicy.POST_SUCCESS_GUARD_MS}",
+                    )
                     return@Thread
                 }
                 // A scan batch may be delivered after the session that consumed the same physical scan has closed.
@@ -620,6 +687,20 @@ class Wbs13ScanReceiver : BroadcastReceiver() {
                 pendingResult.finish()
             }
         }.start()
+    }
+
+    /**
+     * A separate event from BG_SCAN_REGISTERED: only an actual PendingIntent callback proves that Android delivered
+     * a result for the current registration. An accepted registration alone is not treated as delivery.
+     */
+    private fun logScanDelivery(context: Context, correlationId: String, delivery: BackgroundScanDelivery) {
+        if (!delivery.firstForRegistration) return
+        BackgroundBleTrace.log(
+            context,
+            correlationId,
+            "BG_SCAN_DELIVERY_CONFIRMED",
+            "firstForRegistration=true; registrationLatencyMs=${delivery.registrationLatencyMillis ?: "unknown"}",
+        )
     }
 
     /**
