@@ -42,7 +42,7 @@ class RoomMigrationInstrumentedTest {
             legacy.close()
 
             val database = Room.databaseBuilder(context, BridgeDatabase::class.java, databaseName)
-                .addMigrations(BridgeDatabase.MIGRATION_1_2, BridgeDatabase.MIGRATION_2_3, BridgeDatabase.MIGRATION_3_4, BridgeDatabase.MIGRATION_4_5, BridgeDatabase.MIGRATION_5_6)
+                .addMigrations(BridgeDatabase.MIGRATION_1_2, BridgeDatabase.MIGRATION_2_3, BridgeDatabase.MIGRATION_3_4, BridgeDatabase.MIGRATION_4_5, BridgeDatabase.MIGRATION_5_6, BridgeDatabase.MIGRATION_6_7)
                 .build()
             try {
                 val migrated = database.measurements().findById("synthetic-migration-row")
@@ -80,7 +80,7 @@ class RoomMigrationInstrumentedTest {
                 close()
             }
             val database = Room.databaseBuilder(context, BridgeDatabase::class.java, databaseName)
-                .addMigrations(BridgeDatabase.MIGRATION_4_5, BridgeDatabase.MIGRATION_5_6)
+                .addMigrations(BridgeDatabase.MIGRATION_4_5, BridgeDatabase.MIGRATION_5_6, BridgeDatabase.MIGRATION_6_7)
                 .build()
             try {
                 val measurement = database.measurements().findById("v4-measurement")
@@ -150,6 +150,59 @@ class RoomMigrationInstrumentedTest {
             }
         } finally {
             helper.close()
+            context.deleteDatabase(databaseName)
+        }
+    }
+
+    @Test
+    fun migration6To7KeepsExistingMeasurementsAndProfilesAndStartsWithoutTombstones() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val databaseName = "migration-v6-test-${System.nanoTime()}.db"
+        try {
+            VersionFourDatabase(context, databaseName).apply {
+                writableDatabase.close()
+                close()
+            }
+            // Bring the fixture to the real version 6 schema with the production migrations, then let Room apply 6 to 7.
+            val helper = FrameworkSQLiteOpenHelperFactory().create(
+                SupportSQLiteOpenHelper.Configuration.builder(context)
+                    .name(databaseName)
+                    .callback(object : SupportSQLiteOpenHelper.Callback(4) {
+                        override fun onCreate(db: SupportSQLiteDatabase) = Unit
+                        override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+                    })
+                    .build(),
+            )
+            try {
+                val db = helper.writableDatabase
+                BridgeDatabase.MIGRATION_4_5.migrate(db)
+                BridgeDatabase.MIGRATION_5_6.migrate(db)
+                db.execSQL("PRAGMA user_version = 6")
+            } finally {
+                helper.close()
+            }
+
+            val database = Room.databaseBuilder(context, BridgeDatabase::class.java, databaseName)
+                .addMigrations(BridgeDatabase.MIGRATION_6_7)
+                .build()
+            try {
+                val measurement = database.measurements().findById("v4-measurement")
+                assertNotNull(measurement)
+                assertEquals(80.0, measurement!!.weightKg!!, 0.0)
+                assertEquals("User 1", measurement.manualProfile)
+                assertEquals(1L, measurement.sourceUserId)
+                assertEquals("WYEKSPORTOWANO", measurement.exportStatus)
+
+                val profile = database.localProfiles().find("User 1")
+                assertNotNull(profile)
+                assertTrue(profile!!.exportConsent)
+                assertEquals(176, profile.heightCm)
+                assertEquals("User 1", database.profileMappings().find(1L)?.localProfile)
+                assertEquals(0, database.measurements().deletedIds().size)
+            } finally {
+                database.close()
+            }
+        } finally {
             context.deleteDatabase(databaseName)
         }
     }

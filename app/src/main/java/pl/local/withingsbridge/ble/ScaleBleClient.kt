@@ -92,6 +92,8 @@ internal class ScaleBleClient(
     private var nextGattSession = 0L
     private var activeGattSession: Long? = null
     private var gattRetryCount = 0
+    private var connectReason = "scan_match"
+    private var lastGattCloseElapsedMs: Long? = null
     private var characteristic: BluetoothGattCharacteristic? = null
     private var state: State = State.IDLE
         set(value) {
@@ -143,11 +145,13 @@ internal class ScaleBleClient(
     private var waitingForBond = false
     private var finishReported = false
     private var retryScanRunnable: Runnable? = null
+    private var connectRunnable: Runnable? = null
     private val frameDecoder = WppFrameDecoder()
     private val storedPayloads = mutableListOf<ByteArray>()
     private val replyTimeout = Runnable {
-        diagnostics.add("BLE: timeout; etap=$gattStage")
-        backgroundEvent("BG_GATT_TIMEOUT", "stage=$gattStage")
+        val details = protocolContext(command = null, response = "timeout")
+        diagnostics.add("BLE: timeout; $details")
+        backgroundEvent("BG_GATT_TIMEOUT", details)
         fail(str(R.string.ble_fail_gatt_timeout, gattStage), SyncFailure.TIMEOUT)
     }
     private val saveTimeout = Runnable {
@@ -226,6 +230,7 @@ internal class ScaleBleClient(
         // This build is configured for the confirmed WBS13 target; persist model/service data, never its rotating address.
         knownScaleStore.rememberWbs13()
         gattRetryCount = 0
+        connectReason = "foreground_scan_match"
         finishReported = false
         resultDelivered = false
         lastFailure = SyncFailure.NONE
@@ -244,6 +249,7 @@ internal class ScaleBleClient(
         resultDelivered = false
         lastFailure = SyncFailure.NONE
         gattRetryCount = 0
+        connectReason = "pending_intent_scan_result"
         retryScanRunnable?.let(main::removeCallbacks)
         retryScanRunnable = null
         stopScanning(null)
@@ -554,7 +560,35 @@ internal class ScaleBleClient(
         connect(device)
     }
 
+    /**
+     * The scanner must be fully stopped before connectGatt(). Both a foreground scan result and a PendingIntent scan
+     * result arrive immediately after scan activity, and Android can answer an immediate connect with status 133.
+     */
     private fun connect(device: BluetoothDevice) {
+        if (!hasPermission(Manifest.permission.BLUETOOTH_CONNECT)) {
+            rejectStart(str(R.string.ble_fail_connect_permission), SyncFailure.PERMISSION)
+            return
+        }
+        connectRunnable?.let(main::removeCallbacks)
+        state = State.CONNECTING
+        gattStage = "GATT_CONNECT_SETTLE"
+        val sinceClose = lastGattCloseElapsedMs?.let { (SystemClock.elapsedRealtime() - it).coerceAtLeast(0L) }
+        backgroundEvent(
+            "BG_GATT_CONNECT_SCHEDULED",
+            "delayMs=${GattConnectPolicy.SETTLE_DELAY_MS}; transport=LE; reason=$connectReason; " +
+                "retryIndex=$gattRetryCount; sincePreviousCloseMs=${sinceClose ?: "none"}; " +
+                "adapterEnabled=${adapter?.isEnabled == true}",
+        )
+        val scheduled = Runnable {
+            connectRunnable = null
+            if (disposed || state != State.CONNECTING) return@Runnable
+            connectNow(device)
+        }
+        connectRunnable = scheduled
+        main.postDelayed(scheduled, GattConnectPolicy.SETTLE_DELAY_MS)
+    }
+
+    private fun connectNow(device: BluetoothDevice) {
         if (!hasPermission(Manifest.permission.BLUETOOTH_CONNECT)) {
             rejectStart(str(R.string.ble_fail_connect_permission), SyncFailure.PERMISSION)
             return
@@ -596,16 +630,28 @@ internal class ScaleBleClient(
                         retriesUsed = gattRetryCount,
                         closeExistingGatt = { closeGatt(g, session) },
                         rescan = {
+                            val retryIndex = gattRetryCount
+                            val delayMs = GattRecoveryPolicy.retryDelayMillis(retryIndex)
                             gattRetryCount++
+                            connectReason = "gatt_retry_$gattRetryCount"
                             state = State.IDLE
-                            diagnostics.add("BLE: transient GATT error $status ($statusName); session closed, scanning again once.")
+                            diagnostics.add(
+                                "BLE: transient GATT error $status ($statusName); session closed; " +
+                                    "retry ${gattRetryCount}/${GattRecoveryPolicy.MAX_RETRIES} in ${delayMs} ms; " +
+                                    "stage=$gattStage; adapterEnabled=${adapter?.isEnabled == true}.",
+                            )
+                            backgroundEvent(
+                                "BG_GATT_RETRY_SCHEDULED",
+                                "retryIndex=$retryIndex; nextAttempt=$gattRetryCount; maxRetries=${GattRecoveryPolicy.MAX_RETRIES}; " +
+                                    "delayMs=$delayMs; status=$status; stage=$gattStage; adapterEnabled=${adapter?.isEnabled == true}",
+                            )
                             onStatus(str(R.string.ble_status_reconnecting))
                             val retry = Runnable {
                                 retryScanRunnable = null
                                 if (state == State.IDLE) startScanInternal()
                             }
                             retryScanRunnable = retry
-                            main.postDelayed(retry, GATT_RETRY_DELAY_MS)
+                            main.postDelayed(retry, delayMs)
                         },
                         fail = {
                             fail(if (GattRecoveryPolicy.isTransient(status)) {
@@ -712,7 +758,7 @@ internal class ScaleBleClient(
     }
 
     private fun isCurrentGatt(g: BluetoothGatt, session: Long): Boolean =
-        gatt === g && activeGattSession == session
+        GattCallbackPolicy.isCurrent(g, session, gatt, activeGattSession)
 
     private fun discoverServices(g: BluetoothGatt, session: Long) {
         if (!isCurrentGatt(g, session)) return
@@ -865,7 +911,12 @@ internal class ScaleBleClient(
         if (command == Wpp.CMD_ERROR) return handleProtocolError(objects)
         when (state) {
             State.WAIT_PROBE -> {
-                if (command != Wpp.CMD_PROBE_CHALLENGE) return fail(str(R.string.ble_fail_no_auth_start), SyncFailure.PROTOCOL)
+                if (command != Wpp.CMD_PROBE_CHALLENGE) {
+                    val details = protocolContext(command, "wpp_command")
+                    diagnostics.add("BLE: expected the probe challenge but received another WPP command; $details.")
+                    backgroundEvent("BG_WPP_PROTOCOL_MISMATCH", details)
+                    return fail(str(R.string.ble_fail_no_auth_start), SyncFailure.PROTOCOL)
+                }
                 val challengeTlv = objects.firstOrNull { it.type == Wpp.T_PROBE_CHALLENGE }
                     ?: return fail(str(R.string.ble_fail_no_challenge), SyncFailure.PROTOCOL)
                 val parsed = parseChallenge(challengeTlv.value) ?: return fail(str(R.string.ble_fail_bad_challenge), SyncFailure.PROTOCOL)
@@ -1057,9 +1108,19 @@ internal class ScaleBleClient(
             -5 -> str(R.string.ble_fail_auth_rejected)
             else -> str(R.string.ble_fail_request_rejected)
         }
-        diagnostics.add("BLE: the scale rejected the protocol request (code ${code ?: "unknown"}).")
+        val details = protocolContext(Wpp.CMD_ERROR, "error_response")
+        diagnostics.add("BLE: the scale rejected the protocol request (code ${code ?: "unknown"}); $details.")
+        backgroundEvent("BG_WPP_PROTOCOL_ERROR", "$details; errorCode=${code ?: "unknown"}")
         fail(reason, failure)
     }
+
+    /**
+     * Safe protocol context for diagnostics. It records routing metadata only: never a key, challenge, authentication
+     * response or any other frame payload.
+     */
+    private fun protocolContext(command: Int?, response: String): String =
+        "state=${state.name}; command=${command?.let { "0x%04X".format(it) } ?: "none"}; " +
+            "stage=$gattStage; session=${activeGattSession ?: "none"}; response=$response"
 
     private fun parseChallenge(value: ByteArray): Pair<String, ByteArray>? = runCatching {
         require(value.isNotEmpty())
@@ -1254,6 +1315,8 @@ internal class ScaleBleClient(
         main.removeCallbacks(filteredScanTimeout)
         retryScanRunnable?.let(main::removeCallbacks)
         retryScanRunnable = null
+        connectRunnable?.let(main::removeCallbacks)
+        connectRunnable = null
         state = State.FAILED
         diagnostics.add("BLE: $message")
         onStatus(message)
@@ -1273,6 +1336,8 @@ internal class ScaleBleClient(
 
     private fun closeGatt(expected: BluetoothGatt?, expectedSession: Long?) {
         cancelTimeout()
+        connectRunnable?.let(main::removeCallbacks)
+        connectRunnable = null
         if (expectedSession != null && (activeGattSession != expectedSession || gatt !== expected)) {
             expected?.let(::closeDetachedGatt)
             return
@@ -1288,8 +1353,12 @@ internal class ScaleBleClient(
         unregisterBondReceiver()
         current?.let(::closeDetachedGatt)
         if (current != null) {
+            lastGattCloseElapsedMs = SystemClock.elapsedRealtime()
             backgroundGattCloseLogged = true
-            backgroundEvent("BG_GATT_CLOSED", "session=${closedSession ?: "unknown"}; closed=true")
+            backgroundEvent(
+                "BG_GATT_CLOSED",
+                "session=${closedSession ?: "unknown"}; closed=true; atElapsedMs=$lastGattCloseElapsedMs",
+            )
         }
     }
 
@@ -1306,7 +1375,6 @@ internal class ScaleBleClient(
         val SCAN_TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS")
             .withZone(ZoneId.systemDefault())
         const val SCAN_WINDOW_MS = BleScanMetrics.SCAN_WINDOW_MS
-        const val GATT_RETRY_DELAY_MS = 1_200L
         const val REPLY_TIMEOUT_MS = 15_000L
         const val WRITE_FRAGMENT_SIZE = 20
         const val WRITE_GAP_MS = 20L

@@ -6,6 +6,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import pl.local.withingsbridge.sync.SyncCoordinator
 
 class BleScanStrategyTest {
     @Test
@@ -75,9 +76,9 @@ class BleScanStrategyTest {
     }
 
     @Test
-    fun workUsesAStableUniqueChainWithoutDroppingAQueuedCurrentDevice() {
+    fun workUsesKeepSoARunningReadOrScheduledRetryIsNeverReplaced() {
         assertEquals("withings-background-ble-sync", BackgroundBleWorkPolicy.UNIQUE_WORK_NAME)
-        assertEquals(androidx.work.ExistingWorkPolicy.APPEND_OR_REPLACE, BackgroundBleWorkPolicy.existingWorkPolicy())
+        assertEquals(androidx.work.ExistingWorkPolicy.KEEP, BackgroundBleWorkPolicy.existingWorkPolicy())
         assertEquals(BackgroundBleWorkInput("request", "correlation"), BackgroundBleWorkPolicy.input("request", "correlation"))
     }
 
@@ -93,6 +94,34 @@ class BleScanStrategyTest {
         assertFalse(AutoBleTriggerPolicy.canStart(159_999L, 100_000L))
         assertTrue(AutoBleTriggerPolicy.canStart(160_000L, 100_000L))
         assertTrue(AutoBleTriggerPolicy.canStart(220_000L, 100_000L))
+    }
+
+    @Test
+    fun delayedScanAfterASuccessfulReadIsIgnoredButANewWeighInIsAcceptedAfterTheGuard() {
+        val lastAttempt = 100_000L
+        val lastSuccess = 160_000L
+        // The real-device sequence delivered the next scan batch three seconds after a successful read.
+        assertFalse(AutoBleTriggerPolicy.canStart(163_000L, lastAttempt, lastSuccess))
+        assertFalse(AutoBleTriggerPolicy.canStart(219_999L, lastAttempt, lastSuccess))
+        assertTrue(AutoBleTriggerPolicy.canStart(220_000L, lastAttempt, lastSuccess))
+        assertEquals(60_000L, AutoBleTriggerPolicy.POST_SUCCESS_GUARD_MS)
+    }
+
+    @Test
+    fun aManualSessionBlocksAutomaticDispatchBeforeAnyWorkerCanEnqueue() {
+        SyncCoordinator.resetForTests()
+        val manual = SyncCoordinator.tryAcquire(pl.local.withingsbridge.sync.SyncSource.MANUAL)
+        assertNotNull(manual)
+        assertTrue(AutoBleController.hasActiveSession())
+        // The receiver's beginAutoSync() would return null here, so no WorkManager request is created.
+        assertNull(AutoSyncSessionLock.acquire())
+        assertTrue(SyncCoordinator.release(manual!!))
+        assertFalse(AutoBleController.hasActiveSession())
+    }
+
+    @Test
+    fun monitoringCanBeRegisteredAgainAfterASessionPausedTheScan() {
+        assertTrue(AutoBleRegistrationPolicy.shouldRegister(enabled = true, alreadyAccepted = false, confirmedInProcess = false))
     }
 
     @Test
@@ -118,7 +147,21 @@ class BleScanStrategyTest {
     }
 
     @Test
-    fun gatt133ClosesOldSessionBeforeExactlyOneRediscoveryRetry() {
+    fun gattConnectWaitsBrieflyAfterStoppingTheScan() {
+        assertEquals(500L, GattConnectPolicy.SETTLE_DELAY_MS)
+        assertTrue(GattConnectPolicy.SETTLE_DELAY_MS in 250L..2_000L)
+    }
+
+    @Test
+    fun acceptedScanRegistrationIsNotTreatedAsScanResultDelivery() {
+        assertFalse(AutoBleDeliveryPolicy.isConfirmedForRegistration(null, null))
+        assertFalse(AutoBleDeliveryPolicy.isConfirmedForRegistration("registration-a", null))
+        assertFalse(AutoBleDeliveryPolicy.isConfirmedForRegistration("registration-b", "registration-a"))
+        assertTrue(AutoBleDeliveryPolicy.isConfirmedForRegistration("registration-a", "registration-a"))
+    }
+
+    @Test
+    fun gatt133ClosesOldSessionBeforeFirstBoundedRediscoveryRetry() {
         val events = mutableListOf<String>()
         val action = GattRecoveryPolicy.handleConnectionFailure(
             status = 133,
@@ -132,21 +175,85 @@ class BleScanStrategyTest {
     }
 
     @Test
-    fun repeatedGatt133ClosesSessionAndDoesNotStartUnboundedRetries() {
-        val events = mutableListOf<String>()
-        val action = GattRecoveryPolicy.handleConnectionFailure(
-            status = 133,
-            retriesUsed = 1,
-            closeExistingGatt = { events += "close" },
-            rescan = { events += "rescan" },
-            fail = { events += "fail" },
+    fun repeatedGatt133UsesBoundedBackoffThenStops() {
+        val firstRetry = mutableListOf<String>()
+        assertEquals(
+            GattFailureAction.RETRY_AFTER_RESCAN,
+            GattRecoveryPolicy.handleConnectionFailure(
+                status = 133,
+                retriesUsed = 0,
+                closeExistingGatt = { firstRetry += "close" },
+                rescan = { firstRetry += "rescan" },
+                fail = { firstRetry += "fail" },
+            ),
         )
-        assertEquals(GattFailureAction.FAIL, action)
-        assertEquals(listOf("close", "fail"), events)
+        assertEquals(listOf("close", "rescan"), firstRetry)
+
+        val secondRetry = mutableListOf<String>()
+        assertEquals(
+            GattFailureAction.RETRY_AFTER_RESCAN,
+            GattRecoveryPolicy.handleConnectionFailure(
+                status = 133,
+                retriesUsed = 1,
+                closeExistingGatt = { secondRetry += "close" },
+                rescan = { secondRetry += "rescan" },
+                fail = { secondRetry += "fail" },
+            ),
+        )
+        assertEquals(listOf("close", "rescan"), secondRetry)
+
+        val exhausted = mutableListOf<String>()
+        assertEquals(
+            GattFailureAction.FAIL,
+            GattRecoveryPolicy.handleConnectionFailure(
+                status = 133,
+                retriesUsed = 2,
+                closeExistingGatt = { exhausted += "close" },
+                rescan = { exhausted += "rescan" },
+                fail = { exhausted += "fail" },
+            ),
+        )
+        assertEquals(listOf("close", "fail"), exhausted)
+        assertEquals(2, GattRecoveryPolicy.MAX_RETRIES)
+        assertEquals(1_200L, GattRecoveryPolicy.retryDelayMillis(0))
+        assertEquals(3_000L, GattRecoveryPolicy.retryDelayMillis(1))
+        assertEquals(3_000L, GattRecoveryPolicy.retryDelayMillis(99))
     }
 
     @Test
-    fun gattConnectionTimeout147GetsOneBoundedFreshScanRetry() {
+    fun staleGattCallbackCannotActOnANewerActiveSession() {
+        val oldGatt = Any()
+        val newGatt = Any()
+
+        assertFalse(GattCallbackPolicy.isCurrent(oldGatt, callbackSession = 7, activeGatt = newGatt, activeSession = 8))
+        assertFalse(GattCallbackPolicy.isCurrent(oldGatt, callbackSession = 7, activeGatt = oldGatt, activeSession = 8))
+        assertFalse(GattCallbackPolicy.isCurrent(newGatt, callbackSession = 8, activeGatt = newGatt, activeSession = 7))
+        assertFalse(GattCallbackPolicy.isCurrent(null, callbackSession = 8, activeGatt = null, activeSession = 8))
+        assertTrue(GattCallbackPolicy.isCurrent(newGatt, callbackSession = 8, activeGatt = newGatt, activeSession = 8))
+    }
+
+    @Test
+    fun bluetoothStateOnInvalidatesTheOldRegistrationAndRequiresReregistration() {
+        assertEquals(AutoBleBluetoothAction.REREGISTER, AutoBleBluetoothStatePolicy.actionFor(android.bluetooth.BluetoothAdapter.STATE_ON))
+        assertEquals(AutoBleBluetoothAction.INVALIDATE, AutoBleBluetoothStatePolicy.actionFor(android.bluetooth.BluetoothAdapter.STATE_OFF))
+        assertEquals(AutoBleBluetoothAction.INVALIDATE, AutoBleBluetoothStatePolicy.actionFor(android.bluetooth.BluetoothAdapter.STATE_TURNING_OFF))
+        assertEquals(AutoBleBluetoothAction.IGNORE, AutoBleBluetoothStatePolicy.actionFor(android.bluetooth.BluetoothAdapter.STATE_TURNING_ON))
+        assertEquals("STATE_ON", AutoBleBluetoothStatePolicy.stateName(android.bluetooth.BluetoothAdapter.STATE_ON))
+        // After a manual session paused the scan, the persisted acceptance is false and registration must run again.
+        assertTrue(AutoBleRegistrationPolicy.shouldRegister(enabled = true, alreadyAccepted = false, confirmedInProcess = true))
+    }
+
+    @Test
+    fun watchdogRepairsOnlyWhenMonitoringIsEnabledAndNoSessionOwnsTheRadio() {
+        assertTrue(AutoBleWatchdogPolicy.shouldRefreshRegistration(enabled = true, bluetoothEnabled = true, sessionActive = false))
+        assertFalse(AutoBleWatchdogPolicy.shouldRefreshRegistration(enabled = false, bluetoothEnabled = true, sessionActive = false))
+        assertFalse(AutoBleWatchdogPolicy.shouldRefreshRegistration(enabled = true, bluetoothEnabled = false, sessionActive = false))
+        assertFalse(AutoBleWatchdogPolicy.shouldRefreshRegistration(enabled = true, bluetoothEnabled = true, sessionActive = true))
+        assertEquals(15L, AutoBleWatchdogPolicy.INTERVAL_MINUTES)
+    }
+
+    @Test
+    fun gattConnectionTimeout147GetsBoundedFreshScanRetry() {
         val events = mutableListOf<String>()
         val action = GattRecoveryPolicy.handleConnectionFailure(
             status = GattRecoveryPolicy.GATT_CONNECTION_TIMEOUT,
@@ -165,7 +272,7 @@ class BleScanStrategyTest {
         val events = mutableListOf<String>()
         val action = GattRecoveryPolicy.handleConnectionFailure(
             status = GattRecoveryPolicy.GATT_CONNECTION_TIMEOUT,
-            retriesUsed = 1,
+            retriesUsed = 2,
             closeExistingGatt = { events += "close" },
             rescan = { events += "rescan" },
             fail = { events += "fail" },

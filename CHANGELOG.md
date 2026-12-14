@@ -1,6 +1,35 @@
 # Changelog
 
-## Unreleased
+## 2.2.3
+
+- Version 2.2.3 (versionCode 13). Package id and signing configuration are unchanged.
+
+### Deleting readings from History
+
+- The measurement detail screen now has a trash action. A confirmation shows the reading date, time and value. For a combined weigh-in it states that the whole selected weigh-in, made of several WPP source records, will be deleted and the rest of the history stays unchanged.
+- Confirmation deletes the selected records in one transaction, returns to History and leaves every other measurement, profile, WPP mapping and Health Connect export untouched. There is no whole-history clear in this view; the existing clear-history action in Settings remains independent.
+- Added a `deleted_measurements` tombstone table and Room schema 7. The deterministic measurement ids of explicitly deleted records are stored there, and `MeasurementRepository.save()` skips a tombstoned candidate before its normal existing-row handling. A later scale sync therefore cannot recreate a deleted reading, including after an app restart, while unrelated new readings are saved normally.
+- Migration 6 to 7 creates only the tombstone table; existing measurements, profiles, WPP mappings and height history are not rewritten. No destructive migration or fallback that recreates the database is used.
+- Local deletion does not call Health Connect. The confirmation and status message state that previously exported Health Connect values remain, and export logic is unchanged.
+
+### Today to Body navigation
+
+- Tapping the body-weight card on Today switches to Body for the current profile, with the body silhouette and composition content at the start of the page. The click is limited to that card, does not start BLE synchronization and does not reset the selected profile. Back returns to Today.
+
+### Localization, documentation and tests
+
+- Added Polish and English resources for the delete action, confirmation, combined-group warning, Health Connect consequence, deletion status and the Today card accessibility description. The complete string audit found matching keys and placeholders in `values` and `values-pl`.
+- Updated `README.md`, `README.pl.md` and this changelog for 2.2.3. Settings and diagnostics behavior is unchanged; both READMEs state that.
+- Added unit tests for selecting every record of a reading once, preventing a re-sent deleted reading and saving an unrelated new reading. Added instrumented tests for transactional deletion and tombstones, plus a 6 to 7 migration test that checks existing measurement, profile and WPP mapping preservation.
+
+### Verification for 2.2.3
+
+- Android unit tests: 217 passed, including 3 new deletion tests. Debug and release builds successful; the release APK is unsigned. Lint: 0 errors, 70 warnings.
+- Android instrumented tests were compiled but not executed because no device or emulator was available. The deletion and 6 to 7 migration tests therefore still require a device run; migration correctness is not claimed from compilation alone. No physical scale test was performed in this cycle.
+
+## 2.2.2
+
+- Version 2.2.2 (versionCode 12). Package id and signing configuration are unchanged.
 
 ### Health Connect export
 
@@ -22,6 +51,26 @@
 - Added `docs/WPP_MEASUREMENT_MAP.md` (documented versus unofficial WPP identifiers, direct versus derived values) and `docs/HEALTH_CONNECT_EXPORT.md` (data types, permissions, Samsung Health visibility). Updated the Polish and English READMEs and the export-type strings.
 - Added unit tests for derived-value precedence, rounding and validation, height timeline resolution including clearing and restored values, per-timestamp BMI, and Health Connect value conversion. Instrumented tests cover migrations from version 4, the 4 to 5 height baseline, the historical-export regression with an old exported row, and height event identity.
 - Android unit tests: 193 passed. KL Fetcher Python tests: 47 passed. Debug and release builds successful. Lint: 0 errors, 70 warnings. Instrumented tests were compiled but not executed; no physical-device test was performed in this cycle.
+
+### BLE scan deduplication and trend time
+
+- A successful manual or automatic read now updates one shared post-success guard. A delayed scan batch from the same physical scan cannot open a second GATT connection after the read closes; a genuine new weigh-in is accepted again after the finite 60-second guard.
+- A recognised WBS13 result pauses the system scan while another session or queued worker owns the radio. The owner re-registers monitoring after cleanup, and the pause path re-checks for work that finished during the stop so monitoring is not left disabled.
+- Background unique work uses `KEEP` after a preflight check. A running read or scheduled retry is never replaced or appended behind, while a finished chain accepts the next real measurement normally.
+- Unexpected WPP replies during probe, protocol error replies and timeouts now include safe routing diagnostics: protocol state, command id, GATT stage, session number and response class. Keys, challenges, authentication responses and frame payloads are never logged.
+- Trend tooltips show a third line with the measurement clock time in the phone's local zone. A timestamp estimated from receive time is marked with `~` and announced as approximate in the accessibility description. No database schema or grouping logic was changed.
+
+### BLE background reliability in 2.2.2
+
+- GATT connect is now scheduled 500 ms after the scan is stopped. The log showed both failed connections starting immediately after scan activity and ending with status 133; the bounded settle delay lets the Android controller release the scan before opening GATT.
+- A WorkManager retry now stops the system PendingIntent scan before starting its own filtered scan. This prevents a retry from scanning beside the background receiver and keeps a single owner of BLE radio activity. The 60-second post-success duplicate guard and the single-session lease are unchanged.
+- Scan registration and scan-result delivery are diagnosed separately. `BG_SCAN_REGISTERED accepted=true` is no longer treated as proof of delivery; a later `BG_SCAN_DELIVERY_CONFIRMED` records the first actual result for that registration and its latency. Persistent state exposes the registration time, last delivery time and whether delivery was confirmed for the current registration.
+- The `retry_cooldown` log now records the active retry interval and post-success guard. The supplied log confirms that skipped scan batches occurred while WorkManager already had a retry scheduled, not because a required retry was permanently blocked.
+- The fallback diagnostic no longer claims that a missing in-memory device proves process recreation; it now describes the actual worker condition.
+
+### Verification for 2.2.2
+
+- Android unit tests: 203 passed. Android instrumented tests were compiled but not executed. Debug and release builds successful. Lint: 0 errors, 70 warnings. No physical-device or emulator test was performed in this cycle; GATT 133 recovery, task-removal behavior and background delivery therefore still require a hardware test.
 
 ## 2.2.1-rc.1 (public test build)
 

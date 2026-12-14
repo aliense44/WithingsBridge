@@ -5,6 +5,7 @@ import java.io.File
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 
@@ -23,6 +24,13 @@ class Diagnostics(context: Context) {
     fun copyableText(): String = store.snapshotText()
 
     fun clear() = store.clear()
+
+    /** Clears the journal and waits until the clear is durable; optionally records one new entry atomically. */
+    fun clearAndAwait(message: String? = null) = store.clearAndAwait(message)
+
+    companion object {
+        const val CLEARED_MARKER = "Diagnostics: cleared by user."
+    }
 }
 
 /**
@@ -45,20 +53,11 @@ internal class DiagnosticsStore(
     private val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneId.systemDefault())
 
     fun add(message: String) {
-        val line = "${formatter.format(clock())}  ${DiagnosticsRedactor.sanitizeLine(message, maxMessageLength)}"
+        val line = formatLine(message)
         executor.execute {
             synchronized(lock) {
                 ensureLoaded()
-                entries.addLast(line)
-                var trimmed = false
-                while (entries.size > maxEntries) { entries.removeFirst(); trimmed = true }
-                runCatching {
-                    file.parentFile?.mkdirs()
-                    if (trimmed && linesOnDisk >= maxEntries * REWRITE_FACTOR) rewrite() else {
-                        file.appendText(line + "\n", Charsets.UTF_8)
-                        linesOnDisk++
-                    }
-                }
+                appendLineLocked(line)
             }
         }
     }
@@ -70,11 +69,52 @@ internal class DiagnosticsStore(
 
     fun clear() {
         executor.execute {
-            synchronized(lock) {
-                entries.clear()
-                loaded = true
-                linesOnDisk = 0
-                runCatching { file.delete() }
+            synchronized(lock) { clearLocked() }
+        }
+    }
+
+    /**
+     * The caller may wait off the main thread. The optional message is appended under the same lock, so it cannot be
+     * lost to a concurrent add, while an add queued after this call is never removed by the clear.
+     */
+    fun clearAndAwait(message: String? = null) {
+        val done = CountDownLatch(1)
+        executor.execute {
+            try {
+                synchronized(lock) {
+                    clearLocked()
+                    if (!message.isNullOrBlank()) appendLineLocked(formatLine(message))
+                }
+            } finally {
+                done.countDown()
+            }
+        }
+        done.await()
+    }
+
+    private fun formatLine(message: String): String =
+        "${formatter.format(clock())}  ${DiagnosticsRedactor.sanitizeLine(message, maxMessageLength)}"
+
+    private fun clearLocked() {
+        entries.clear()
+        loaded = true
+        linesOnDisk = 0
+        // Truncate rather than delete: even if deletion is refused, a restart must not resurrect old entries.
+        runCatching {
+            file.parentFile?.mkdirs()
+            file.writeText("", Charsets.UTF_8)
+        }
+    }
+
+    private fun appendLineLocked(line: String) {
+        entries.addLast(line)
+        var trimmed = false
+        while (entries.size > maxEntries) { entries.removeFirst(); trimmed = true }
+        runCatching {
+            file.parentFile?.mkdirs()
+            if (trimmed && linesOnDisk >= maxEntries * REWRITE_FACTOR) rewrite() else {
+                file.appendText(line + "\n", Charsets.UTF_8)
+                linesOnDisk++
             }
         }
     }

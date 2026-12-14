@@ -37,6 +37,13 @@ internal enum class ProfileMappingStatus { SAVED, MOVE_CONFIRMATION_REQUIRED, PR
 internal data class ProfileMappingResult(val status: ProfileMappingStatus, val existingRecordsUpdated: Int = 0)
 internal enum class ProfileSaveStatus { SAVED, NAME_ALREADY_EXISTS, PROFILE_NOT_FOUND, INVALID_NAME }
 
+/** Pure deletion rules shared by the database transaction and focused unit tests. */
+internal object MeasurementDeletion {
+    fun idsFor(records: List<MeasurementEntity>): List<String> = records.map { it.id }.distinct()
+
+    fun isSuppressed(id: String, deletedIds: Set<String>): Boolean = id in deletedIds
+}
+
 internal class MeasurementRepository(private val database: BridgeDatabase) {
     private val dao = database.measurements()
     private val mappingsDao = database.profileMappings()
@@ -64,6 +71,7 @@ internal class MeasurementRepository(private val database: BridgeDatabase) {
         var existingRecordsKeptAssignment = 0
         var recordsWithAnyValidUserId = 0
         var recordsWithUnmappedSourceId = 0
+        val deletedIds = dao.deletedIds().toHashSet()
         val distinctScaleUserIds = mutableSetOf<Long>()
         records.forEach { raw ->
             if (raw.validUserIds.isNotEmpty()) recordsWithAnyValidUserId++
@@ -79,6 +87,9 @@ internal class MeasurementRepository(private val database: BridgeDatabase) {
             val profileConsent = mappedProfile?.let { profilesDao.find(it)?.takeUnless(LocalProfile::archived)?.exportConsent } ?: false
             if (WppProfileAssignment.unmatchedReason(baseCandidate, mappedProfile) == "unmapped_user_id") recordsWithUnmappedSourceId++
             val candidate = WppProfileAssignment.applyToNewRecord(baseCandidate, mappedProfile, profileConsent)
+
+            // A deleted reading stays deleted even when the scale still holds it and sends it again.
+            if (MeasurementDeletion.isSuppressed(candidate.id, deletedIds)) return@forEach
 
             // WPP uid is documented as unstable and different groups at one timestamp can be distinct data.
             // The semantic record hash deduplicates a retransmitted group without dropping sibling groups.
@@ -265,4 +276,16 @@ internal class MeasurementRepository(private val database: BridgeDatabase) {
     suspend fun retryFailedExports() = dao.retryFailedExports()
 
     suspend fun deleteLocalHistory() = dao.deleteAll()
+
+    /**
+     * Deletes the selected history records and records their deterministic ids as tombstones in one transaction.
+     * Health Connect is deliberately untouched: deleting local history never removes already exported records.
+     */
+    suspend fun deleteMeasurements(ids: List<String>): Int = database.withTransaction {
+        val distinct = ids.distinct()
+        if (distinct.isEmpty()) return@withTransaction 0
+        val now = System.currentTimeMillis()
+        dao.insertDeleted(distinct.map { DeletedMeasurement(it, now) })
+        dao.deleteByIds(distinct)
+    }
 }

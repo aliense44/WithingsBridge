@@ -286,7 +286,7 @@ internal fun SecondaryButton(label: String, onClick: () -> Unit, modifier: Modif
     }
 }
 
-internal enum class BridgeIconKind { HOME, HISTORY, ANALYSIS, PROFILE, MORE, SETTINGS, BODY, SCALE }
+internal enum class BridgeIconKind { HOME, HISTORY, ANALYSIS, PROFILE, MORE, SETTINGS, BODY, SCALE, TRASH }
 
 @Composable
 internal fun BridgeIcon(kind: BridgeIconKind, modifier: Modifier = Modifier, tint: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
@@ -327,6 +327,19 @@ internal fun BridgeIcon(kind: BridgeIconKind, modifier: Modifier = Modifier, tin
                 line(.32f to .42f, .50f to .58f, .68f to .42f)
             }
             BridgeIconKind.MORE -> listOf(.25f, .5f, .75f).forEach { drawCircle(tint, size.minDimension * .075f, Offset(size.width * .5f, size.height * it)) }
+            BridgeIconKind.TRASH -> {
+                line(.28f to .26f, .72f to .26f)
+                line(.41f to .18f, .59f to .18f)
+                drawRoundRect(
+                    tint,
+                    Offset(size.width * .33f, size.height * .30f),
+                    androidx.compose.ui.geometry.Size(size.width * .34f, size.height * .52f),
+                    androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()),
+                    style = stroke,
+                )
+                line(.45f to .40f, .45f to .72f)
+                line(.55f to .40f, .55f to .72f)
+            }
             BridgeIconKind.SETTINGS -> {
                 drawCircle(tint, size.minDimension * .27f, Offset(size.width * .5f, size.height * .5f), style = stroke)
                 drawCircle(tint, size.minDimension * .08f, Offset(size.width * .5f, size.height * .5f))

@@ -37,6 +37,7 @@
     <string name="today_no_data_title">Brak pomiarów</string>
     <string name="today_no_data_body">Włącz Bluetooth, zapisz KL i stań na wadze. Odczyty są zapisywane tylko na tym telefonie.</string>
     <string name="today_weight_label">Masa ciała</string>
+    <string name="today_weight_open_body_cd">Masa ciała. Otwórz skład ciała.</string>
     <string name="today_delta_prev" formatted="true">%1$s kg od poprzedniego pomiaru</string>
     <string name="today_delta_none">Brak wcześniejszego pomiaru tego profilu</string>
     <string name="today_last_success" formatted="true">Ostatnia udana synchronizacja: %1$s</string>
@@ -76,6 +77,7 @@
     <string name="trend_no_points">Brak pomiarów w tym zakresie.</string>
     <string name="trend_no_data">Brak pomiarów dla tego profilu.</string>
     <string name="trend_chart_cd">Wykres trendu. Dotknij lub przeciągnij, aby wybrać pomiar.</string>
+    <string name="trend_time_estimated">czas przybliżony</string>
     <string name="trend_selected" formatted="true">Wybrano: %1$s, %2$s</string>
     <string name="device_title">Waga</string>
     <string name="device_model">Withings Body Smart WBS13</string>
@@ -126,6 +128,13 @@
     <string name="history_no_weight">Brak masy</string>
     <string name="history_combined" formatted="true">Jedno ważenie · rekordów źródłowych WPP: %1$d</string>
     <string name="history_open_cd">Otwórz szczegóły pomiaru</string>
+    <string name="delete_measurement_cd">Usuń ten odczyt</string>
+    <string name="delete_measurement_title">Usunąć odczyt?</string>
+    <string name="delete_measurement_body" formatted="true">Usunąć odczyt z %1$s (wartość: %2$s)?</string>
+    <string name="delete_measurement_group_note" formatted="true">To jedno ważenie. Wszystkie rekordy źródłowe WPP zostaną usunięte (liczba: %1$d), a pozostała historia pozostanie bez zmian.</string>
+    <string name="delete_measurement_single_note">Usunięty zostanie tylko ten odczyt. Pozostałe pomiary pozostaną bez zmian.</string>
+    <string name="delete_measurement_health_connect_note">Health Connect nie zostanie zmieniony: wcześniej wyeksportowane wartości pozostaną. Operacja usuwa odczyt tylko z lokalnej historii aplikacji.</string>
+    <string name="delete_measurement_confirm">Usuń odczyt</string>
     <string name="detail_title">Szczegóły pomiaru</string>
     <string name="detail_weigh_in_title">Szczegóły ważenia</string>
     <string name="detail_back">Wróć do historii</string>
@@ -318,6 +327,7 @@
     <string name="vm_csv_done" formatted="true">Wyeksportowano %1$s rekordów do wybranego pliku CSV.</string>
     <string name="vm_csv_cannot_open">Nie można otworzyć wybranego pliku.</string>
     <string name="vm_history_deleted">Usunięto lokalną historię. Profile, mapowania, KL i dane w Health Connect pozostały bez zmian.</string>
+    <string name="vm_measurement_deleted" formatted="true">Usunięto rekordy pomiarów z lokalnej historii: %1$s. Health Connect pozostał bez zmian.</string>
     <string name="vm_export_unsupported">Te pomiary nie zawierają typów obsługiwanych przez Health Connect. Zostały zachowane lokalnie.</string>
     <string name="vm_export_skipped">Pominięto pomiary, które nie są już zatwierdzone do eksportu.</string>
     <string name="vm_export_done" formatted="true">Eksport do Health Connect zakończony. Zapisano %1$s wartości.</string>
@@ -447,6 +457,14 @@
     <string name="set_diag_filter" formatted="true">Filtr: %1$s; skan zapasowy: %2$s; zapamiętana WBS13: %3$s</string>
     <string name="set_diag_environment" formatted="true">Bluetooth i uprawnienia: %1$s</string>
     <string name="set_diag_copy">Kopiuj dziennik</string>
+    <string name="set_diag_show">Pokaż dziennik</string>
+    <string name="set_diag_delete">Usuń dziennik</string>
+    <string name="set_diag_loading">Wczytywanie dziennika diagnostycznego…</string>
+    <string name="set_diag_close">Powrót do ustawień</string>
+    <string name="set_diag_delete_title">Usunąć dziennik diagnostyczny?</string>
+    <string name="set_diag_delete_body">Usunięte zostaną wyłącznie wpisy dziennika diagnostycznego BLE. Pomiary, dane Health Connect, profile, mapowania, ustawienia i monitoring BLE pozostaną bez zmian.</string>
+    <string name="set_diag_delete_confirm">Usuń dziennik</string>
+    <string name="set_log_cleared">Dziennik diagnostyczny BLE został usunięty.</string>
     <string name="diag_clip_label">Withings Bridge — diagnostyka</string>
     <string name="prof_height_label">Wzrost do obliczenia BMI (cm, opcjonalnie)</string>
     <string name="prof_save_height">Zapisz wzrost</string>

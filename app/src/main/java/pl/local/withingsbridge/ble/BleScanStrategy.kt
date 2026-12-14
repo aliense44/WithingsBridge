@@ -1,5 +1,6 @@
 package pl.local.withingsbridge.ble
 
+import android.bluetooth.BluetoothAdapter
 import android.content.Context
 
 internal enum class BleScanMode { WPP_UUID_FILTERED, UNFILTERED }
@@ -68,7 +69,14 @@ internal object PendingIntentScanConfiguration {
 
 internal object BackgroundBleWorkPolicy {
     const val UNIQUE_WORK_NAME = "withings-background-ble-sync"
-    fun existingWorkPolicy(): androidx.work.ExistingWorkPolicy = androidx.work.ExistingWorkPolicy.APPEND_OR_REPLACE
+
+    /**
+     * KEEP never replaces a running worker or a scheduled retry. A duplicate scan is rejected before enqueueing, so
+     * the new request is accepted only when the previous chain has finished; this avoids APPEND_OR_REPLACE building
+     * a queue of redundant GATT sessions behind a running read. A genuine failed attempt still uses WorkManager's
+     * retry mechanism, and a finished chain accepts the next real measurement normally.
+     */
+    fun existingWorkPolicy(): androidx.work.ExistingWorkPolicy = androidx.work.ExistingWorkPolicy.KEEP
     fun input(requestId: String, correlationId: String): BackgroundBleWorkInput = BackgroundBleWorkInput(requestId, correlationId)
 }
 
@@ -106,13 +114,30 @@ internal class KnownScaleStore(context: Context) {
     }
 }
 
+/**
+ * Android's BLE stack can reject a connect with status 133 when connectGatt() follows stopScan() immediately.
+ * A short bounded settle delay lets the controller finish releasing the scan before the central opens GATT.
+ */
+internal object GattConnectPolicy {
+    const val SETTLE_DELAY_MS = 500L
+}
+
 internal enum class GattFailureAction { RETRY_AFTER_RESCAN, FAIL }
 
 /** Guarantees cleanup happens before either a fresh scan or terminal error handling. */
 internal object GattRecoveryPolicy {
     const val GATT_ERROR_133 = 133
     const val GATT_CONNECTION_TIMEOUT = 147
-    const val MAX_RETRIES = 1
+
+    /**
+     * Bounded recovery for a transient controller/stack failure. The first retry stays close to the previous
+     * behaviour; the second one waits longer so the controller can finish releasing the closed client. Two retries
+     * are enough to cover a transient rejection without turning a real outage into an endless reconnect loop.
+     */
+    const val MAX_RETRIES = 2
+    private val RETRY_DELAYS_MS = longArrayOf(1_200L, 3_000L)
+
+    fun retryDelayMillis(retryIndex: Int): Long = RETRY_DELAYS_MS[retryIndex.coerceIn(0, RETRY_DELAYS_MS.lastIndex)]
 
     fun connectionStatusName(status: Int): String = when (status) {
         0 -> "GATT_SUCCESS"
@@ -156,4 +181,41 @@ internal object GattRecoveryPolicy {
         fail()
         return GattFailureAction.FAIL
     }
+}
+
+/** Identity check used by every GATT callback so a late callback can never act on a newer client/session. */
+internal object GattCallbackPolicy {
+    fun isCurrent(callbackGatt: Any?, callbackSession: Long, activeGatt: Any?, activeSession: Long?): Boolean =
+        callbackGatt != null && callbackGatt === activeGatt && callbackSession == activeSession
+}
+
+/**
+ * Manifest receivers cannot receive BluetoothAdapter.ACTION_STATE_CHANGED on API 26+: it is not an implicit
+ * broadcast exception. The action therefore has to be handled by a runtime receiver while the process exists.
+ * STATE_ON always invalidates the old registration first because Android drops scans when the adapter is turned off.
+ */
+internal enum class AutoBleBluetoothAction { REREGISTER, INVALIDATE, IGNORE }
+
+internal object AutoBleBluetoothStatePolicy {
+    fun actionFor(state: Int): AutoBleBluetoothAction = when (state) {
+        BluetoothAdapter.STATE_ON -> AutoBleBluetoothAction.REREGISTER
+        BluetoothAdapter.STATE_OFF, BluetoothAdapter.STATE_TURNING_OFF -> AutoBleBluetoothAction.INVALIDATE
+        else -> AutoBleBluetoothAction.IGNORE
+    }
+
+    fun stateName(state: Int): String = when (state) {
+        BluetoothAdapter.STATE_ON -> "STATE_ON"
+        BluetoothAdapter.STATE_OFF -> "STATE_OFF"
+        BluetoothAdapter.STATE_TURNING_ON -> "STATE_TURNING_ON"
+        BluetoothAdapter.STATE_TURNING_OFF -> "STATE_TURNING_OFF"
+        else -> "STATE_UNKNOWN($state)"
+    }
+}
+
+/** A periodic worker only repairs a missing registration; it never competes with a running BLE session. */
+internal object AutoBleWatchdogPolicy {
+    const val INTERVAL_MINUTES = 15L
+
+    fun shouldRefreshRegistration(enabled: Boolean, bluetoothEnabled: Boolean, sessionActive: Boolean): Boolean =
+        enabled && bluetoothEnabled && !sessionActive
 }

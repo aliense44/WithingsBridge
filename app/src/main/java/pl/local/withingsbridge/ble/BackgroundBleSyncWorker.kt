@@ -46,6 +46,24 @@ internal object BackgroundBleDeviceRegistry {
 }
 
 internal object BackgroundBleSyncWork {
+    private const val WORK_STATE_TIMEOUT_SECONDS = 5L
+
+    /**
+     * Returns true when the unique chain already has running, enqueued or retrying work, false when it is idle, and
+     * null when WorkManager cannot answer safely. The receiver checks this before taking the session lease so a KEEP
+     * request that WorkManager would ignore cannot leave a permanently held lease behind.
+     */
+    fun hasUnfinishedWork(
+        context: Context,
+        uniqueWorkName: String = BackgroundBleWorkPolicy.UNIQUE_WORK_NAME,
+    ): Boolean? = runCatching {
+        WorkManager.getInstance(context.applicationContext)
+            .getWorkInfosForUniqueWork(uniqueWorkName)
+            .get(WORK_STATE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .orEmpty()
+            .any { !it.state.isFinished }
+    }.getOrNull()
+
     fun enqueue(
         context: Context,
         device: BluetoothDevice,
@@ -128,6 +146,9 @@ class BackgroundBleSyncWorker(
                 completionStatus = "status=skipped; reason=bluetooth_disabled"
                 return@withContext Result.success()
             }
+            // The receiver stops the system scan before the first attempt. A WorkManager retry starts without the
+            // receiver, so claim the radio explicitly and never keep a PendingIntent scan beside the worker scan.
+            AutoBleController.disableScanOnly(applicationContext)
 
             val completed = withTimeoutOrNull(TimeUnit.MINUTES.toMillis(MAX_RUNTIME_MINUTES)) {
                 runScaleSync(device, correlationId, sessionToken)
@@ -217,7 +238,7 @@ class BackgroundBleSyncWorker(
                 diagnostics.add("BLE background: using the BluetoothDevice from the current ScanResult; the address is not persisted.")
                 client.startFromDetectedDevice(device)
             } else {
-                diagnostics.add("BLE background: no device object after process recreation; retrying filtered BLE detection.")
+                diagnostics.add("BLE background: no live device for this worker attempt; starting a filtered BLE scan.")
                 client.startScan()
             }
         } catch (e: Exception) {

@@ -119,10 +119,24 @@ internal fun formatDateTimeLocal(epochMillis: Long): String = DateTimeFormatter
     .withZone(ZoneId.systemDefault())
     .format(Instant.ofEpochMilli(epochMillis))
 
-internal fun formatDateLocal(epochMillis: Long): String = DateTimeFormatter
+internal fun formatDateLocal(
+    epochMillis: Long,
+    zone: ZoneId = ZoneId.systemDefault(),
+    locale: Locale = Locale.getDefault(),
+): String = DateTimeFormatter
     .ofLocalizedDate(FormatStyle.MEDIUM)
-    .withLocale(Locale.getDefault())
-    .withZone(ZoneId.systemDefault())
+    .withLocale(locale)
+    .withZone(zone)
+    .format(Instant.ofEpochMilli(epochMillis))
+
+/** Clock time in the phone's zone, always in 24-hour form regardless of the system 12/24-hour preference. */
+internal fun formatTimeLocal(
+    epochMillis: Long,
+    zone: ZoneId = ZoneId.systemDefault(),
+    locale: Locale = Locale.getDefault(),
+): String = DateTimeFormatter
+    .ofPattern("HH:mm", locale)
+    .withZone(zone)
     .format(Instant.ofEpochMilli(epochMillis))
 
 /** Long date plus short time in the app language, e.g. "13 grudnia 2026, 19:22" / "December 13, 2026, 7:22 PM". */

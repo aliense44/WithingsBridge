@@ -1,5 +1,6 @@
 package pl.local.withingsbridge.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,6 +19,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import pl.local.withingsbridge.R
 import pl.local.withingsbridge.data.AnalysisMetric
@@ -42,6 +46,7 @@ internal fun TodayPage(
     onCancel: () -> Unit,
     onHistory: () -> Unit,
     onTrends: () -> Unit,
+    onOpenBody: () -> Unit,
 ) {
     val records = remember(measurements, selection) { ProfileSelectionLogic.filter(measurements, selection) }
     val groups = remember(records) { MeasurementHistoryGrouper.group(records) }
@@ -60,6 +65,7 @@ internal fun TodayPage(
     }
     val busy = syncState.isBusy
     val control = syncButtonState(busy, klStatus)
+    val openBodyDescription = stringResource(R.string.today_weight_open_body_cd)
 
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = BridgeSpacing.page, vertical = 8.dp),
@@ -67,7 +73,12 @@ internal fun TodayPage(
     ) {
         ProfileSelector(profiles, selection, onSelectProfile)
 
-        BridgeCard(featured = true) {
+        BridgeCard(
+            modifier = Modifier
+                .clickable(role = Role.Button, onClick = onOpenBody)
+                .semantics { contentDescription = openBodyDescription },
+            featured = true,
+        ) {
             Text(stringResource(R.string.today_weight_label), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (latestWeight == null) {
                 Text(stringResource(R.string.today_no_data_title), style = MaterialTheme.typography.headlineSmall)

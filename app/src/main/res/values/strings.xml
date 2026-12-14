@@ -37,6 +37,7 @@
     <string name="today_no_data_title">No measurements yet</string>
     <string name="today_no_data_body">Turn on Bluetooth, save your KL and step on the scale. Readings are stored on this phone only.</string>
     <string name="today_weight_label">Body weight</string>
+    <string name="today_weight_open_body_cd">Body weight. Open body composition.</string>
     <string name="today_delta_prev" formatted="true">%1$s kg since the previous measurement</string>
     <string name="today_delta_none">No earlier measurement for this profile</string>
     <string name="today_last_success" formatted="true">Last successful sync: %1$s</string>
@@ -76,6 +77,7 @@
     <string name="trend_no_points">No measurements in this range.</string>
     <string name="trend_no_data">No measurements for this profile yet.</string>
     <string name="trend_chart_cd">Trend chart. Tap or drag to select a measurement.</string>
+    <string name="trend_time_estimated">approximate time</string>
     <string name="trend_selected" formatted="true">Selected: %1$s, %2$s</string>
     <string name="device_title">Scale</string>
     <string name="device_model">Withings Body Smart WBS13</string>
@@ -126,6 +128,13 @@
     <string name="history_no_weight">No weight</string>
     <string name="history_combined" formatted="true">One weigh-in · %1$d WPP source records</string>
     <string name="history_open_cd">Open measurement details</string>
+    <string name="delete_measurement_cd">Delete this reading</string>
+    <string name="delete_measurement_title">Delete reading?</string>
+    <string name="delete_measurement_body" formatted="true">Delete the reading from %1$s (value: %2$s)?</string>
+    <string name="delete_measurement_group_note" formatted="true">This is one weigh-in. All WPP source records will be deleted (count: %1$d); the rest of the history stays unchanged.</string>
+    <string name="delete_measurement_single_note">Only this reading will be deleted. Other measurements stay unchanged.</string>
+    <string name="delete_measurement_health_connect_note">Health Connect is not changed: values exported earlier stay there. This only removes the reading from local history in this app.</string>
+    <string name="delete_measurement_confirm">Delete reading</string>
     <string name="detail_title">Measurement details</string>
     <string name="detail_weigh_in_title">Weigh-in details</string>
     <string name="detail_back">Back to history</string>
@@ -318,6 +327,7 @@
     <string name="vm_csv_done" formatted="true">Exported %1$s records to the selected CSV file.</string>
     <string name="vm_csv_cannot_open">Could not open the selected file.</string>
     <string name="vm_history_deleted">Local history deleted. Profiles, mappings, the KL key and Health Connect data were left unchanged.</string>
+    <string name="vm_measurement_deleted" formatted="true">Deleted %1$s measurement records from local history. Health Connect was not changed.</string>
     <string name="vm_export_unsupported">These measurements contain no types supported by Health Connect. They were kept locally.</string>
     <string name="vm_export_skipped">Skipped measurements that are no longer approved for export.</string>
     <string name="vm_export_done" formatted="true">Export to Health Connect finished. Saved %1$s values.</string>
@@ -447,6 +457,14 @@
     <string name="set_diag_filter" formatted="true">Filter: %1$s; fallback scan: %2$s; remembered WBS13: %3$s</string>
     <string name="set_diag_environment" formatted="true">Bluetooth and permissions: %1$s</string>
     <string name="set_diag_copy">Copy log</string>
+    <string name="set_diag_show">Show log</string>
+    <string name="set_diag_delete">Delete log</string>
+    <string name="set_diag_loading">Loading the diagnostic log…</string>
+    <string name="set_diag_close">Back to settings</string>
+    <string name="set_diag_delete_title">Delete the diagnostic log?</string>
+    <string name="set_diag_delete_body">Only BLE diagnostic entries will be removed. Measurements, Health Connect data, profiles, mappings, settings and BLE monitoring will remain unchanged.</string>
+    <string name="set_diag_delete_confirm">Delete log</string>
+    <string name="set_log_cleared">The BLE diagnostic log was deleted.</string>
     <string name="diag_clip_label">Withings Bridge — diagnostics</string>
     <string name="prof_height_label">Height for BMI calculation (cm, optional)</string>
     <string name="prof_save_height">Save height</string>

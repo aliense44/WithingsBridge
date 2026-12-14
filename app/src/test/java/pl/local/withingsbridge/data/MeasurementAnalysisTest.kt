@@ -62,6 +62,30 @@ class MeasurementAnalysisTest {
     }
 
     @Test
+    fun trendPointsCarryTheMeasurementTimestampAndItsEstimatedFlag() {
+        val measured = row(21, 1_700_000_000, listOf(value(1, 80_000)), sourceUserId = 7)
+        val measuredPoint = MeasurementAnalysis.points(listOf(measured), AnalysisMetric.WEIGHT).single()
+        assertEquals(1_700_000_000_000L, measuredPoint.timestampMillis)
+        assertFalse(measuredPoint.timestampEstimated)
+
+        val estimated = MeasurementMapper.toEntity(
+            WppMeasurement(
+                uid = 22,
+                validUserIdCount = 1,
+                userIds = listOf(7),
+                attribution = 0,
+                algorithm = 3,
+                timestampSeconds = 0,
+                values = listOf(value(1, 80_000)),
+            ),
+            receivedAtMillis = 1_900_000_000_000L,
+        )
+        val estimatedPoint = MeasurementAnalysis.points(listOf(estimated), AnalysisMetric.WEIGHT).single()
+        assertEquals(1_900_000_000_000L, estimatedPoint.timestampMillis)
+        assertTrue(estimatedPoint.timestampEstimated)
+    }
+
+    @Test
     fun rangeFiltersAreInclusiveAndAllKeepsTheWholeSeries() {
         val now = 2_000_000_000_000L
         val points = listOf(

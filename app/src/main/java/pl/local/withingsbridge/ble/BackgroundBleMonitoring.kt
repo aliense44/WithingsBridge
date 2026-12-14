@@ -13,13 +13,20 @@ import android.bluetooth.le.ScanSettings
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
 import android.os.ParcelUuid
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import androidx.work.WorkManager
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.conflate
 import pl.local.withingsbridge.R
 import pl.local.withingsbridge.data.Diagnostics
 import pl.local.withingsbridge.ls
@@ -42,7 +49,34 @@ data class AutoBleSnapshot(
     val backgroundWbs13MatchCount: Int = 0,
     val lastBackgroundEvent: String? = null,
     val reconciliationPending: Boolean = false,
+    val registrationAcceptedAtMillis: Long? = null,
+    val lastScanDeliveryMillis: Long? = null,
+    val deliveryConfirmedForCurrentRegistration: Boolean = false,
 )
+
+data class BackgroundScanDelivery(
+    val firstForRegistration: Boolean,
+    val registrationLatencyMillis: Long?,
+)
+
+internal const val AUTO_BLE_LAST_SYNC_KEY = "last_sync_wall_time"
+
+/**
+ * Observes the durable last-success timestamp. Kept separate from [AutoBleStateStore] so the listener contract can be
+ * unit-tested without an Android Context.
+ */
+internal fun observeLastSyncChanges(prefs: SharedPreferences): Flow<Long?> = callbackFlow {
+    fun emitCurrent() {
+        trySend(prefs.getLong(AUTO_BLE_LAST_SYNC_KEY, 0L).takeIf { it > 0L })
+    }
+    val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == AUTO_BLE_LAST_SYNC_KEY) emitCurrent()
+    }
+    // Register before the initial read so a worker write between the read and registration cannot be missed.
+    prefs.registerOnSharedPreferenceChangeListener(listener)
+    emitCurrent()
+    awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+}.conflate()
 
 /** Durable user preference and conservative status for the system PendingIntent scan. */
 class AutoBleStateStore(context: Context) {
@@ -55,6 +89,8 @@ class AutoBleStateStore(context: Context) {
         val registered = persistedRegistered && AutoBleController.registrationConfirmedInThisProcess()
         val reconciliationPending = persistedRegistered && !registered
         val activeSince = prefs.getLong(KEY_ACTIVE_SINCE, 0L)
+        val registrationCorrelation = prefs.getString(KEY_CORRELATION_ID, null)
+        val deliveredCorrelation = prefs.getString(KEY_DELIVERY_CORRELATION_ID, null)
         return AutoBleSnapshot(
             enabled = prefs.getBoolean(KEY_ENABLED, false),
             registered = registered,
@@ -68,6 +104,12 @@ class AutoBleStateStore(context: Context) {
             backgroundWbs13MatchCount = prefs.getInt(KEY_BG_MATCH_COUNT, 0),
             lastBackgroundEvent = prefs.getString(KEY_BG_LAST_EVENT, null),
             reconciliationPending = reconciliationPending,
+            registrationAcceptedAtMillis = prefs.getLong(KEY_REGISTRATION_ACCEPTED_AT, 0L).takeIf { it > 0L },
+            lastScanDeliveryMillis = prefs.getLong(KEY_LAST_SCAN_DELIVERY, 0L).takeIf { it > 0L },
+            deliveryConfirmedForCurrentRegistration = AutoBleDeliveryPolicy.isConfirmedForRegistration(
+                registrationCorrelation,
+                deliveredCorrelation,
+            ),
         )
     }
 
@@ -86,12 +128,23 @@ class AutoBleStateStore(context: Context) {
             .apply()
     }
 
+    /**
+     * The single definition of "last successful synchronization" shared by manual and automatic reads: the wall-clock
+     * time when the BLE read and its local Room save completed. It intentionally does not wait for Health Connect.
+     */
     fun recordSyncSuccess() {
         prefs.edit().putLong(KEY_LAST_SYNC, System.currentTimeMillis()).remove(KEY_LAST_ERROR).apply()
     }
 
+    /** Emits the persisted last-success timestamp whenever it changes, including changes written by a worker. */
+    fun lastSyncChanges(): Flow<Long?> = observeLastSyncChanges(prefs)
+
     fun mayStartAutoSync(nowMillis: Long = System.currentTimeMillis()): Boolean =
-        nowMillis - prefs.getLong(KEY_LAST_ATTEMPT, 0L) >= AutoBleTriggerPolicy.MIN_RETRY_INTERVAL_MS
+        AutoBleTriggerPolicy.canStart(
+            nowMillis = nowMillis,
+            lastAttemptMillis = prefs.getLong(KEY_LAST_ATTEMPT, 0L),
+            lastSuccessMillis = prefs.getLong(KEY_LAST_SYNC, 0L),
+        )
 
     fun recordAutoSyncAttempt(nowMillis: Long = System.currentTimeMillis()) {
         prefs.edit().putLong(KEY_LAST_ATTEMPT, nowMillis).apply()
@@ -108,17 +161,41 @@ class AutoBleStateStore(context: Context) {
 
     fun setCorrelationId(value: String) { prefs.edit().putString(KEY_CORRELATION_ID, value).apply() }
 
+    fun recordRegistrationAccepted(correlationId: String, nowMillis: Long = System.currentTimeMillis()) {
+        prefs.edit {
+            putLong(KEY_REGISTRATION_ACCEPTED_AT, nowMillis)
+            putString(KEY_REGISTRATION_ACCEPTED_CORRELATION_ID, correlationId)
+        }
+    }
+
     fun recordBackgroundEvent(event: String) {
         prefs.edit().putString(KEY_BG_LAST_EVENT, event.take(700)).apply()
     }
 
-    fun recordBackgroundScanDelivery(resultCount: Int) {
-        synchronized(BG_COUNTER_LOCK) {
-            prefs.edit()
-                .putInt(KEY_BG_RECEIVER_COUNT, prefs.getInt(KEY_BG_RECEIVER_COUNT, 0) + 1)
-                .putInt(KEY_BG_RESULT_COUNT, prefs.getInt(KEY_BG_RESULT_COUNT, 0) + resultCount.coerceAtLeast(0))
-                .apply()
-        }
+    fun recordBackgroundScanDelivery(
+        resultCount: Int,
+        deliveredCorrelationId: String? = null,
+        nowMillis: Long = System.currentTimeMillis(),
+    ): BackgroundScanDelivery = synchronized(BG_COUNTER_LOCK) {
+        val registrationCorrelation = prefs.getString(KEY_CORRELATION_ID, null)
+        val previousDeliveryCorrelation = prefs.getString(KEY_DELIVERY_CORRELATION_ID, null)
+        val deliveryCorrelation = deliveredCorrelationId ?: registrationCorrelation
+        val firstForRegistration =
+            AutoBleDeliveryPolicy.isConfirmedForRegistration(registrationCorrelation, deliveryCorrelation) &&
+                !AutoBleDeliveryPolicy.isConfirmedForRegistration(registrationCorrelation, previousDeliveryCorrelation)
+        val acceptedCorrelation = prefs.getString(KEY_REGISTRATION_ACCEPTED_CORRELATION_ID, null)
+        val acceptedAt = prefs.getLong(KEY_REGISTRATION_ACCEPTED_AT, 0L)
+        val latency = if (
+            acceptedAt > 0L &&
+            AutoBleDeliveryPolicy.isConfirmedForRegistration(deliveryCorrelation, acceptedCorrelation)
+        ) (nowMillis - acceptedAt).coerceAtLeast(0L) else null
+        prefs.edit()
+            .putInt(KEY_BG_RECEIVER_COUNT, prefs.getInt(KEY_BG_RECEIVER_COUNT, 0) + 1)
+            .putInt(KEY_BG_RESULT_COUNT, prefs.getInt(KEY_BG_RESULT_COUNT, 0) + resultCount.coerceAtLeast(0))
+            .putLong(KEY_LAST_SCAN_DELIVERY, nowMillis)
+            .putString(KEY_DELIVERY_CORRELATION_ID, deliveryCorrelation)
+            .apply()
+        BackgroundScanDelivery(firstForRegistration, latency)
     }
 
     fun recordBackgroundWbs13Match() {
@@ -140,11 +217,15 @@ class AutoBleStateStore(context: Context) {
         const val KEY_MESSAGE = "message"
         const val KEY_ACTIVE_SINCE = "active_since_elapsed"
         const val KEY_ACTIVE_TOTAL = "active_total_elapsed"
-        const val KEY_LAST_SYNC = "last_sync_wall_time"
+        const val KEY_LAST_SYNC = AUTO_BLE_LAST_SYNC_KEY
         const val KEY_LAST_ERROR = "last_error"
         const val KEY_LAST_ATTEMPT = "last_attempt_wall_time"
         const val KEY_LAST_REGISTRATION_RECOVERY = "last_registration_recovery_wall_time"
         const val KEY_CORRELATION_ID = "scan_correlation_id"
+        const val KEY_REGISTRATION_ACCEPTED_AT = "scan_registration_accepted_wall_time"
+        const val KEY_REGISTRATION_ACCEPTED_CORRELATION_ID = "scan_registration_accepted_correlation_id"
+        const val KEY_LAST_SCAN_DELIVERY = "scan_last_delivery_wall_time"
+        const val KEY_DELIVERY_CORRELATION_ID = "scan_delivery_correlation_id"
         const val KEY_BG_RECEIVER_COUNT = "bg_receiver_count"
         const val KEY_BG_RESULT_COUNT = "bg_scan_result_count"
         const val KEY_BG_MATCH_COUNT = "bg_wbs13_match_count"
@@ -156,13 +237,34 @@ class AutoBleStateStore(context: Context) {
 internal object AutoBleTriggerPolicy {
     const val MIN_RETRY_INTERVAL_MS = 60_000L
 
-    fun canStart(nowMillis: Long, lastAttemptMillis: Long): Boolean =
-        nowMillis - lastAttemptMillis >= MIN_RETRY_INTERVAL_MS
+    /**
+     * A completed read covers every measurement the scale had stored up to that point. Android may still deliver an
+     * already-batched scan result from the same physical scan a few seconds after the session closes; without this
+     * guard that stale result would open a second GATT connection and fail authentication. A real new weigh-in is
+     * accepted again after the finite guard window, so automatic monitoring is never disabled permanently.
+     */
+    const val POST_SUCCESS_GUARD_MS = 60_000L
+
+    fun canStart(nowMillis: Long, lastAttemptMillis: Long, lastSuccessMillis: Long = 0L): Boolean {
+        val retryElapsed = nowMillis - lastAttemptMillis
+        val successElapsed = nowMillis - lastSuccessMillis
+        return retryElapsed >= MIN_RETRY_INTERVAL_MS &&
+            (lastSuccessMillis <= 0L || successElapsed >= POST_SUCCESS_GUARD_MS)
+    }
 }
 
 internal object AutoBleRegistrationPolicy {
     fun shouldRegister(enabled: Boolean, alreadyAccepted: Boolean, confirmedInProcess: Boolean): Boolean =
         enabled && !(alreadyAccepted && confirmedInProcess)
+}
+
+/**
+ * Accepting startScan() only proves that Android registered the PendingIntent. It does not prove that a scan result
+ * will be delivered later. Delivery is therefore tied to the correlation id of the registration that produced it.
+ */
+internal object AutoBleDeliveryPolicy {
+    fun isConfirmedForRegistration(registrationCorrelationId: String?, deliveredCorrelationId: String?): Boolean =
+        !registrationCorrelationId.isNullOrBlank() && registrationCorrelationId == deliveredCorrelationId
 }
 
 internal object AutoBleRuntimeDiagnostics {
@@ -188,6 +290,27 @@ internal object AutoBleRuntimeDiagnostics {
 /** Filtered, low-power system scan. No rotating address is saved and there is no unfiltered background fallback. */
 object AutoBleController {
     private val reconciledInThisProcess = AtomicBoolean(false)
+    private val bluetoothStateReceiverRegistered = AtomicBoolean(false)
+
+    /**
+     * BluetoothAdapter.ACTION_STATE_CHANGED cannot be declared in the manifest for API 26+. Register it for the
+     * lifetime of this process instead. RECEIVER_EXPORTED is required because Bluetooth broadcasts come from a
+     * highly privileged framework app, not from the system UID.
+     */
+    internal fun ensureBluetoothStateReceiver(context: Context) {
+        val app = context.applicationContext
+        if (!bluetoothStateReceiverRegistered.compareAndSet(false, true)) return
+        try {
+            ContextCompat.registerReceiver(
+                app,
+                AutoBleRestartReceiver(),
+                IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED),
+                ContextCompat.RECEIVER_EXPORTED,
+            )
+        } catch (_: RuntimeException) {
+            bluetoothStateReceiverRegistered.set(false)
+        }
+    }
 
     fun enable(context: Context): AutoBleSnapshot {
         val app = context.applicationContext
@@ -199,7 +322,7 @@ object AutoBleController {
         val app = context.applicationContext
         val state = AutoBleStateStore(app)
         return if (!state.snapshot().enabled) disable(app)
-        else if (AutoSyncSessionLock.isActive()) state.snapshot()
+        else if (AutoSyncSessionLock.hasAnyActiveSession()) state.snapshot()
         else register(app, reconcile = !reconciledInThisProcess.get())
     }
 
@@ -236,6 +359,7 @@ object AutoBleController {
             )
         }
         runCatching { app.stopService(Intent(app, BackgroundScaleSyncService::class.java)) }
+        AutoBleWatchdog.cancel(app)
         return AutoBleStateStore(app).snapshot()
     }
 
@@ -249,6 +373,8 @@ object AutoBleController {
         val app = context.applicationContext
         val state = AutoBleStateStore(app)
         if (!state.snapshot().enabled) return disable(app)
+        AutoBleWatchdog.schedule(app)
+        ensureBluetoothStateReceiver(app)
         val missing = requiredPermissions().filter { permission ->
             ContextCompat.checkSelfPermission(app, permission) != PackageManager.PERMISSION_GRANTED
         }
@@ -281,6 +407,7 @@ object AutoBleController {
         // A fresh process cannot query Android's registered PendingIntent scans. Stop the stable token
         // once before reinstalling it; subsequent Activity ON_RESUME calls are no-ops.
         if (reconcile) stopScanSafely(app)
+        val previousRegistration = state.snapshot()
         val correlationId = UUID.randomUUID().toString()
         state.setCorrelationId(correlationId)
         val environment = AutoBleRuntimeDiagnostics.describe(app)
@@ -288,7 +415,10 @@ object AutoBleController {
             app,
             correlationId,
             "BG_SCAN_REGISTER_REQUESTED",
-            "origin=auto_ble; filtry=service_uuid_prefix:${Wbs13PendingIntentFilterPlan.filter.uuid}; mask=${Wbs13PendingIntentFilterPlan.filter.mask}; mode=BALANCED(background_low_power); callback=ALL_MATCHES; reportDelayMs=${BackgroundBleScanSettingsPlan.REPORT_DELAY_MS}; reconcile=$reconcile; $environment",
+            "origin=auto_ble; filtry=service_uuid_prefix:${Wbs13PendingIntentFilterPlan.filter.uuid}; mask=${Wbs13PendingIntentFilterPlan.filter.mask}; mode=BALANCED(background_low_power); callback=ALL_MATCHES; reportDelayMs=${BackgroundBleScanSettingsPlan.REPORT_DELAY_MS}; reconcile=$reconcile; " +
+                "previousDeliveryConfirmed=${previousRegistration.deliveryConfirmedForCurrentRegistration}; " +
+                "previousRegistrationAcceptedAtMillis=${previousRegistration.registrationAcceptedAtMillis ?: "none"}; " +
+                "previousLastDeliveryMillis=${previousRegistration.lastScanDeliveryMillis ?: "none"}; $environment",
         )
         val code = runCatching {
             scanner.startScan(filters(), backgroundScanSettings(), pendingIntent(app, correlationId))
@@ -306,6 +436,7 @@ object AutoBleController {
                 app.ls(R.string.auto_msg_registered)
             }
             state.setRegistration(true, label)
+            state.recordRegistrationAccepted(correlationId)
             state.recordError("")
             reconciledInThisProcess.set(true)
             BackgroundBleTrace.log(app, correlationId, "BG_SCAN_REGISTERED", "accepted=true; androidResult=$code; systemAccepted=true; $environment")
@@ -377,6 +508,7 @@ object AutoBleController {
     }
 
     internal fun beginAutoSync(context: Context): SyncToken? = AutoSyncSessionLock.acquire()
+    internal fun hasActiveSession(): Boolean = AutoSyncSessionLock.hasAnyActiveSession()
     /** Adopts the session announced by the receiver (sharing its token) or starts a new one; null when blocked. */
     internal fun resumeAutoSync(context: Context): SyncToken? = AutoSyncSessionLock.acquireOrRenew()
 
@@ -394,6 +526,7 @@ internal object AutoSyncSessionLock {
     fun release(token: SyncToken): Boolean = SyncCoordinator.release(token)
     fun releaseSource() { SyncCoordinator.releaseSource(SyncSource.AUTOMATIC) }
     fun isActive(): Boolean = SyncCoordinator.isAutomaticSessionActive()
+    fun hasAnyActiveSession(): Boolean = SyncCoordinator.holder() != null
 }
 
 internal data class PendingIntentScanPayload(
@@ -432,7 +565,8 @@ class Wbs13ScanReceiver : BroadcastReceiver() {
             ?: state.correlationId()
             ?: UUID.randomUUID().toString()
         val payload = runCatching { PendingIntentScanPayloadReader.read(intent, Build.VERSION.SDK_INT) }.getOrElse { error ->
-            state.recordBackgroundScanDelivery(0)
+            val delivery = state.recordBackgroundScanDelivery(0, correlationId)
+            logScanDelivery(context, correlationId, delivery)
             BackgroundBleTrace.log(
                 context,
                 correlationId,
@@ -442,7 +576,8 @@ class Wbs13ScanReceiver : BroadcastReceiver() {
             BackgroundBleTrace.log(context, correlationId, "BG_SCAN_ERROR", "stage=payload_parse; exception=${error.javaClass.simpleName}")
             return
         }
-        state.recordBackgroundScanDelivery(payload.results.size)
+        val delivery = state.recordBackgroundScanDelivery(payload.results.size, correlationId)
+        logScanDelivery(context, correlationId, delivery)
         BackgroundBleTrace.log(
             context,
             correlationId,
@@ -520,11 +655,59 @@ class Wbs13ScanReceiver : BroadcastReceiver() {
                 }
                 BackgroundBleTrace.log(context, correlationId, "BG_WBS13_MATCHED", resultDiagnostic(match, recognized = true))
                 if (!state.mayStartAutoSync()) {
-                    BackgroundBleTrace.log(context, correlationId, "BG_WBS13_MATCHED", "dispatch=skipped; reason=retry_cooldown")
+                    BackgroundBleTrace.log(
+                        context,
+                        correlationId,
+                        "BG_WBS13_MATCHED",
+                        "dispatch=skipped; reason=retry_cooldown; minRetryIntervalMs=${AutoBleTriggerPolicy.MIN_RETRY_INTERVAL_MS}; " +
+                            "postSuccessGuardMs=${AutoBleTriggerPolicy.POST_SUCCESS_GUARD_MS}",
+                    )
                     return@Thread
                 }
+                // A scan batch may be delivered after the session that consumed the same physical scan has closed.
+                // Stop future batches while that session is still active; its owner refreshes monitoring when done.
+                if (AutoBleController.hasActiveSession()) {
+                    pauseScanWhileBusy(context)
+                    BackgroundBleTrace.log(
+                        context,
+                        correlationId,
+                        "BG_WBS13_MATCHED",
+                        "dispatch=skipped; reason=session_already_active; scanPaused=true",
+                    )
+                    return@Thread
+                }
+                if (AutoBleDispatchPolicy.useWorkManager(Build.VERSION.SDK_INT)) {
+                    when (BackgroundBleSyncWork.hasUnfinishedWork(context)) {
+                        true -> {
+                            pauseScanWhileBusy(context)
+                            BackgroundBleTrace.log(
+                                context,
+                                correlationId,
+                                "BG_WBS13_MATCHED",
+                                "dispatch=skipped; reason=work_already_pending; scanPaused=true",
+                            )
+                            return@Thread
+                        }
+                        null -> {
+                            BackgroundBleTrace.log(
+                                context,
+                                correlationId,
+                                "BG_WBS13_MATCHED",
+                                "dispatch=skipped; reason=work_state_unavailable",
+                            )
+                            return@Thread
+                        }
+                        false -> Unit
+                    }
+                }
                 if (AutoBleController.beginAutoSync(context) == null) {
-                    BackgroundBleTrace.log(context, correlationId, "BG_WBS13_MATCHED", "dispatch=skipped; reason=session_already_active")
+                    pauseScanWhileBusy(context)
+                    BackgroundBleTrace.log(
+                        context,
+                        correlationId,
+                        "BG_WBS13_MATCHED",
+                        "dispatch=skipped; reason=session_already_active; scanPaused=true",
+                    )
                     return@Thread
                 }
                 state.recordAutoSyncAttempt()
@@ -537,7 +720,7 @@ class Wbs13ScanReceiver : BroadcastReceiver() {
                             correlationId,
                             "BG_WORK_ENQUEUED",
                             "accepted=${workRequestId != null}; workRequestId=${workRequestId ?: "(none)"}; " +
-                                "transport=WorkManager; expedited=true; uniquePolicy=APPEND_OR_REPLACE; device=live_scan_result",
+                                "transport=WorkManager; expedited=true; uniquePolicy=${BackgroundBleWorkPolicy.existingWorkPolicy().name}; device=live_scan_result",
                         )
                         if (workRequestId == null) error("WorkManager enqueue failed")
                     } else {
@@ -560,6 +743,33 @@ class Wbs13ScanReceiver : BroadcastReceiver() {
                 pendingResult.finish()
             }
         }.start()
+    }
+
+    /**
+     * A separate event from BG_SCAN_REGISTERED: only an actual PendingIntent callback proves that Android delivered
+     * a result for the current registration. An accepted registration alone is not treated as delivery.
+     */
+    private fun logScanDelivery(context: Context, correlationId: String, delivery: BackgroundScanDelivery) {
+        if (!delivery.firstForRegistration) return
+        BackgroundBleTrace.log(
+            context,
+            correlationId,
+            "BG_SCAN_DELIVERY_CONFIRMED",
+            "firstForRegistration=true; registrationLatencyMs=${delivery.registrationLatencyMillis ?: "unknown"}",
+        )
+    }
+
+    /**
+     * Stops the system scan while another session or queued worker owns the radio. If that work finished between the
+     * caller's check and stopScan(), the scan is restored immediately instead of staying disabled until app resume.
+     */
+    private fun pauseScanWhileBusy(context: Context) {
+        AutoBleController.disableScanOnly(context)
+        if (AutoBleController.hasActiveSession()) return
+        if (AutoBleDispatchPolicy.useWorkManager(Build.VERSION.SDK_INT) &&
+            BackgroundBleSyncWork.hasUnfinishedWork(context) == true
+        ) return
+        AutoBleController.refresh(context)
     }
 
     private fun resultDiagnostic(result: ScanResult, recognized: Boolean): String {
@@ -589,8 +799,10 @@ internal object AutoBleDispatchPolicy {
 
 class AutoBleRestartReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val prefs = AutoBleStateStore(context).snapshot()
-        if (!prefs.enabled) return
+        val store = AutoBleStateStore(context)
+        val before = store.snapshot()
+        if (!before.enabled) return
+        AutoBleController.ensureBluetoothStateReceiver(context)
         when (intent.action) {
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
                 // System scan registrations do not survive a reboot or package replacement.
@@ -599,9 +811,40 @@ class AutoBleRestartReceiver : BroadcastReceiver() {
                 AutoBleController.refresh(context)
             }
             BluetoothAdapter.ACTION_STATE_CHANGED -> {
-                if (AutoBleController.isBluetoothEnabled(context)) AutoBleController.refresh(context)
-                else AutoBleController.invalidateRegistration(context, context.ls(R.string.auto_msg_bt_off))
+                val state = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)
+                val previous = intent.getIntExtra(BluetoothAdapter.EXTRA_PREVIOUS_STATE, BluetoothAdapter.ERROR)
+                val action = AutoBleBluetoothStatePolicy.actionFor(state)
+                val after = when (action) {
+                    AutoBleBluetoothAction.REREGISTER -> {
+                        // The adapter was toggled, so any registration accepted before STATE_OFF is stale.
+                        AutoBleController.invalidateRegistration(context, context.ls(R.string.auto_msg_recheck))
+                        AutoBleController.refresh(context)
+                    }
+                    AutoBleBluetoothAction.INVALIDATE -> {
+                        AutoBleController.invalidateRegistration(context, context.ls(R.string.auto_msg_bt_off))
+                        AutoBleStateStore(context).snapshot()
+                    }
+                    AutoBleBluetoothAction.IGNORE -> return
+                }
+                BackgroundBleTrace.log(
+                    context,
+                    store.correlationId() ?: BT_STATE_CORRELATION_ID,
+                    "BT_STATE_CHANGED",
+                    "state=${AutoBleBluetoothStatePolicy.stateName(state)}; " +
+                        "previous=${AutoBleBluetoothStatePolicy.stateName(previous)}; action=${action.name}; " +
+                        "enabled=${before.enabled}; registeredBefore=${before.registered}; " +
+                        "deliveryConfirmedBefore=${before.deliveryConfirmedForCurrentRegistration}; " +
+                        "acceptedAtBefore=${before.registrationAcceptedAtMillis ?: "none"}; " +
+                        "registeredAfter=${after.registered}; " +
+                        "deliveryConfirmedAfter=${after.deliveryConfirmedForCurrentRegistration}; " +
+                        "acceptedAtAfter=${after.registrationAcceptedAtMillis ?: "none"}; " +
+                        "adapterEnabled=${AutoBleController.isBluetoothEnabled(context)}",
+                )
             }
         }
+    }
+
+    private companion object {
+        const val BT_STATE_CORRELATION_ID = "00000000-0000-0000-0000-000000000000"
     }
 }

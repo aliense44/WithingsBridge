@@ -9,6 +9,8 @@ Niezależny projekt open source do lokalnej synchronizacji zgodnych wag Withings
 
 Withings Bridge odczytuje zapisane pomiary przez Bluetooth Low Energy, przechowuje historię lokalnie i może eksportować zatwierdzone przez użytkownika rekordy do Health Connect. Synchronizacja nie używa chmury Withings.
 
+**Aktualna wersja:** 2.2.3 (versionCode 13).
+
 > To niezależny projekt, nieoficjalny produkt Withings; firma go nie sponsoruje, nie zatwierdza ani nie wspiera. Nazwa „Withings” służy wyłącznie do wskazania zgodnego sprzętu. Logo aplikacji należy do Withings Bridge.
 
 ## Czym jest i jaki problem rozwiązuje
@@ -29,15 +31,26 @@ Zgodność zależy od oprogramowania wagi, stosu Bluetooth Androida, stanu parow
 
 WBS13 mierzy wyłącznie całe ciało. Nie dostarcza danych segmentalnych dla rąk, nóg i tułowia, a aplikacja ich nie pokazuje ani nie sugeruje.
 
+## Wersja 2.2.3
+
+Wersja 2.2.3 (versionCode 13) dodaje lokalne usuwanie pojedynczego odczytu oraz bezpośrednie przejście do zakładki Ciało z ekranu Dziś. Identyfikator pakietu i konfiguracja podpisywania pozostają bez zmian. Ustawienia i widok diagnostyki nie wymagają zmian funkcjonalnych w tym wydaniu.
+
+- Ekran szczegółów historii ma przycisk kosza. Potwierdzenie pokazuje datę, godzinę i wartość odczytu oraz ostrzega, gdy ważenie złożone składa się z kilku rekordów źródłowych WPP.
+- Usunięcie obejmuje tylko wybrany odczyt w lokalnej historii, wraca do historii i nie można go cofnąć. Nie usuwa wcześniej wyeksportowanych danych Health Connect ani nie zmienia logiki eksportu. Osobna funkcja czyszczenia historii w Ustawieniach pozostaje niezależna; w widoku historii nie dodano czyszczenia całej historii.
+- Deterministyczne identyfikatory usuniętych odczytów są zapisywane jako tombstone w nowej tabeli `deleted_measurements` (schemat Room 7). Późniejsza synchronizacja z wagą nie odtworzy odczytu usuniętego jawnie.
+- Migracja bazy z wersji 6 do 7 tworzy wyłącznie tabelę tombstone. Istniejące pomiary, profile, mapowania WPP i historia wzrostu są zachowane bez zmian; nie użyto migracji destrukcyjnej.
+- Dotknięcie karty masy ciała na ekranie Dziś otwiera zakładkę Ciało dla bieżącego profilu i pokazuje sylwetkę bez dodatkowego dotknięcia. Nie uruchamia synchronizacji BLE; przycisk Wstecz wraca do ekranu Dziś.
+- Zaktualizowano zasoby polskie i angielskie, testy, oba pliki README oraz changelog. Logika synchronizacji BLE i eksportu do Health Connect nie została zmieniona.
+
 ## Funkcje aplikacji
 
 ### Pięć zakładek
 
 | Zakładka | Zastosowanie |
 | --- | --- |
-| Dziś | Ostatnia masa ciała ze zmianą względem poprzedniego pomiaru, ostatnia udana synchronizacja i krótki trend. |
+| Dziś | Ostatnia masa ciała ze zmianą względem poprzedniego pomiaru, ostatnia udana synchronizacja i krótki trend. Dotknięcie karty masy ciała otwiera zakładkę Ciało dla tego samego profilu i nie uruchamia synchronizacji. |
 | Ciało | Wartości całego ciała (masa, tłuszcz, masa beztłuszczowa, woda, kości) dla wybranego profilu oraz sylwetka bez danych segmentalnych. |
-| Historia | Wszystkie zapisane pomiary od najnowszych, z filtrami i ekranem szczegółów. |
+| Historia | Wszystkie zapisane pomiary od najnowszych, z filtrami i ekranem szczegółów, na którym można usunąć pojedynczy odczyt po potwierdzeniu. |
 | Trendy | Wartości w czasie dla wybranego profilu i wskaźnika. |
 | Waga | Model i status, „Synchronizuj teraz” z postępem, automatyczna synchronizacja, skróty do Health Connect i profili, pomoc przy parowaniu i diagnostyka. |
 
@@ -53,6 +66,8 @@ Profile i Ustawienia (eksport, język, dane i diagnostyka) to ekrany dodatkowe o
 ### Lokalna baza, historia i szczegóły
 
 Pomiary trafiają do lokalnej bazy Room ze stabilną deduplikacją. Historia ma filtry i otwiera ekran szczegółów, który odróżnia wartości z wagi od obliczonych przez aplikację, pokazuje przypisanie do profilu (i jego źródło), status eksportu do Health Connect oraz źródło WPP. Historię można wyeksportować do CSV w Ustawieniach.
+
+Ekran szczegółów ma przycisk kosza do usunięcia tego odczytu. Potwierdzenie pokazuje datę, godzinę i wartość. Przy ważeniu złożonym z kilku rekordów źródłowych WPP okno ostrzega, że usunięte zostaną wszystkie rekordy tego ważenia, a pozostała historia pozostanie bez zmian. Usunięcia nie można cofnąć i dotyczy ono tylko lokalnej historii; wcześniej wyeksportowane rekordy Health Connect nie są zmieniane. Deterministyczne identyfikatory usuniętych odczytów są zapisywane jako tombstone, więc późniejsza synchronizacja z wagą nie odtworzy tych odczytów, również po ponownym uruchomieniu aplikacji. Osobna funkcja czyszczenia historii w Ustawieniach pozostaje bez zmian i nie usuwa danych Health Connect.
 
 ### Health Connect
 
@@ -175,6 +190,7 @@ Zrzuty ekranu zostaną dodane po wykonaniu z syntetycznymi, wyraźnie oznaczonym
 - Instrukcje parowania pochodzą ze społecznościowego projektu [withings-local](https://github.com/pierosavi/withings-local) i nie są zweryfikowane na sprzęcie przez tę aplikację.
 - Pobieranie KL narzędziem dla Windows jest nieoficjalne i może przestać działać; konta z kodem z e-maila lub weryfikacją dwuetapową nie są obsługiwane.
 - Wyliczony procent tłuszczu i masa beztłuszczowa są eksportowane tylko wtedy, gdy waga ich nie podała; Samsung Health nie pokazuje masy beztłuszczowej, mimo że trafia ona do Health Connect.
+- Usunięcia odczytu nie można cofnąć. Jego tombstone blokuje odtworzenie przez późniejszą synchronizację z wagą; wcześniej wyeksportowane rekordy Health Connect nie są usuwane przez lokalne usunięcie.
 - Zapisane komunikaty statusu zachowują język aktywny w chwili ich powstania.
 - Tabela profili jest nadal kluczowana nazwą profilu; migrację do identyfikatora zastępczego odłożono, bo nie dało się jej zweryfikować bez urządzenia.
 - Dostarczanie BLE w tle zależy od producenta telefonu i nie może być gwarantowane.

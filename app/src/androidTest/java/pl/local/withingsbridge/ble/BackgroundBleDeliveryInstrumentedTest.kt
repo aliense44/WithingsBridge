@@ -91,12 +91,35 @@ class BackgroundBleDeliveryInstrumentedTest {
     }
 
     @Test
+    fun acceptedRegistrationIsDistinctFromDeliveredScanResult() {
+        val state = AutoBleStateStore(context)
+        val correlationId = UUID.randomUUID().toString()
+        val acceptedAt = 1_000_000L
+        state.setCorrelationId(correlationId)
+        state.recordRegistrationAccepted(correlationId, acceptedAt)
+
+        assertFalse(state.snapshot().deliveryConfirmedForCurrentRegistration)
+        assertEquals(acceptedAt, state.snapshot().registrationAcceptedAtMillis ?: 0L)
+
+        val first = state.recordBackgroundScanDelivery(0, correlationId, acceptedAt + 2_500L)
+        assertTrue(first.firstForRegistration)
+        assertEquals(2_500L, first.registrationLatencyMillis ?: 0L)
+        assertTrue(state.snapshot().deliveryConfirmedForCurrentRegistration)
+        assertEquals(acceptedAt + 2_500L, state.snapshot().lastScanDeliveryMillis ?: 0L)
+
+        val second = state.recordBackgroundScanDelivery(0, correlationId, acceptedAt + 3_000L)
+        assertFalse(second.firstForRegistration)
+    }
+
+    @Test
     fun manifestReceiverAcceptsAnEmptyDeliveryAndRecordsItInDiagnostics() {
         val state = AutoBleStateStore(context)
         val previouslyEnabled = state.snapshot().enabled
+        val previousCorrelation = state.correlationId()
         state.setEnabled(false)
         val before = state.snapshot().backgroundReceiverCount
         val correlationId = UUID.randomUUID().toString()
+        state.setCorrelationId(correlationId)
         val intent = Intent(context, Wbs13ScanReceiver::class.java)
             .setAction(PendingIntentScanConfiguration.RECEIVER_ACTION)
             .putExtra(PendingIntentScanConfiguration.EXTRA_CORRELATION_ID, correlationId)
@@ -108,17 +131,21 @@ class BackgroundBleDeliveryInstrumentedTest {
             val deadline = System.currentTimeMillis() + 5_000
             while (state.snapshot().backgroundReceiverCount <= before && System.currentTimeMillis() < deadline) Thread.sleep(25)
             assertEquals(before + 1, state.snapshot().backgroundReceiverCount)
+            assertTrue(state.snapshot().lastScanDeliveryMillis != null)
+            assertTrue(state.snapshot().deliveryConfirmedForCurrentRegistration)
             var diagnostics = pl.local.withingsbridge.data.Diagnostics(context).copyableText()
             while (!diagnostics.contains("BG_SCAN_EMPTY attempt=$correlationId") && System.currentTimeMillis() < deadline) {
                 Thread.sleep(25)
                 diagnostics = pl.local.withingsbridge.data.Diagnostics(context).copyableText()
             }
+            assertTrue(diagnostics.contains("BG_SCAN_DELIVERY_CONFIRMED attempt=$correlationId"))
             assertTrue(diagnostics.contains("BG_SCAN_RECEIVER_INVOKED attempt=$correlationId"))
             assertTrue(diagnostics.contains("BG_SCAN_RESULT_RECEIVED attempt=$correlationId"))
             assertTrue(diagnostics.contains("hasResultsExtra=true; results=0"))
             assertTrue(diagnostics.contains("BG_SCAN_EMPTY attempt=$correlationId"))
         } finally {
             state.setEnabled(previouslyEnabled)
+            if (previousCorrelation != null) state.setCorrelationId(previousCorrelation)
         }
     }
 

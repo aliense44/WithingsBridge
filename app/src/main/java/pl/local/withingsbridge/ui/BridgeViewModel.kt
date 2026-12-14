@@ -6,6 +6,7 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.SharingStarted
@@ -78,7 +79,8 @@ class BridgeViewModel private constructor(
     /** Typed, process-wide sync state shared with the automatic paths. */
     val syncState = SyncCoordinator.state
 
-    private val _autoBle = MutableStateFlow(AutoBleStateStore(application).snapshot())
+    private val autoBleStateStore = AutoBleStateStore(application)
+    private val _autoBle = MutableStateFlow(autoBleStateStore.snapshot())
     val autoBle = _autoBle.asStateFlow()
     private val _autoExportSettings = MutableStateFlow(autoExportSettingsStore.read())
     val autoExportSettings = _autoExportSettings.asStateFlow()
@@ -118,18 +120,32 @@ class BridgeViewModel private constructor(
         onPhase = { phase, failure -> SyncCoordinator.publish(token, phase, failure) },
         onFinished = { _, _ ->
             SyncCoordinator.release(token)
-            if (manualToken == token) manualToken = null
+            if (manualToken == token) {
+                manualToken = null
+                // The receiver may have paused the system scan when it noticed this active session. Re-register only
+                // after the lease is released, so monitoring resumes without opening a second GATT connection.
+                AutoBleController.refresh(getApplication<Application>())
+            }
         },
         onResult = { result ->
             _lastSync.value = result
             val completedAt = System.currentTimeMillis()
+            // Same definition as AutoBleStateStore.recordSyncSuccess: completed BLE read and local save, not HC export.
             lastSyncPreferences.edit().putLong("last_success_at", completedAt).apply()
             _lastSyncAtMillis.value = completedAt
+            // Manual and automatic reads share the same post-success guard against delayed scan deliveries.
+            AutoBleStateStore(getApplication<Application>()).recordSyncSuccess()
             if (autoExportSettingsStore.read().enabled) AutomaticExportScheduler.scheduleEnabledProfiles(getApplication<Application>())
         },
     )
 
     init {
+        viewModelScope.launch {
+            autoBleStateStore.lastSyncChanges().collect { millis ->
+                // The worker writes the same definition to SharedPreferences; mirror it into the UI state immediately.
+                _autoBle.value = _autoBle.value.copy(lastSyncMillis = millis)
+            }
+        }
         refreshHealthStatus()
         diagnostics.add("App: version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
         diagnostics.add("App ready; the KL key is not required to browse local measurements.")
@@ -141,7 +157,8 @@ class BridgeViewModel private constructor(
 
     private var startingSync = false
 
-    fun startSync() {
+    fun startSync(origin: String = "unspecified") {
+        diagnostics.add("BLE manual: start requested; origin=$origin.")
         if (startingSync) return
         val token = SyncCoordinator.tryAcquire(SyncSource.MANUAL)
         if (token == null) {
@@ -165,10 +182,15 @@ class BridgeViewModel private constructor(
                     )
                     SyncCoordinator.release(token)
                     manualToken = null
+                    AutoBleController.refresh(getApplication<Application>())
                     return@launch
                 }
                 // The client reports onFinished (which releases the lease) for every outcome, including early rejection.
                 ble?.dispose()
+                // A system PendingIntent scan may still be registered. Stop it while the manual lease is held so the
+                // manual scan and GATT connect never compete with a second BLE scanner; refresh() restores it on exit.
+                AutoBleController.disableScanOnly(getApplication())
+                diagnostics.add("BLE manual: paused the background PendingIntent scan before opening the manual session.")
                 val client = createClient(token)
                 ble = client
                 client.startScan()
@@ -176,6 +198,7 @@ class BridgeViewModel private constructor(
                 SyncCoordinator.publish(token, SyncPhase.FAILED, SyncFailure.GENERIC)
                 SyncCoordinator.release(token)
                 manualToken = null
+                AutoBleController.refresh(getApplication<Application>())
             } finally {
                 startingSync = false
             }
@@ -361,6 +384,14 @@ class BridgeViewModel private constructor(
         }
     }
 
+    fun deleteMeasurements(measurements: List<MeasurementEntity>) {
+        viewModelScope.launch {
+            val deleted = repository.deleteMeasurements(pl.local.withingsbridge.data.MeasurementDeletion.idsFor(measurements))
+            diagnostics.add("Data: the user deleted $deleted local measurement records from history.")
+            _status.value = getApplication<Application>().ls(R.string.vm_measurement_deleted, deleted)
+        }
+    }
+
     fun exportMeasurementsCsv(uri: Uri) {
         viewModelScope.launch {
             val snapshot = measurements.value
@@ -486,6 +517,11 @@ class BridgeViewModel private constructor(
     }
 
     suspend fun diagnosticsText(): String = withContext(Dispatchers.IO) { diagnostics.copyableText() }
+
+    suspend fun clearDiagnostics() = withContext(Dispatchers.IO) {
+        // Only the diagnostic journal is cleared; measurements, Health Connect data and BLE configuration are untouched.
+        diagnostics.clearAndAwait(Diagnostics.CLEARED_MARKER)
+    }
 
     override fun onCleared() {
         ble?.dispose()
