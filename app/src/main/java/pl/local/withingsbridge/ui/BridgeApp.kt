@@ -119,6 +119,7 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
     val knownSourceUserIds by viewModel.knownSourceUserIds.collectAsStateWithLifecycle()
     val profileMappings by viewModel.profileMappings.collectAsStateWithLifecycle()
     val profiles by viewModel.activeProfiles.collectAsStateWithLifecycle()
+    val heightHistory by viewModel.heightHistory.collectAsStateWithLifecycle()
     val allProfiles by viewModel.profiles.collectAsStateWithLifecycle()
     val keyMessage by viewModel.keyMessage.collectAsStateWithLifecycle()
     val klStatus by viewModel.klStatus.collectAsStateWithLifecycle()
@@ -387,7 +388,7 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                                 onHistory = { tabName = Tab.HISTORY.name; openGroupKey = null },
                                 onTrends = { tabName = Tab.TRENDS.name },
                             )
-                            Tab.BODY -> BodyPage(measurements, profiles, selection, onSelectProfile)
+                            Tab.BODY -> BodyPage(measurements, profiles, selection, onSelectProfile, heightHistory)
                             Tab.HISTORY -> {
                                 val groups = remember(measurements) { MeasurementHistoryGrouper.group(measurements) }
                                 val openGroup = HistoryLogic.find(groups, openGroupKey)
@@ -397,12 +398,13 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                                         profiles = allProfiles,
                                         onBack = { openGroupKey = null },
                                         onAssign = { groupRecords, name, export -> viewModel.assignProfiles(groupRecords, name, export) },
+                                        heightHistory = heightHistory,
                                     )
                                 } else {
                                     HistoryPage(measurements, profiles) { openGroupKey = it.key }
                                 }
                             }
-                            Tab.TRENDS -> TrendsPage(measurements, profiles, selection, onSelectProfile)
+                            Tab.TRENDS -> TrendsPage(measurements, profiles, selection, onSelectProfile, heightHistory)
                             Tab.DEVICE -> DevicePage(
                                 syncState = syncState,
                                 klStatus = klStatus,

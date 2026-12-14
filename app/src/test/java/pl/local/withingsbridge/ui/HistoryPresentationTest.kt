@@ -43,6 +43,14 @@ class HistoryPresentationTest {
     }
 
     @Test
+    fun bmiUsesTheHeightFromTheWeightRecordsOwnTimestamp() {
+        val record = row(1, 1_800_000_000, listOf(value(1, 80_000)))
+        // The resolver would return a different height for a later timestamp; only the record time may be used.
+        val rows = MeasurementDetails.rows(listOf(record)) { at -> if (at == 1_800_000_000_000L) 160 else 180 }
+        assertEquals(80.0 / (1.6 * 1.6), rows.first { it.metric == DetailMetric.BMI }.value, 1e-9)
+    }
+
+    @Test
     fun bmiNeedsHeight() {
         assertNull(MeasurementDetails.bmi(80.0, null))
         assertNull(MeasurementDetails.bmi(80.0, 0))

@@ -27,13 +27,23 @@ data class AnalysisPoint(val timestampMillis: Long, val value: Double)
 
 internal object MeasurementAnalysis {
     fun availableMetrics(records: List<MeasurementEntity>, profileHeightCm: Int? = null): List<AnalysisMetric> =
-        AnalysisMetric.entries.filter { metric -> records.any { record -> metric.value(record, profileHeightCm) != null } }
+        availableMetrics(records) { profileHeightCm }
+
+    /**
+     * [heightAt] returns the profile height valid at a measurement timestamp, so BMI history is not recomputed with
+     * today's height.
+     */
+    fun availableMetrics(records: List<MeasurementEntity>, heightAt: (Long) -> Int?): List<AnalysisMetric> =
+        AnalysisMetric.entries.filter { metric -> records.any { record -> metric.value(record, heightAt(record.measuredAtMillis)) != null } }
 
     /** Each point represents a real grouped weigh-in; metrics are never inferred from body weight. */
     fun points(records: List<MeasurementEntity>, metric: AnalysisMetric, profileHeightCm: Int? = null): List<AnalysisPoint> =
+        points(records, metric) { profileHeightCm }
+
+    fun points(records: List<MeasurementEntity>, metric: AnalysisMetric, heightAt: (Long) -> Int?): List<AnalysisPoint> =
         MeasurementHistoryGrouper.group(records)
             .mapNotNull { group ->
-                val value = group.records.firstNotNullOfOrNull { record -> metric.value(record, profileHeightCm) } ?: return@mapNotNull null
+                val value = group.records.firstNotNullOfOrNull { record -> metric.value(record, heightAt(record.measuredAtMillis)) } ?: return@mapNotNull null
                 AnalysisPoint(group.measuredAtMillis, value)
             }
             .sortedBy(AnalysisPoint::timestampMillis)

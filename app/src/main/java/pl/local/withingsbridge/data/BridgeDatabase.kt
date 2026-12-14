@@ -132,9 +132,25 @@ interface LocalProfilesDao {
 
     @Query("UPDATE local_profiles SET heightCm = :heightCm WHERE name = :name AND archived = 0")
     suspend fun setHeight(name: String, heightCm: Int?): Int
+
+    @Query("SELECT * FROM profile_height_history ORDER BY profileName, effectiveFromMillis")
+    fun observeHeightHistory(): Flow<List<ProfileHeightChange>>
+
+    @Query("SELECT * FROM profile_height_history WHERE profileName = :profileName ORDER BY effectiveFromMillis")
+    suspend fun heightHistoryFor(profileName: String): List<ProfileHeightChange>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertHeightChange(change: ProfileHeightChange)
+
+    @Query("UPDATE profile_height_history SET profileName = :newName WHERE profileName = :oldName")
+    suspend fun renameHeightHistory(oldName: String, newName: String)
 }
 
-@Database(entities = [MeasurementEntity::class, WppProfileMapping::class, LocalProfile::class], version = 4, exportSchema = true)
+@Database(
+    entities = [MeasurementEntity::class, WppProfileMapping::class, LocalProfile::class, ProfileHeightChange::class],
+    version = 5,
+    exportSchema = true,
+)
 abstract class BridgeDatabase : RoomDatabase() {
     abstract fun measurements(): MeasurementsDao
     abstract fun profileMappings(): WppProfileMappingsDao
@@ -181,11 +197,32 @@ abstract class BridgeDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Height history lets a historical measurement keep the height that applied when it was taken. Existing
+         * profiles get one entry at their creation time, so their current behaviour and BMI values do not change.
+         */
+        val MIGRATION_4_5 = object : androidx.room.migration.Migration(4, 5) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS profile_height_history (" +
+                        "profileName TEXT NOT NULL, " +
+                        "effectiveFromMillis INTEGER NOT NULL, " +
+                        "heightCm INTEGER, " +
+                        "PRIMARY KEY(profileName, effectiveFromMillis))"
+                )
+                db.execSQL(
+                    "INSERT OR IGNORE INTO profile_height_history(profileName, effectiveFromMillis, heightCm) " +
+                        "SELECT name, createdAtMillis, heightCm FROM local_profiles WHERE heightCm IS NOT NULL"
+                )
+            }
+        }
+
         fun get(context: Context): BridgeDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, BridgeDatabase::class.java, "withings_bridge.db")
                 .addMigrations(MIGRATION_1_2)
                 .addMigrations(MIGRATION_2_3)
                 .addMigrations(MIGRATION_3_4)
+                .addMigrations(MIGRATION_4_5)
                 .build().also { instance = it }
         }
     }

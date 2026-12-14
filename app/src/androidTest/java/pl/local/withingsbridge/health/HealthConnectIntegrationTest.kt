@@ -8,6 +8,7 @@ import androidx.health.connect.client.records.BodyFatRecord
 import androidx.health.connect.client.records.BodyWaterMassRecord
 import androidx.health.connect.client.records.BoneMassRecord
 import androidx.health.connect.client.records.HeartRateRecord
+import androidx.health.connect.client.records.HeightRecord
 import androidx.health.connect.client.records.LeanBodyMassRecord
 import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.records.metadata.Device
@@ -42,11 +43,11 @@ class HealthConnectIntegrationTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
-    fun mapsAllSevenSupportedMeasurementTypesWithStableClientIds() {
+    fun mapsAllEightSupportedMeasurementTypesWithStableClientIds() {
         val bridge = HealthConnectBridge(context)
-        val records = bridge.buildRecords(sampleMeasurement()).map { it.record }
+        val records = bridge.buildRecords(sampleMeasurement(), heightCm = 180).map { it.record }
 
-        assertEquals(7, records.size)
+        assertEquals(8, records.size)
         assertEquals(
             setOf(
                 WeightRecord::class,
@@ -56,15 +57,55 @@ class HealthConnectIntegrationTest {
                 BodyWaterMassRecord::class,
                 HeartRateRecord::class,
                 BasalMetabolicRateRecord::class,
+                HeightRecord::class,
             ),
             records.map { it::class }.toSet(),
         )
-        assertEquals(7, records.map { it.metadata.clientRecordId }.toSet().size)
+        assertEquals(8, records.map { it.metadata.clientRecordId }.toSet().size)
         assertTrue(records.all { !it.metadata.clientRecordId.isNullOrBlank() })
         assertEquals(
             records.map { it.metadata.clientRecordId },
-            bridge.buildRecords(sampleMeasurement()).map { it.record.metadata.clientRecordId },
+            bridge.buildRecords(sampleMeasurement(), heightCm = 180).map { it.record.metadata.clientRecordId },
         )
+    }
+
+    @Test
+    fun withoutAProfileHeightNoHeightRecordIsInvented() {
+        val records = HealthConnectBridge(context).buildRecords(sampleMeasurement()).map { it.record }
+        assertEquals(7, records.size)
+        assertTrue(records.none { it is HeightRecord })
+    }
+
+    @Test
+    fun heightRecordIsStablePerProfileAndHeightAcrossMeasurements() {
+        val bridge = HealthConnectBridge(context)
+        val first = bridge.buildRecords(sampleMeasurement(), heightCm = 180).map { it.record }.filterIsInstance<HeightRecord>().single()
+        val second = bridge.buildRecords(sampleMeasurement().copy(id = "b".repeat(64)), heightCm = 180)
+            .map { it.record }.filterIsInstance<HeightRecord>().single()
+
+        assertEquals(first.metadata.clientRecordId, second.metadata.clientRecordId)
+        assertTrue(first.metadata.clientRecordId!!.startsWith("height_"))
+        // A different profile height is a different historical record, not an overwrite of the old one.
+        val taller = bridge.buildRecords(sampleMeasurement(), heightCm = 181).map { it.record }.filterIsInstance<HeightRecord>().single()
+        assertTrue(taller.metadata.clientRecordId != first.metadata.clientRecordId)
+    }
+
+    @Test
+    fun derivedBodyFatAndLeanMassUseADistinctClientRecordIdSuffix() {
+        val bridge = HealthConnectBridge(context)
+        val direct = bridge.buildRecords(sampleMeasurement(), heightCm = 180).map { it.record }
+        val derived = bridge.buildRecords(
+            sampleMeasurement().copy(bodyFatPercentDerived = true, leanMassDerived = true),
+            heightCm = 180,
+        ).map { it.record }
+
+        assertTrue(direct.filterIsInstance<BodyFatRecord>().single().metadata.clientRecordId!!.endsWith("_fat"))
+        assertTrue(direct.filterIsInstance<LeanBodyMassRecord>().single().metadata.clientRecordId!!.endsWith("_lean"))
+        assertTrue(derived.filterIsInstance<BodyFatRecord>().single().metadata.clientRecordId!!.endsWith("_fat_derived"))
+        assertTrue(derived.filterIsInstance<LeanBodyMassRecord>().single().metadata.clientRecordId!!.endsWith("_lean_derived"))
+        // One record per parameter: derived and direct never coexist for the same measurement.
+        assertEquals(1, derived.count { it is BodyFatRecord })
+        assertEquals(1, derived.count { it is LeanBodyMassRecord })
     }
 
     @Test

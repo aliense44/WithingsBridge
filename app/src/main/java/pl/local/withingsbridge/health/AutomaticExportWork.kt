@@ -121,7 +121,14 @@ class AutomaticExportWorker(
                 },
             )
         }
-        Diagnostics(applicationContext).add("Health Connect auto: profile_len=${profile.length}; saved=$completed; errors=$errors; no_HC_permission=$waiting; skipped_by_rule=${plan.recordsSkippedByPolicy.size}.")
+        Diagnostics(applicationContext).add(
+            "Health Connect auto: profile_len=${profile.length}; saved=$completed; errors=$errors; no_HC_permission=$waiting; " +
+                "skipped_by_rule=${plan.recordsSkippedByPolicy.size}; analyzed=${outcome.analyzedMeasurements}; " +
+                "prepared=${outcome.recordsPrepared}; skipped_missing_permission=${outcome.recordsSkippedByPermission}; " +
+                "missing_types=${outcome.missingPermissionTypes.sorted().joinToString(",").ifEmpty { "none" }}; " +
+                "invalid_values=${outcome.invalidRecordTypes.sorted().joinToString(",").ifEmpty { "none" }}; " +
+                "failure_reasons=${outcome.failureReasons.entries.sortedBy { it.key }.joinToString(",") { "${it.key}=${it.value}" }.ifEmpty { "none" }}.",
+        )
         trace("status=${if (errors == 0 && waiting == 0) "completed" else "partial"}; saved=$completed; errors=$errors; waitingPermissions=$waiting; policySkipped=${plan.recordsSkippedByPolicy.size}")
         Result.success()
     }

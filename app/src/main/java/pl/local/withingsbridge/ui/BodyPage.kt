@@ -37,6 +37,8 @@ import pl.local.withingsbridge.R
 import pl.local.withingsbridge.data.LocalProfile
 import pl.local.withingsbridge.data.MeasurementEntity
 import pl.local.withingsbridge.data.MeasurementHistoryGrouper
+import pl.local.withingsbridge.data.ProfileHeightChange
+import pl.local.withingsbridge.data.ProfileHeightTimeline
 
 @Composable
 private fun BodyMetric.label(): String = stringResource(
@@ -61,15 +63,22 @@ internal fun BodyPage(
     profiles: List<LocalProfile>,
     selection: ProfileSelection,
     onSelectProfile: (ProfileSelection) -> Unit,
+    heightHistory: List<ProfileHeightChange> = emptyList(),
 ) {
     val records = remember(measurements, selection) { ProfileSelectionLogic.filter(measurements, selection) }
     val latestGroup = remember(records) { MeasurementHistoryGrouper.group(records).firstOrNull() }
     val available = remember(latestGroup) { latestGroup?.let { BodyReadings.from(it.records) }.orEmpty() }
     var chosen by rememberSaveable { mutableStateOf(BodyMetric.FAT.name) }
     val current = BodyReadings.current(available, chosen)
-    val heightCm = (selection as? ProfileSelection.Named)?.let { sel -> profiles.firstOrNull { it.name == sel.name }?.heightCm }
-    val weight = latestGroup?.records?.firstNotNullOfOrNull { it.weightKg }
-    val bmi = if (weight != null && heightCm != null && heightCm > 0) weight / ((heightCm / 100.0) * (heightCm / 100.0)) else null
+    val selectedProfile = (selection as? ProfileSelection.Named)?.let { sel -> profiles.firstOrNull { it.name == sel.name } }
+    val heightAt = remember(heightHistory, selectedProfile?.name, selectedProfile?.heightCm) {
+        ProfileHeightTimeline.resolver(heightHistory, selectedProfile?.name, selectedProfile?.heightCm)
+    }
+    val bmi = latestGroup?.let { group ->
+        group.records.firstNotNullOfOrNull { it.weightKg }?.let { weight ->
+            MeasurementDetails.bmi(weight, heightAt(group.measuredAtMillis))
+        }
+    }
 
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = BridgeSpacing.page, vertical = 8.dp),

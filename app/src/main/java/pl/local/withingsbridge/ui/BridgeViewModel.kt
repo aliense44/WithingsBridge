@@ -71,6 +71,7 @@ class BridgeViewModel private constructor(
     val profileMappings = repository.profileMappings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList<WppProfileMapping>())
     val profiles = repository.profiles.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList<LocalProfile>())
     val activeProfiles = repository.activeProfiles.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList<LocalProfile>())
+    val heightHistory = repository.heightHistory.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList<pl.local.withingsbridge.data.ProfileHeightChange>())
     val healthPermissions: Set<String> get() = healthConnect.permissions
     val healthReadPermissions: Set<String> get() = healthConnect.readPermissions
     val klStatus = _klStatus.asStateFlow()
@@ -294,10 +295,19 @@ class BridgeViewModel private constructor(
                 return@launch
             }
             // Same exporter, same mutex and same eligibility re-check as the background worker.
-            val outcome = exportService.export(pending)
+            val outcome = exportService.export(pending, verifyReadback = true)
             if (outcome.exportedValues > 0) diagnostics.add("Health Connect: saved ${outcome.exportedValues} supported values.")
             if (outcome.errors > 0) diagnostics.add("Health Connect: failed to export ${outcome.errors} measurements.")
             if (outcome.waitingForPermissions > 0) diagnostics.add("Health Connect: ${outcome.waitingForPermissions} measurements are waiting for missing permissions.")
+            diagnostics.add(
+                "Health Connect manual: analyzed=${outcome.analyzedMeasurements}; params=${outcome.parametersDetected}; " +
+                    "prepared=${outcome.recordsPrepared}; saved=${outcome.exportedValues}; " +
+                    "skipped_missing_permission=${outcome.recordsSkippedByPermission}; " +
+                    "missing_types=${outcome.missingPermissionTypes.sorted().joinToString(",").ifEmpty { "none" }}; " +
+                    "invalid_values=${outcome.invalidRecordTypes.sorted().joinToString(",").ifEmpty { "none" }}; " +
+                    "readback=${outcome.readbackConfirmed}/${outcome.readbackSampled}" +
+                    (if (outcome.readbackUnavailable) "; readback_unavailable=true." else "."),
+            )
             _status.value = exportMessage(outcome)
         }
     }
@@ -307,6 +317,13 @@ class BridgeViewModel private constructor(
         outcome.permissionsUnreadable -> getApplication<Application>().ls(R.string.vm_export_perm_unreadable)
         outcome.errors > 0 -> getApplication<Application>().ls(R.string.vm_export_partial_errors)
         outcome.waitingForPermissions > 0 -> getApplication<Application>().ls(R.string.vm_export_partial_perms)
+        outcome.readbackUnavailable -> getApplication<Application>().ls(R.string.vm_export_readback_unavailable, outcome.exportedValues)
+        outcome.readbackSampled > 0 -> getApplication<Application>().ls(
+            R.string.vm_export_readback,
+            outcome.exportedValues,
+            outcome.readbackConfirmed,
+            outcome.readbackSampled,
+        )
         outcome.exportedValues > 0 -> getApplication<Application>().ls(R.string.vm_export_done, outcome.exportedValues)
         outcome.ineligible > 0 -> getApplication<Application>().ls(R.string.vm_export_skipped)
         else -> getApplication<Application>().ls(R.string.vm_export_unsupported)

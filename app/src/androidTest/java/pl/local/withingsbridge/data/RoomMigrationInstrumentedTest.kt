@@ -4,6 +4,9 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import androidx.room.Room
+import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteOpenHelper
+import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
@@ -39,7 +42,7 @@ class RoomMigrationInstrumentedTest {
             legacy.close()
 
             val database = Room.databaseBuilder(context, BridgeDatabase::class.java, databaseName)
-                .addMigrations(BridgeDatabase.MIGRATION_1_2, BridgeDatabase.MIGRATION_2_3, BridgeDatabase.MIGRATION_3_4)
+                .addMigrations(BridgeDatabase.MIGRATION_1_2, BridgeDatabase.MIGRATION_2_3, BridgeDatabase.MIGRATION_3_4, BridgeDatabase.MIGRATION_4_5)
                 .build()
             try {
                 val migrated = database.measurements().findById("synthetic-migration-row")
@@ -54,13 +57,52 @@ class RoomMigrationInstrumentedTest {
                 assertFalse(profile!!.exportConsent)
                 assertFalse(profile.autoExportEnabled)
                 assertEquals(null, profile.heightCm)
-                database.localProfiles().setHeight("User 1", 182)
+                val repository = MeasurementRepository(database)
+                assertTrue(repository.setProfileHeight("User 1", 182))
                 assertEquals(182, database.localProfiles().find("User 1")!!.heightCm)
+                assertEquals(182, repository.heightAt("User 1", System.currentTimeMillis()))
                 assertEquals("WYEKSPORTOWANO", database.measurements().findById("synthetic-migration-row")!!.exportStatus)
             } finally {
                 database.close()
             }
         } finally {
+            context.deleteDatabase(databaseName)
+        }
+    }
+
+    @Test
+    fun migration4To5BackfillsTheCurrentHeightAtProfileCreationTime() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val databaseName = "height-migration-test-${System.nanoTime()}.db"
+        val helper = FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name(databaseName)
+                .callback(object : SupportSQLiteOpenHelper.Callback(4) {
+                    override fun onCreate(db: SupportSQLiteDatabase) {
+                        db.execSQL(
+                            "CREATE TABLE local_profiles (name TEXT NOT NULL PRIMARY KEY, " +
+                                "createdAtMillis INTEGER NOT NULL, heightCm INTEGER)",
+                        )
+                        db.execSQL("INSERT INTO local_profiles(name, createdAtMillis, heightCm) VALUES('User 1', 12345, 176)")
+                        db.execSQL("INSERT INTO local_profiles(name, createdAtMillis, heightCm) VALUES('User 2', 67890, NULL)")
+                    }
+
+                    override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+                })
+                .build(),
+        )
+        try {
+            val db = helper.writableDatabase
+            BridgeDatabase.MIGRATION_4_5.migrate(db)
+            db.query("SELECT profileName, effectiveFromMillis, heightCm FROM profile_height_history").use { cursor ->
+                assertEquals(1, cursor.count)
+                assertTrue(cursor.moveToFirst())
+                assertEquals("User 1", cursor.getString(0))
+                assertEquals(12345L, cursor.getLong(1))
+                assertEquals(176, cursor.getInt(2))
+            }
+        } finally {
+            helper.close()
             context.deleteDatabase(databaseName)
         }
     }

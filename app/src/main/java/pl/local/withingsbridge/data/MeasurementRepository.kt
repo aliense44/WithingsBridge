@@ -50,6 +50,7 @@ internal class MeasurementRepository(private val database: BridgeDatabase) {
     val profileMappings: Flow<List<WppProfileMapping>> = mappingsDao.observeAll()
     val profiles: Flow<List<LocalProfile>> = profilesDao.observeAll()
     val activeProfiles: Flow<List<LocalProfile>> = profilesDao.observeActive()
+    val heightHistory: Flow<List<ProfileHeightChange>> = profilesDao.observeHeightHistory()
 
     suspend fun save(records: List<WppMeasurement>): SaveSummary = database.withTransaction {
         var inserted = 0
@@ -138,6 +139,7 @@ internal class MeasurementRepository(private val database: BridgeDatabase) {
         if (old != null && old.name != normalized) {
             profilesDao.rename(old.name, normalized)
             mappingsDao.renameProfile(old.name, normalized)
+            profilesDao.renameHeightHistory(old.name, normalized)
             dao.renameManualProfile(old.name, normalized)
         }
         profilesDao.upsert(target)
@@ -151,9 +153,47 @@ internal class MeasurementRepository(private val database: BridgeDatabase) {
         true
     }
 
+    /**
+     * Saves the current height and records when it became effective, so historical BMI uses the height that applied
+     * at each measurement. Clearing the height removes the current value but keeps the history for past measurements.
+     */
     suspend fun setProfileHeight(name: String, heightCm: Int?): Boolean {
         if (heightCm != null && heightCm !in ProfileHeight.MIN_CM..ProfileHeight.MAX_CM) return false
-        return profilesDao.setHeight(name, heightCm) == 1
+        return database.withTransaction {
+            val profile = profilesDao.find(name) ?: return@withTransaction false
+            if (profile.archived) return@withTransaction false
+            if (profile.heightCm == heightCm) return@withTransaction true
+            if (profilesDao.setHeight(profile.name, heightCm) != 1) return@withTransaction false
+            // A null entry records that the height stopped applying; without it, old heights would leak into the
+            // future and BMI would keep being calculated after the user cleared the value.
+            profilesDao.insertHeightChange(ProfileHeightChange(profile.name, System.currentTimeMillis(), heightCm))
+            true
+        }
+    }
+
+    /** Height that applied to [profile] at [atMillis], falling back to the current value when no history exists. */
+    suspend fun heightAt(profile: String, atMillis: Long): Int? {
+        val stored = profilesDao.find(profile) ?: return null
+        val history = profilesDao.heightHistoryFor(stored.name)
+        return ProfileHeightTimeline.heightAt(history, stored.heightCm, atMillis)
+    }
+
+    /**
+     * Resolves the height valid at each measurement's own timestamp, loading each profile's history only once.
+     * Measurements without an assigned profile get null, so no height record is invented for them.
+     */
+    suspend fun resolveHeights(records: List<MeasurementEntity>): Map<String, Int?> {
+        val cache = mutableMapOf<String, Pair<List<ProfileHeightChange>, Int?>>()
+        return records.associate { record ->
+            val height = record.manualProfile?.let { name ->
+                val (history, current) = cache.getOrPut(name) {
+                    val stored = profilesDao.find(name)
+                    profilesDao.heightHistoryFor(stored?.name ?: name) to stored?.heightCm
+                }
+                ProfileHeightTimeline.heightAt(history, current, record.measuredAtMillis)
+            }
+            record.id to height
+        }
     }
 
     suspend fun archiveProfile(name: String): Boolean = database.withTransaction {
