@@ -448,6 +448,14 @@
     <string name="set_diag_filter" formatted="true">Filtr: %1$s; skan zapasowy: %2$s; zapamiętana WBS13: %3$s</string>
     <string name="set_diag_environment" formatted="true">Bluetooth i uprawnienia: %1$s</string>
     <string name="set_diag_copy">Kopiuj dziennik</string>
+    <string name="set_diag_show">Pokaż dziennik</string>
+    <string name="set_diag_delete">Usuń dziennik</string>
+    <string name="set_diag_loading">Wczytywanie dziennika diagnostycznego…</string>
+    <string name="set_diag_close">Powrót do ustawień</string>
+    <string name="set_diag_delete_title">Usunąć dziennik diagnostyczny?</string>
+    <string name="set_diag_delete_body">Usunięte zostaną wyłącznie wpisy dziennika diagnostycznego BLE. Pomiary, dane Health Connect, profile, mapowania, ustawienia i monitoring BLE pozostaną bez zmian.</string>
+    <string name="set_diag_delete_confirm">Usuń dziennik</string>
+    <string name="set_log_cleared">Dziennik diagnostyczny BLE został usunięty.</string>
     <string name="diag_clip_label">Withings Bridge — diagnostyka</string>
     <string name="prof_height_label">Wzrost do obliczenia BMI (cm, opcjonalnie)</string>
     <string name="prof_save_height">Zapisz wzrost</string>

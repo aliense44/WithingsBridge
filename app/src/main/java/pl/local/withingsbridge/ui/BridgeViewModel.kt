@@ -500,6 +500,11 @@ class BridgeViewModel private constructor(
 
     suspend fun diagnosticsText(): String = withContext(Dispatchers.IO) { diagnostics.copyableText() }
 
+    suspend fun clearDiagnostics() = withContext(Dispatchers.IO) {
+        // Only the diagnostic journal is cleared; measurements, Health Connect data and BLE configuration are untouched.
+        diagnostics.clearAndAwait(Diagnostics.CLEARED_MARKER)
+    }
+
     override fun onCleared() {
         ble?.dispose()
         manualToken?.let { SyncCoordinator.release(it) }

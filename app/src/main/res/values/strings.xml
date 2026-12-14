@@ -448,6 +448,14 @@
     <string name="set_diag_filter" formatted="true">Filter: %1$s; fallback scan: %2$s; remembered WBS13: %3$s</string>
     <string name="set_diag_environment" formatted="true">Bluetooth and permissions: %1$s</string>
     <string name="set_diag_copy">Copy log</string>
+    <string name="set_diag_show">Show log</string>
+    <string name="set_diag_delete">Delete log</string>
+    <string name="set_diag_loading">Loading the diagnostic log…</string>
+    <string name="set_diag_close">Back to settings</string>
+    <string name="set_diag_delete_title">Delete the diagnostic log?</string>
+    <string name="set_diag_delete_body">Only BLE diagnostic entries will be removed. Measurements, Health Connect data, profiles, mappings, settings and BLE monitoring will remain unchanged.</string>
+    <string name="set_diag_delete_confirm">Delete log</string>
+    <string name="set_log_cleared">The BLE diagnostic log was deleted.</string>
     <string name="diag_clip_label">Withings Bridge — diagnostics</string>
     <string name="prof_height_label">Height for BMI calculation (cm, optional)</string>
     <string name="prof_save_height">Save height</string>

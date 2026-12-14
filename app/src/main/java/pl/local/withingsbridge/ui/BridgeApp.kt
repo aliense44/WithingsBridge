@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -66,10 +67,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.Lifecycle
@@ -373,6 +377,11 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                                     viewModel.reportStatus(context.ls(R.string.set_log_copied))
                                 }
                             },
+                            onShowDiagnostics = viewModel::diagnosticsText,
+                            onClearDiagnostics = {
+                                viewModel.clearDiagnostics()
+                                viewModel.reportStatus(context.ls(R.string.set_log_cleared))
+                            },
                         )
                         null -> when (tab) {
                             Tab.TODAY -> TodayPage(
@@ -626,11 +635,28 @@ private fun SettingsPage(
     currentLanguage: String,
     onLanguageSelected: (String) -> Unit,
     onCopyDiagnostics: () -> Unit,
+    onShowDiagnostics: suspend () -> String,
+    onClearDiagnostics: suspend () -> Unit,
 ) {
     val hasKl = klStatus.usable
+    val diagnosticsScope = rememberCoroutineScope()
     var confirmDeleteHistory by rememberSaveable { mutableStateOf(false) }
+    var confirmClearDiagnostics by rememberSaveable { mutableStateOf(false) }
+    var showDiagnostics by rememberSaveable { mutableStateOf(false) }
+    var diagnosticsText by remember { mutableStateOf<String?>(null) }
+    var loadingDiagnostics by remember { mutableStateOf(false) }
     var editingKl by rememberSaveable { mutableStateOf(!hasKl) }
     LaunchedEffect(hasKl) { editingKl = !hasKl }
+    LaunchedEffect(showDiagnostics) {
+        if (showDiagnostics && diagnosticsText == null && !loadingDiagnostics) {
+            loadingDiagnostics = true
+            try {
+                diagnosticsText = onShowDiagnostics()
+            } finally {
+                loadingDiagnostics = false
+            }
+        }
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -818,6 +844,23 @@ private fun SettingsPage(
                 Text(stringResource(R.string.set_diag_known_note), style = MaterialTheme.typography.bodySmall)
                 Text(stringResource(R.string.set_diag_log_note), style = MaterialTheme.typography.bodySmall)
                 OutlinedButton(onClick = onCopyDiagnostics, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_diag_copy)) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            showDiagnostics = true
+                            diagnosticsText = null
+                            loadingDiagnostics = true
+                            diagnosticsScope.launch {
+                                diagnosticsText = onShowDiagnostics()
+                                loadingDiagnostics = false
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) { Text(stringResource(R.string.set_diag_show)) }
+                    OutlinedButton(onClick = { confirmClearDiagnostics = true }, modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.set_diag_delete))
+                    }
+                }
             }
         }
         Card(Modifier.fillMaxWidth()) {
@@ -842,6 +885,34 @@ private fun SettingsPage(
         Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
         Spacer(Modifier.height(8.dp))
     }
+    if (confirmClearDiagnostics) {
+        AlertDialog(
+            onDismissRequest = { confirmClearDiagnostics = false },
+            title = { Text(stringResource(R.string.set_diag_delete_title)) },
+            text = { Text(stringResource(R.string.set_diag_delete_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmClearDiagnostics = false
+                    diagnosticsScope.launch {
+                        onClearDiagnostics()
+                        if (showDiagnostics) {
+                            loadingDiagnostics = true
+                            diagnosticsText = onShowDiagnostics()
+                            loadingDiagnostics = false
+                        }
+                    }
+                }) { Text(stringResource(R.string.set_diag_delete_confirm)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmClearDiagnostics = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+    if (showDiagnostics) {
+        DiagnosticsLogDialog(
+            text = diagnosticsText,
+            loading = loadingDiagnostics,
+            onDismiss = { showDiagnostics = false },
+        )
+    }
     if (confirmDeleteHistory) {
         AlertDialog(
             onDismissRequest = { confirmDeleteHistory = false },
@@ -852,6 +923,41 @@ private fun SettingsPage(
             },
             dismissButton = { TextButton(onClick = { confirmDeleteHistory = false }) { Text(stringResource(R.string.cancel)) } },
         )
+    }
+}
+
+@Composable
+private fun DiagnosticsLogDialog(
+    text: String?,
+    loading: Boolean,
+    onDismiss: () -> Unit,
+) {
+    val lines = remember(text) { text?.lines().orEmpty() }
+    val listState = rememberLazyListState()
+    LaunchedEffect(lines.size) {
+        if (lines.isNotEmpty()) listState.scrollToItem(lines.lastIndex)
+    }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+            Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.set_diag_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                if (loading) {
+                    Text(stringResource(R.string.set_diag_loading), style = MaterialTheme.typography.bodyMedium)
+                }
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    state = listState,
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    items(lines) { line ->
+                        Text(line, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+                    }
+                }
+                OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.set_diag_close))
+                }
+            }
+        }
     }
 }
 
