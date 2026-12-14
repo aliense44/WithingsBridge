@@ -21,7 +21,7 @@ class TrendTooltipTest {
 
         assertTrue(lines.valueLine.endsWith(" kg"))
         assertEquals(formatDateLocal(firstMillis, warsaw, english), lines.dateLine)
-        assertEquals("7:35 AM", lines.timeLine)
+        assertEquals("07:35", lines.timeLine)
         assertEquals(3, lines.text.lines().size)
     }
 
@@ -31,8 +31,8 @@ class TrendTooltipTest {
         val local = trendTooltipLines(point, "kg", warsaw, english)
         val utc = trendTooltipLines(point, "kg", ZoneId.of("UTC"), english)
 
-        assertEquals("7:35 AM", local.timeLine)
-        assertEquals("6:35 AM", utc.timeLine)
+        assertEquals("07:35", local.timeLine)
+        assertEquals("06:35", utc.timeLine)
         assertNotEquals(local.timeLine, utc.timeLine)
     }
 
@@ -41,7 +41,7 @@ class TrendTooltipTest {
         val point = AnalysisPoint(firstMillis, 86.8, timestampEstimated = true)
         val lines = trendTooltipLines(point, "kg", warsaw, english)
 
-        assertEquals("~7:35 AM", lines.timeLine)
+        assertEquals("~07:35", lines.timeLine)
     }
 
     @Test
