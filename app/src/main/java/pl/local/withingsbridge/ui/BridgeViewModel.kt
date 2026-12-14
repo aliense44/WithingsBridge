@@ -177,6 +177,10 @@ class BridgeViewModel private constructor(
                 }
                 // The client reports onFinished (which releases the lease) for every outcome, including early rejection.
                 ble?.dispose()
+                // A system PendingIntent scan may still be registered. Stop it while the manual lease is held so the
+                // manual scan and GATT connect never compete with a second BLE scanner; refresh() restores it on exit.
+                AutoBleController.disableScanOnly(getApplication())
+                diagnostics.add("BLE manual: paused the background PendingIntent scan before opening the manual session.")
                 val client = createClient(token)
                 ble = client
                 client.startScan()

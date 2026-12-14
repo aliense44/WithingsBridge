@@ -13,6 +13,7 @@ import android.bluetooth.le.ScanSettings
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.PowerManager
@@ -258,6 +259,27 @@ internal object AutoBleRuntimeDiagnostics {
 /** Filtered, low-power system scan. No rotating address is saved and there is no unfiltered background fallback. */
 object AutoBleController {
     private val reconciledInThisProcess = AtomicBoolean(false)
+    private val bluetoothStateReceiverRegistered = AtomicBoolean(false)
+
+    /**
+     * BluetoothAdapter.ACTION_STATE_CHANGED cannot be declared in the manifest for API 26+. Register it for the
+     * lifetime of this process instead. RECEIVER_EXPORTED is required because Bluetooth broadcasts come from a
+     * highly privileged framework app, not from the system UID.
+     */
+    internal fun ensureBluetoothStateReceiver(context: Context) {
+        val app = context.applicationContext
+        if (!bluetoothStateReceiverRegistered.compareAndSet(false, true)) return
+        try {
+            ContextCompat.registerReceiver(
+                app,
+                AutoBleRestartReceiver(),
+                IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED),
+                ContextCompat.RECEIVER_EXPORTED,
+            )
+        } catch (_: RuntimeException) {
+            bluetoothStateReceiverRegistered.set(false)
+        }
+    }
 
     fun enable(context: Context): AutoBleSnapshot {
         val app = context.applicationContext
@@ -306,6 +328,7 @@ object AutoBleController {
             )
         }
         runCatching { app.stopService(Intent(app, BackgroundScaleSyncService::class.java)) }
+        AutoBleWatchdog.cancel(app)
         return AutoBleStateStore(app).snapshot()
     }
 
@@ -319,6 +342,8 @@ object AutoBleController {
         val app = context.applicationContext
         val state = AutoBleStateStore(app)
         if (!state.snapshot().enabled) return disable(app)
+        AutoBleWatchdog.schedule(app)
+        ensureBluetoothStateReceiver(app)
         val missing = requiredPermissions().filter { permission ->
             ContextCompat.checkSelfPermission(app, permission) != PackageManager.PERMISSION_GRANTED
         }
@@ -743,8 +768,10 @@ internal object AutoBleDispatchPolicy {
 
 class AutoBleRestartReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val prefs = AutoBleStateStore(context).snapshot()
-        if (!prefs.enabled) return
+        val store = AutoBleStateStore(context)
+        val before = store.snapshot()
+        if (!before.enabled) return
+        AutoBleController.ensureBluetoothStateReceiver(context)
         when (intent.action) {
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
                 // System scan registrations do not survive a reboot or package replacement.
@@ -753,9 +780,40 @@ class AutoBleRestartReceiver : BroadcastReceiver() {
                 AutoBleController.refresh(context)
             }
             BluetoothAdapter.ACTION_STATE_CHANGED -> {
-                if (AutoBleController.isBluetoothEnabled(context)) AutoBleController.refresh(context)
-                else AutoBleController.invalidateRegistration(context, context.ls(R.string.auto_msg_bt_off))
+                val state = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)
+                val previous = intent.getIntExtra(BluetoothAdapter.EXTRA_PREVIOUS_STATE, BluetoothAdapter.ERROR)
+                val action = AutoBleBluetoothStatePolicy.actionFor(state)
+                val after = when (action) {
+                    AutoBleBluetoothAction.REREGISTER -> {
+                        // The adapter was toggled, so any registration accepted before STATE_OFF is stale.
+                        AutoBleController.invalidateRegistration(context, context.ls(R.string.auto_msg_recheck))
+                        AutoBleController.refresh(context)
+                    }
+                    AutoBleBluetoothAction.INVALIDATE -> {
+                        AutoBleController.invalidateRegistration(context, context.ls(R.string.auto_msg_bt_off))
+                        AutoBleStateStore(context).snapshot()
+                    }
+                    AutoBleBluetoothAction.IGNORE -> return
+                }
+                BackgroundBleTrace.log(
+                    context,
+                    store.correlationId() ?: BT_STATE_CORRELATION_ID,
+                    "BT_STATE_CHANGED",
+                    "state=${AutoBleBluetoothStatePolicy.stateName(state)}; " +
+                        "previous=${AutoBleBluetoothStatePolicy.stateName(previous)}; action=${action.name}; " +
+                        "enabled=${before.enabled}; registeredBefore=${before.registered}; " +
+                        "deliveryConfirmedBefore=${before.deliveryConfirmedForCurrentRegistration}; " +
+                        "acceptedAtBefore=${before.registrationAcceptedAtMillis ?: "none"}; " +
+                        "registeredAfter=${after.registered}; " +
+                        "deliveryConfirmedAfter=${after.deliveryConfirmedForCurrentRegistration}; " +
+                        "acceptedAtAfter=${after.registrationAcceptedAtMillis ?: "none"}; " +
+                        "adapterEnabled=${AutoBleController.isBluetoothEnabled(context)}",
+                )
             }
         }
+    }
+
+    private companion object {
+        const val BT_STATE_CORRELATION_ID = "00000000-0000-0000-0000-000000000000"
     }
 }

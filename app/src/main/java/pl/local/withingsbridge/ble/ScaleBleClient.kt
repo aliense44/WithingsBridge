@@ -92,6 +92,8 @@ internal class ScaleBleClient(
     private var nextGattSession = 0L
     private var activeGattSession: Long? = null
     private var gattRetryCount = 0
+    private var connectReason = "scan_match"
+    private var lastGattCloseElapsedMs: Long? = null
     private var characteristic: BluetoothGattCharacteristic? = null
     private var state: State = State.IDLE
         set(value) {
@@ -228,6 +230,7 @@ internal class ScaleBleClient(
         // This build is configured for the confirmed WBS13 target; persist model/service data, never its rotating address.
         knownScaleStore.rememberWbs13()
         gattRetryCount = 0
+        connectReason = "foreground_scan_match"
         finishReported = false
         resultDelivered = false
         lastFailure = SyncFailure.NONE
@@ -246,6 +249,7 @@ internal class ScaleBleClient(
         resultDelivered = false
         lastFailure = SyncFailure.NONE
         gattRetryCount = 0
+        connectReason = "pending_intent_scan_result"
         retryScanRunnable?.let(main::removeCallbacks)
         retryScanRunnable = null
         stopScanning(null)
@@ -568,7 +572,13 @@ internal class ScaleBleClient(
         connectRunnable?.let(main::removeCallbacks)
         state = State.CONNECTING
         gattStage = "GATT_CONNECT_SETTLE"
-        backgroundEvent("BG_GATT_CONNECT_SCHEDULED", "delayMs=${GattConnectPolicy.SETTLE_DELAY_MS}; transport=LE")
+        val sinceClose = lastGattCloseElapsedMs?.let { (SystemClock.elapsedRealtime() - it).coerceAtLeast(0L) }
+        backgroundEvent(
+            "BG_GATT_CONNECT_SCHEDULED",
+            "delayMs=${GattConnectPolicy.SETTLE_DELAY_MS}; transport=LE; reason=$connectReason; " +
+                "retryIndex=$gattRetryCount; sincePreviousCloseMs=${sinceClose ?: "none"}; " +
+                "adapterEnabled=${adapter?.isEnabled == true}",
+        )
         val scheduled = Runnable {
             connectRunnable = null
             if (disposed || state != State.CONNECTING) return@Runnable
@@ -620,16 +630,28 @@ internal class ScaleBleClient(
                         retriesUsed = gattRetryCount,
                         closeExistingGatt = { closeGatt(g, session) },
                         rescan = {
+                            val retryIndex = gattRetryCount
+                            val delayMs = GattRecoveryPolicy.retryDelayMillis(retryIndex)
                             gattRetryCount++
+                            connectReason = "gatt_retry_$gattRetryCount"
                             state = State.IDLE
-                            diagnostics.add("BLE: transient GATT error $status ($statusName); session closed, scanning again once.")
+                            diagnostics.add(
+                                "BLE: transient GATT error $status ($statusName); session closed; " +
+                                    "retry ${gattRetryCount}/${GattRecoveryPolicy.MAX_RETRIES} in ${delayMs} ms; " +
+                                    "stage=$gattStage; adapterEnabled=${adapter?.isEnabled == true}.",
+                            )
+                            backgroundEvent(
+                                "BG_GATT_RETRY_SCHEDULED",
+                                "retryIndex=$retryIndex; nextAttempt=$gattRetryCount; maxRetries=${GattRecoveryPolicy.MAX_RETRIES}; " +
+                                    "delayMs=$delayMs; status=$status; stage=$gattStage; adapterEnabled=${adapter?.isEnabled == true}",
+                            )
                             onStatus(str(R.string.ble_status_reconnecting))
                             val retry = Runnable {
                                 retryScanRunnable = null
                                 if (state == State.IDLE) startScanInternal()
                             }
                             retryScanRunnable = retry
-                            main.postDelayed(retry, GATT_RETRY_DELAY_MS)
+                            main.postDelayed(retry, delayMs)
                         },
                         fail = {
                             fail(if (GattRecoveryPolicy.isTransient(status)) {
@@ -736,7 +758,7 @@ internal class ScaleBleClient(
     }
 
     private fun isCurrentGatt(g: BluetoothGatt, session: Long): Boolean =
-        gatt === g && activeGattSession == session
+        GattCallbackPolicy.isCurrent(g, session, gatt, activeGattSession)
 
     private fun discoverServices(g: BluetoothGatt, session: Long) {
         if (!isCurrentGatt(g, session)) return
@@ -1331,8 +1353,12 @@ internal class ScaleBleClient(
         unregisterBondReceiver()
         current?.let(::closeDetachedGatt)
         if (current != null) {
+            lastGattCloseElapsedMs = SystemClock.elapsedRealtime()
             backgroundGattCloseLogged = true
-            backgroundEvent("BG_GATT_CLOSED", "session=${closedSession ?: "unknown"}; closed=true")
+            backgroundEvent(
+                "BG_GATT_CLOSED",
+                "session=${closedSession ?: "unknown"}; closed=true; atElapsedMs=$lastGattCloseElapsedMs",
+            )
         }
     }
 
@@ -1349,7 +1375,6 @@ internal class ScaleBleClient(
         val SCAN_TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS")
             .withZone(ZoneId.systemDefault())
         const val SCAN_WINDOW_MS = BleScanMetrics.SCAN_WINDOW_MS
-        const val GATT_RETRY_DELAY_MS = 1_200L
         const val REPLY_TIMEOUT_MS = 15_000L
         const val WRITE_FRAGMENT_SIZE = 20
         const val WRITE_GAP_MS = 20L
