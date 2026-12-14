@@ -3,6 +3,7 @@ package pl.local.withingsbridge.data
 import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
 import pl.local.withingsbridge.ble.WppMeasurement
+import pl.local.withingsbridge.health.ExportStatus
 import pl.local.withingsbridge.health.HealthExportPolicy
 
 data class SaveSummary(
@@ -179,20 +180,21 @@ internal class MeasurementRepository(private val database: BridgeDatabase) {
     }
 
     /**
-     * Resolves the height valid at each measurement's own timestamp, loading each profile's history only once.
-     * Measurements without an assigned profile get null, so no height record is invented for them.
+     * Resolves the concrete height-history event that applied at each measurement's own timestamp. The event carries
+     * its real effective date, which becomes the Health Connect record time, so no date is invented. Measurements
+     * without an assigned profile or without a recorded history event get null and no height record is created.
      */
-    suspend fun resolveHeights(records: List<MeasurementEntity>): Map<String, Int?> {
-        val cache = mutableMapOf<String, Pair<List<ProfileHeightChange>, Int?>>()
+    suspend fun resolveHeightEvents(records: List<MeasurementEntity>): Map<String, ProfileHeightChange?> {
+        val cache = mutableMapOf<String, List<ProfileHeightChange>>()
         return records.associate { record ->
-            val height = record.manualProfile?.let { name ->
-                val (history, current) = cache.getOrPut(name) {
-                    val stored = profilesDao.find(name)
-                    profilesDao.heightHistoryFor(stored?.name ?: name) to stored?.heightCm
+            val event = record.manualProfile?.let { name ->
+                val stored = profilesDao.find(name)
+                val history = cache.getOrPut(stored?.name ?: name) {
+                    profilesDao.heightHistoryFor(stored?.name ?: name)
                 }
-                ProfileHeightTimeline.heightAt(history, current, record.measuredAtMillis)
+                ProfileHeightTimeline.eventAt(history, record.measuredAtMillis)
             }
-            record.id to height
+            record.id to event
         }
     }
 
@@ -230,6 +232,15 @@ internal class MeasurementRepository(private val database: BridgeDatabase) {
     }
 
     suspend fun setExportStatus(id: String, status: String, error: String? = null) = dao.setExportStatus(id, status, error)
+
+    /** Marks a measurement as fully exported with the current mapping generation. */
+    suspend fun markExported(id: String) = dao.markExported(id, ExportStatus.EXPORT_MAPPING_VERSION)
+
+    /**
+     * Explicit backfill for measurements exported before derived body fat, lean mass and height were supported.
+     * Returns how many rows were queued. Repeated calls are safe: only old mapping generations are selected.
+     */
+    suspend fun requeueHistoricalExports(): Int = dao.requeueHistoricalExports(ExportStatus.EXPORT_MAPPING_VERSION)
 
     suspend fun findById(id: String): MeasurementEntity? = dao.findById(id)
 

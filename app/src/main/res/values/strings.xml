@@ -356,6 +356,9 @@
     <string name="set_diag_scanning_on">Scanning: active</string>
     <string name="set_diag_version" formatted="true">App version: %1$s (%2$s)</string>
     <string name="set_export_retry">Retry failed measurements</string>
+    <string name="set_export_historical">Backfill historical export</string>
+    <string name="set_export_historical_hint">Re-exports measurements written by an older version so derived body fat and height can be added. Stable record ids prevent duplicates.</string>
+    <string name="vm_export_historical_none">No measurements need backfilling.</string>
     <string name="set_export_pending">Export pending measurements</string>
     <string name="set_export_check_last">Check the last write per type</string>
     <string name="set_export_readback">Allow diagnostic read-back</string>

@@ -64,6 +64,17 @@ interface MeasurementsDao {
     @Query("UPDATE measurements SET exportStatus = :status, exportError = :error WHERE id = :id")
     suspend fun setExportStatus(id: String, status: String, error: String?)
 
+    /** Records a complete export together with the mapping generation that produced it. */
+    @Query("UPDATE measurements SET exportStatus = 'WYEKSPORTOWANO', exportError = NULL, exportMappingVersion = :version WHERE id = :id")
+    suspend fun markExported(id: String, version: Int)
+
+    /**
+     * Requeues measurements exported by an older record mapping so an explicit user action can add newly supported
+     * records. Stable Health Connect ids make the subsequent export an idempotent upsert, never a duplicate.
+     */
+    @Query("UPDATE measurements SET exportStatus = 'OCZEKUJE', exportError = NULL WHERE exportStatus = 'WYEKSPORTOWANO' AND exportMappingVersion < :version AND manualProfile IS NOT NULL AND exportApproved = 1 AND guest = 0 AND EXISTS (SELECT 1 FROM local_profiles p WHERE p.name = measurements.manualProfile AND p.exportConsent = 1 AND p.archived = 0)")
+    suspend fun requeueHistoricalExports(version: Int): Int
+
     @Query("UPDATE measurements SET manualProfile = :newName WHERE manualProfile = :oldName")
     suspend fun renameManualProfile(oldName: String, newName: String)
 
@@ -148,7 +159,7 @@ interface LocalProfilesDao {
 
 @Database(
     entities = [MeasurementEntity::class, WppProfileMapping::class, LocalProfile::class, ProfileHeightChange::class],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 abstract class BridgeDatabase : RoomDatabase() {
@@ -217,12 +228,27 @@ abstract class BridgeDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Adds the export mapping generation and a stable identity for each height-history event. Existing rows are
+         * mapping generation 1: they were written before derived body fat, lean mass and height were supported.
+         * Height events created by the previous schema get a random identity without changing their effective date;
+         * no historical timestamp is invented.
+         */
+        val MIGRATION_5_6 = object : androidx.room.migration.Migration(5, 6) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE measurements ADD COLUMN exportMappingVersion INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE profile_height_history ADD COLUMN eventId TEXT NOT NULL DEFAULT ''")
+                db.execSQL("UPDATE profile_height_history SET eventId = lower(hex(randomblob(16))) WHERE eventId = ''")
+            }
+        }
+
         fun get(context: Context): BridgeDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, BridgeDatabase::class.java, "withings_bridge.db")
                 .addMigrations(MIGRATION_1_2)
                 .addMigrations(MIGRATION_2_3)
                 .addMigrations(MIGRATION_3_4)
                 .addMigrations(MIGRATION_4_5)
+                .addMigrations(MIGRATION_5_6)
                 .build().also { instance = it }
         }
     }

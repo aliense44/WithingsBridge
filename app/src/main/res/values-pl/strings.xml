@@ -356,6 +356,9 @@
     <string name="set_diag_scanning_on">Skanowanie: aktywne</string>
     <string name="set_diag_version" formatted="true">Wersja aplikacji: %1$s (%2$s)</string>
     <string name="set_export_retry">Ponów eksport błędnych pomiarów</string>
+    <string name="set_export_historical">Uzupełnij historyczny eksport</string>
+    <string name="set_export_historical_hint">Ponownie eksportuje pomiary zapisane przez starszą wersję, aby dodać pochodny procent tłuszczu i wzrost. Stabilne identyfikatory zapobiegają duplikatom.</string>
+    <string name="vm_export_historical_none">Brak pomiarów wymagających uzupełnienia.</string>
     <string name="set_export_pending">Eksportuj oczekujące pomiary</string>
     <string name="set_export_check_last">Sprawdź ostatni zapis per typ</string>
     <string name="set_export_readback">Zezwól na diagnostyczny odczyt zwrotny</string>

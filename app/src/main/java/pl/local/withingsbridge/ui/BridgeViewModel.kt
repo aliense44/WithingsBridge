@@ -336,6 +336,23 @@ class BridgeViewModel private constructor(
         }
     }
 
+    /**
+     * Explicit, idempotent backfill for measurements exported by an older record mapping. Only rows written by an
+     * older mapping generation are requeued; the subsequent export uses stable ids, so already written records are
+     * updated rather than duplicated.
+     */
+    fun exportHistorical() {
+        viewModelScope.launch {
+            val queued = repository.requeueHistoricalExports()
+            diagnostics.add("Health Connect historical backfill: queued=$queued.")
+            if (queued == 0) {
+                _status.value = getApplication<Application>().ls(R.string.vm_export_historical_none)
+                return@launch
+            }
+            exportPending()
+        }
+    }
+
     fun deleteLocalHistory() {
         viewModelScope.launch {
             repository.deleteLocalHistory()

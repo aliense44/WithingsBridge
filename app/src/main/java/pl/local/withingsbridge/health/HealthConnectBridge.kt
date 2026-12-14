@@ -23,6 +23,7 @@ import androidx.health.connect.client.units.Power
 import pl.local.withingsbridge.data.HealthMetric
 import pl.local.withingsbridge.data.MeasurementEntity
 import pl.local.withingsbridge.data.MeasurementMapper
+import pl.local.withingsbridge.data.ProfileHeightChange
 import java.time.Instant
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
@@ -72,17 +73,17 @@ class HealthConnectBridge(private val context: Context) {
     internal suspend fun export(
         record: MeasurementEntity,
         granted: Set<String>,
-        heightCm: Int? = null,
+        heightChange: ProfileHeightChange? = null,
     ): HealthExportResult {
         check(sdkStatus == HealthConnectClient.SDK_AVAILABLE) { "Health Connect is not available on this device." }
-        val prepared = buildRecords(record, heightCm)
+        val prepared = buildRecords(record, heightChange)
         val selection = HealthExportPolicy.select(prepared, granted)
         val inserted = if (selection.permitted.isEmpty()) 0 else client.insertRecords(selection.permitted).recordIdsList.size
         return HealthExportResult(
             inserted,
             selection.missingPermissions,
             selection.supportedRecordCount,
-            HealthConnectValues.invalidTypes(record, heightCm),
+            HealthConnectValues.invalidTypes(record, heightChange?.heightCm),
         )
     }
 
@@ -91,20 +92,20 @@ class HealthConnectBridge(private val context: Context) {
      * it either stores every record or throws, so on success each measurement gets its full permitted count.
      * Callers fall back to [export] per measurement when this throws, to isolate the offending record.
      *
-     * [heightsCm] maps a measurement id to the profile height that was valid at that measurement's timestamp.
+     * [heightChanges] maps a measurement id to the concrete height-history event valid at its timestamp.
      */
     internal suspend fun exportBatch(
         records: List<MeasurementEntity>,
         granted: Set<String>,
-        heightsCm: Map<String, Int?> = emptyMap(),
+        heightChanges: Map<String, ProfileHeightChange?> = emptyMap(),
     ): List<HealthExportResult> {
         check(sdkStatus == HealthConnectClient.SDK_AVAILABLE) { "Health Connect is not available on this device." }
-        // A height record is per profile and height, not per measurement. A batch usually contains many measurements
-        // that share it, so the same client record id may appear only once per insert call; later measurements in the
-        // batch simply do not count it as their own record.
+        // A height record is per history event, not per measurement. A batch usually contains many measurements that
+        // share one event, so the same client record id may appear only once per insert call; later measurements in
+        // the batch simply do not count it as their own record.
         val seenHeightIds = mutableSetOf<String>()
         val selections = records.map { record ->
-            val prepared = buildRecords(record, heightsCm[record.id]).filterNot { bound ->
+            val prepared = buildRecords(record, heightChanges[record.id]).filterNot { bound ->
                 val id = bound.record.metadata.clientRecordId
                 id != null && id.startsWith("height_") && !seenHeightIds.add(id)
             }
@@ -120,7 +121,7 @@ class HealthConnectBridge(private val context: Context) {
                 selection.permitted.size,
                 selection.missingPermissions,
                 selection.supportedRecordCount,
-                HealthConnectValues.invalidTypes(record, heightsCm[record.id]),
+                HealthConnectValues.invalidTypes(record, heightChanges[record.id]?.heightCm),
             )
         }
     }
@@ -129,21 +130,23 @@ class HealthConnectBridge(private val context: Context) {
     internal suspend fun readBack(
         record: MeasurementEntity,
         granted: Set<String>,
-        heightCm: Int? = null,
+        heightChange: ProfileHeightChange? = null,
     ): HealthReadbackResult {
         check(sdkStatus == HealthConnectClient.SDK_AVAILABLE) { "Health Connect is not available on this device." }
         val time = Instant.ofEpochMilli(record.measuredAtMillis)
-        val start = time.minus(2, ChronoUnit.SECONDS)
-        val end = time.plus(5, ChronoUnit.SECONDS)
         val dataOrigin = setOf(DataOrigin(context.packageName))
         val results = linkedMapOf<String, String>()
-        buildRecords(record, heightCm).forEach { bound ->
+        buildRecords(record, heightChange).forEach { bound ->
             val r = bound.record
             val read = readDescriptor(r) ?: return@forEach
             if (read.permission !in granted) {
                 results[read.name] = "no read permission"
             } else {
                 val clientId = r.metadata.clientRecordId
+                // A height record is dated by its history event, which may be far from the measurement time.
+                val recordTime = if (r is HeightRecord) r.time else time
+                val start = recordTime.minus(2, ChronoUnit.SECONDS)
+                val end = recordTime.plus(5, ChronoUnit.SECONDS)
                 results[read.name] = try {
                     val found = readRecords(read.type, start, end, dataOrigin)
                         .any { it.metadata.clientRecordId == clientId && it.metadata.dataOrigin.packageName == context.packageName }
@@ -191,10 +194,11 @@ class HealthConnectBridge(private val context: Context) {
      * direct value and its derived alternative can never both be written. The client record id is stable, which lets
      * Health Connect upsert the same record on retries instead of creating duplicates.
      *
-     * [heightCm] is the profile height valid at the measurement time. It is exported as a HeightRecord once per
-     * profile/height pair, so repeated exports update the same record instead of piling up duplicates.
+     * [heightChange] is the concrete history event valid at the measurement time. It is exported as a HeightRecord
+     * identified by the event's own stable id and dated by its real effective time, so restoring an earlier height
+     * value creates a distinct historical record instead of overwriting the earlier event.
      */
-    internal fun buildRecords(r: MeasurementEntity, heightCm: Int? = null): List<PermissionBoundRecord<Record>> {
+    internal fun buildRecords(r: MeasurementEntity, heightChange: ProfileHeightChange? = null): List<PermissionBoundRecord<Record>> {
         val metrics = MeasurementMapper.healthConnectMetrics(r)
         val time = Instant.ofEpochMilli(r.measuredAtMillis)
         val offset = ZoneId.systemDefault().rules.getOffset(time)
@@ -233,24 +237,23 @@ class HealthConnectBridge(private val context: Context) {
             HealthConnectValues.basalMetabolicRateWatts(r)?.takeIf { HealthMetric.BASAL_METABOLIC_RATE in metrics }?.let { watts ->
                 add(item(HealthPermission.getWritePermission(BasalMetabolicRateRecord::class), BasalMetabolicRateRecord(time, offset, Power.watts(watts), metadata("bmr"))))
             }
-            val heightMeters = HealthConnectValues.heightMeters(heightCm)
+            val heightMeters = HealthConnectValues.heightMeters(heightChange?.heightCm)
             val profile = r.manualProfile?.trim()?.takeIf(String::isNotEmpty)
-            if (heightMeters != null && profile != null) {
-                // One record per profile and height value, independent of how many measurements use it.
-                val stable = "height_" + stableId(profile) + "_" + (heightCm ?: 0)
+            if (heightMeters != null && profile != null && heightChange != null &&
+                heightChange.profileName.equals(profile, ignoreCase = true)
+            ) {
+                // One record per genuine history event, dated by when that height became effective. The event id is
+                // independent of the profile name, so a rename does not duplicate the record.
+                val eventTime = Instant.ofEpochMilli(heightChange.effectiveFromMillis)
+                val eventOffset = ZoneId.systemDefault().rules.getOffset(eventTime)
                 val heightMetadata = Metadata.autoRecorded(
                     device = device,
-                    clientRecordId = stable,
+                    clientRecordId = "height_" + heightChange.eventId,
                     clientRecordVersion = CLIENT_RECORD_VERSION,
                 )
-                add(item(HealthPermission.getWritePermission(HeightRecord::class), HeightRecord(time, offset, Length.meters(heightMeters), heightMetadata)))
+                add(item(HealthPermission.getWritePermission(HeightRecord::class), HeightRecord(eventTime, eventOffset, Length.meters(heightMeters), heightMetadata)))
             }
         }
-    }
-
-    private fun stableId(value: String): String {
-        // String.hashCode is specified and stable across JVM/Android, which is all a local client record id needs.
-        return value.hashCode().toUInt().toString(16)
     }
 
     private companion object {

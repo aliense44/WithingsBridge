@@ -21,7 +21,7 @@ validated, how duplicates are avoided, and what the user can expect to see in Sa
 | `waterMassKg` | `BodyWaterMassRecord` | kilograms | > 0 | 3 decimals |
 | `heartRateBpm` | `HeartRateRecord` | whole bpm, 1-second sample | 1–300 | integer |
 | `basalMetabolicKcalPerDay` | `BasalMetabolicRateRecord` | watts = kcal × 4184 / 86400 | > 0 | none |
-| profile height valid at measurement time | `HeightRecord` | metres = cm / 100 | 30–300 cm | 2 decimals via cm |
+| height-history event valid at measurement time | `HeightRecord` | metres = cm / 100 | 30–300 cm | 2 decimals via cm |
 
 Values outside these ranges are not written. The record type is reported in the export diagnostics as an invalid
 value, and the local measurement is left untouched.
@@ -54,10 +54,11 @@ Every record uses a stable `clientRecordId` derived from the stored measurement 
 per-type suffix). Health Connect treats an insert with an existing client record id as an update, so retrying an
 export or syncing the same weigh-in again does not create a second record.
 
-Height uses a different scheme: one record per profile and height value, `height_<profile hash>_<cm>`. Re-exporting
-many measurements that share the same profile height updates that one record instead of piling up duplicates. When
-the profile height changes, a new record is created for the new value; the old record is not deleted, because it
-represents the height that applied earlier.
+Height uses a separate identity: one record per genuine height-history event, `height_<event id>`. The event id is
+stored in the local database and does not depend on the profile name, so renaming a profile does not create a second
+record. A sequence such as 175 cm → 176 cm → 175 cm produces three distinct events and three distinct records; the
+restored 175 cm event does not overwrite the first one. The record time is the event's real effective time, not the
+time of whichever measurement triggered the export.
 
 `CLIENT_RECORD_VERSION` is `2`. It was raised because the mapping changed in this release: derived body fat and lean
 mass may now be written, height records were added, and values are validated and rounded. Raising the version makes
@@ -67,12 +68,34 @@ Health Connect replace older records instead of keeping stale data.
 
 The profile stores its current height plus a history of height changes with the time each became effective. A
 measurement is interpreted with the height valid at its own timestamp, so historical BMI does not change when the
-user edits today's height. Existing databases are migrated by creating the history table and inserting each profile's
-current height at its creation time; no measurement is modified and no BMI value changes for existing data.
+user edits today's height.
 
 Clearing the height is stored as a dated history entry with no value, so later measurements are not given an
-outdated height while older BMI values keep the height that actually applied. Automatic profile changes from scale
-measurements are not performed. Height is only changed by the user.
+outdated height while older BMI values keep the height that actually applied. Restoring a previously used value
+creates a new event; it does not reuse the old event identity. Automatic profile changes from scale measurements are
+not performed. Height is only changed by the user.
+
+### Migrated baseline height
+
+Version 4 databases stored only the current profile height. Migration 4 to 5 inserts that value into the history at
+the profile's existing `createdAtMillis`. That timestamp is real data from the old database, not an invented date.
+No historical height timestamp exists for measurements older than the profile record, so those measurements use the
+earliest known event (the migrated baseline) for BMI as a documented best effort. The exported `HeightRecord` is
+dated at the baseline's effective time, never at a fabricated per-measurement date. If a profile has a height but no
+history event at all, no height record is invented.
+
+## Historical re-export
+
+Measurements exported by an older app version may already be marked as exported even though they could not contain
+derived body fat, derived lean mass or height. They are deliberately skipped by the normal pending queue. Settings
+therefore offers an explicit **Backfill historical export** action.
+
+The action selects only measurements whose stored export mapping generation is older than the current one, and only
+when the profile still has export consent, the measurement is approved and it is not a guest. It requeues those rows
+and runs the normal export. Records already written with the same stable ids are updated by Health Connect's upsert
+semantics; newly supported records are added once. Repeating the action after a successful export is a no-op because
+the mapping generation is now current. Measurements written by the current mapping are never selected, and the
+backfill cannot touch an unrelated measurement.
 
 ## Permissions
 

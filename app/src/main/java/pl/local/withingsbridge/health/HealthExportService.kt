@@ -10,6 +10,7 @@ import pl.local.withingsbridge.data.Diagnostics
 import pl.local.withingsbridge.data.MeasurementEntity
 import pl.local.withingsbridge.data.MeasurementMapper
 import pl.local.withingsbridge.data.MeasurementRepository
+import pl.local.withingsbridge.data.ProfileHeightChange
 
 /** Result of one export run, independent of how it is presented (UI text or background state). */
 internal data class ExportOutcome(
@@ -86,7 +87,7 @@ internal class HealthExportService(
             diagnostics.add("Health Connect: could not read the permissions (${e.javaClass.simpleName}); export deferred.")
             return@withLock ExportOutcome(permissionsUnreadable = true, ineligible = ineligible)
         }
-        val heights = repository.resolveHeights(fresh)
+        val heights = repository.resolveHeightEvents(fresh)
         var outcome = ExportOutcome(
             ineligible = ineligible,
             analyzedMeasurements = fresh.size,
@@ -109,7 +110,7 @@ internal class HealthExportService(
     private suspend fun exportChunk(
         chunk: List<MeasurementEntity>,
         granted: Set<String>,
-        heights: Map<String, Int?>,
+        heights: Map<String, ProfileHeightChange?>,
     ): ChunkResult {
         val batch = try {
             bridge.exportBatch(chunk, granted, heights)
@@ -165,7 +166,7 @@ internal class HealthExportService(
         }
         return when (disposition.status) {
             ExportStatus.EXPORTED -> {
-                repository.setExportStatus(measurement.id, ExportStatus.EXPORTED)
+                repository.markExported(measurement.id)
                 base.copy(exportedValues = result.insertedRecordCount, exportedMeasurements = 1)
             }
             ExportStatus.PENDING -> {
@@ -191,7 +192,7 @@ internal class HealthExportService(
     private suspend fun verifySample(
         sample: List<MeasurementEntity>,
         granted: Set<String>,
-        heights: Map<String, Int?>,
+        heights: Map<String, ProfileHeightChange?>,
     ): ExportOutcome {
         var sampled = 0
         var confirmed = 0

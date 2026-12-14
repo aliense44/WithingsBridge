@@ -7,6 +7,7 @@ import androidx.room.ColumnInfo
 import pl.local.withingsbridge.ble.WppMeasurement
 import pl.local.withingsbridge.ble.WppValue
 import java.security.MessageDigest
+import java.util.UUID
 
 @Entity(
     tableName = "measurements",
@@ -44,6 +45,8 @@ data class MeasurementEntity(
     val rawValues: String,
     val exportStatus: String,
     val exportError: String?,
+    /** Mapping generation that produced the Health Connect records; older rows need an explicit backfill. */
+    @ColumnInfo(defaultValue = "1") val exportMappingVersion: Int = 1,
 )
 
 @Entity(tableName = "wpp_profile_mappings")
@@ -75,6 +78,12 @@ data class ProfileHeightChange(
     val effectiveFromMillis: Long,
     /** Null records that the height was cleared, so later measurements are not given an outdated height. */
     val heightCm: Int?,
+    /**
+     * Stable identity of this history event, independent of the profile name. It becomes the Health Connect client
+     * record id, so renaming a profile cannot create a second record for the same event and restoring an old height
+     * value cannot overwrite the earlier event.
+     */
+    @ColumnInfo(defaultValue = "''") val eventId: String = UUID.randomUUID().toString(),
 )
 
 /** Resolves the profile height that applied at a point in time from the recorded height changes. */
@@ -90,6 +99,17 @@ internal object ProfileHeightTimeline {
         val sorted = history.sortedBy { it.effectiveFromMillis }
         val applicable = sorted.lastOrNull { it.effectiveFromMillis <= atMillis } ?: sorted.first()
         return applicable.heightCm
+    }
+
+    /**
+     * Returns the concrete history event that applied at [atMillis], or the earliest known event when the measurement
+     * predates the whole history. Unlike [heightAt] there is no fallback to a current value without a timestamp: such
+     * a value has no defensible effective date and must not be turned into a historical Health Connect record.
+     */
+    fun eventAt(history: List<ProfileHeightChange>, atMillis: Long): ProfileHeightChange? {
+        if (history.isEmpty()) return null
+        val sorted = history.sortedBy { it.effectiveFromMillis }
+        return sorted.lastOrNull { it.effectiveFromMillis <= atMillis } ?: sorted.first()
     }
 
     /** Builds a per-timestamp lookup for one profile, for UI and analysis code that has the history list at hand. */

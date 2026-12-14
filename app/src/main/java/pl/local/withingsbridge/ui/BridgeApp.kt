@@ -356,6 +356,7 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                             onHealthReadPermission = { healthReadPermissionLauncher.launch(viewModel.healthReadPermissions) },
                             onExport = { viewModel.exportPending() },
                             onRetry = { viewModel.retryExports() },
+                            onExportHistorical = viewModel::exportHistorical,
                             onAutoBleEnabled = setAutoBleEnabled,
                             onAutoExportEnabled = viewModel::setAutomaticExportEnabled,
                             onExportPolicy = viewModel::setRepeatedWeighInPolicy,
@@ -616,6 +617,7 @@ private fun SettingsPage(
     onHealthReadPermission: () -> Unit,
     onExport: () -> Unit,
     onRetry: () -> Unit,
+    onExportHistorical: () -> Unit,
     onAutoBleEnabled: (Boolean) -> Unit,
     onAutoExportEnabled: (Boolean) -> Unit,
     onExportPolicy: (RepeatedWeighInPolicy, Int) -> Unit,
@@ -753,6 +755,8 @@ private fun SettingsPage(
                 healthReadback.forEach { (type, result) -> Text("$type: $result", style = MaterialTheme.typography.bodySmall) }
                 OutlinedButton(onClick = onExport, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_export_pending)) }
                 OutlinedButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_export_retry)) }
+                OutlinedButton(onClick = onExportHistorical, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_export_historical)) }
+                Text(stringResource(R.string.set_export_historical_hint), style = MaterialTheme.typography.bodySmall)
             }
         }
         Card(Modifier.fillMaxWidth()) {

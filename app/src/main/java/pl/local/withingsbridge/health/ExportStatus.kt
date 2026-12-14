@@ -12,4 +12,7 @@ internal object ExportStatus {
     const val UNSUPPORTED = "NIEOBSŁUGIWANY"
     const val NO_CONSENT = "BRAK_ZGODY"
     const val UNASSIGNED = "NIEPRZYPISANY"
+
+    /** Generation of the Health Connect record mapping; raise when newly supported record types need backfilling. */
+    const val EXPORT_MAPPING_VERSION = 2
 }
