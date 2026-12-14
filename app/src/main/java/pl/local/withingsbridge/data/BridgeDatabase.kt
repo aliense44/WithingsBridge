@@ -31,6 +31,18 @@ interface MeasurementsDao {
     @Query("DELETE FROM measurements")
     suspend fun deleteAll()
 
+    @Query("DELETE FROM measurements WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<String>): Int
+
+    @Query("SELECT * FROM deleted_measurements WHERE id IN (:ids)")
+    suspend fun deletedAmong(ids: List<String>): List<DeletedMeasurement>
+
+    @Query("SELECT id FROM deleted_measurements")
+    suspend fun deletedIds(): List<String>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertDeleted(rows: List<DeletedMeasurement>)
+
     @Query("SELECT DISTINCT sourceUserId FROM measurements WHERE sourceUserId IS NOT NULL ORDER BY sourceUserId")
     fun observeKnownSourceUserIds(): Flow<List<Long>>
 
@@ -158,8 +170,8 @@ interface LocalProfilesDao {
 }
 
 @Database(
-    entities = [MeasurementEntity::class, WppProfileMapping::class, LocalProfile::class, ProfileHeightChange::class],
-    version = 6,
+    entities = [MeasurementEntity::class, WppProfileMapping::class, LocalProfile::class, ProfileHeightChange::class, DeletedMeasurement::class],
+    version = 7,
     exportSchema = true,
 )
 abstract class BridgeDatabase : RoomDatabase() {
@@ -242,6 +254,20 @@ abstract class BridgeDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Tombstones record measurements the user explicitly deleted. Existing measurements and profiles are copied
+         * unchanged; the new table starts empty, so an upgrade never hides or removes any current row.
+         */
+        val MIGRATION_6_7 = object : androidx.room.migration.Migration(6, 7) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS deleted_measurements (" +
+                        "id TEXT NOT NULL PRIMARY KEY, " +
+                        "deletedAtMillis INTEGER NOT NULL)"
+                )
+            }
+        }
+
         fun get(context: Context): BridgeDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, BridgeDatabase::class.java, "withings_bridge.db")
                 .addMigrations(MIGRATION_1_2)
@@ -249,6 +275,7 @@ abstract class BridgeDatabase : RoomDatabase() {
                 .addMigrations(MIGRATION_3_4)
                 .addMigrations(MIGRATION_4_5)
                 .addMigrations(MIGRATION_5_6)
+                .addMigrations(MIGRATION_6_7)
                 .build().also { instance = it }
         }
     }

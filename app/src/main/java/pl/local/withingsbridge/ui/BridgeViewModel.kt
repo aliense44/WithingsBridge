@@ -384,6 +384,14 @@ class BridgeViewModel private constructor(
         }
     }
 
+    fun deleteMeasurements(measurements: List<MeasurementEntity>) {
+        viewModelScope.launch {
+            val deleted = repository.deleteMeasurements(pl.local.withingsbridge.data.MeasurementDeletion.idsFor(measurements))
+            diagnostics.add("Data: the user deleted $deleted local measurement records from history.")
+            _status.value = getApplication<Application>().ls(R.string.vm_measurement_deleted, deleted)
+        }
+    }
+
     fun exportMeasurementsCsv(uri: Uri) {
         viewModelScope.launch {
             val snapshot = measurements.value

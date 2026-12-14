@@ -9,6 +9,8 @@ Independent open-source project for local synchronization of compatible Withings
 
 Withings Bridge reads stored measurements over Bluetooth Low Energy, keeps the history on the phone and can export user-approved records to Health Connect. It does not use a Withings cloud account for synchronization.
 
+**Current version:** 2.2.3 (versionCode 13).
+
 > This is an independent project. It is not an official Withings product and is not sponsored, endorsed or supported by Withings. “Withings” is used only to identify compatible hardware. The included app logo is the Withings Bridge logo, not a Withings logo.
 
 ## Language / Język
@@ -34,15 +36,26 @@ Compatibility depends on the scale firmware, Android Bluetooth stack, pairing st
 
 The WBS13 measures the whole body only. It provides no segmental data for arms, legs or trunk, and the app neither shows nor implies any.
 
+## Version 2.2.3
+
+Version 2.2.3 (versionCode 13) adds local deletion of a single reading and a direct Body shortcut from Today. Package id and signing configuration are unchanged. Settings and the diagnostics view need no functional change for this release.
+
+- History detail has a trash button. The confirmation shows the reading date, time and value and warns when a combined weigh-in consists of several WPP source records.
+- Deletion removes only the selected reading from local history, returns to History and has no undo. It does not remove previously exported Health Connect data or change the export logic. The existing clear-history action in Settings remains separate; no whole-history clear was added to History.
+- Deleted deterministic ids are stored as tombstones in a new `deleted_measurements` table (Room schema 7). A later scale sync cannot recreate an explicitly deleted reading.
+- The database migration 6 to 7 creates only the tombstone table. Existing measurements, profiles, WPP mappings and height history remain unchanged; no destructive migration is used.
+- Tapping the body-weight card on Today opens Body for the current profile and shows the body silhouette without an extra tap. It does not start BLE synchronization; Back returns to Today.
+- Polish and English resources, tests, both READMEs and the changelog were updated. BLE synchronization and Health Connect export logic were not changed.
+
 ## App features
 
 ### Five tabs
 
 | Tab | Purpose |
 | --- | --- |
-| Today | Latest body weight with the change since the previous measurement, last successful sync and a recent trend. |
+| Today | Latest body weight with the change since the previous measurement, last successful sync and a recent trend. Tapping the body-weight card opens Body for the same profile and does not start a sync. |
 | Body | Whole-body weight, fat, lean mass, water and bone values for the selected profile, with a body outline that carries no segment data. |
-| History | Every stored measurement, newest first, with filters and a detail screen. |
+| History | Every stored measurement, newest first, with filters and a detail screen where a single reading can be deleted after confirmation. |
 | Trends | Values over time for the selected profile and metric. |
 | Scale | Model and status, "Sync now" with sync progress, automatic sync, Health Connect and profile shortcuts, pairing help and diagnostics. |
 
@@ -58,6 +71,8 @@ Profiles and Settings (export, language, data and diagnostics) are secondary scr
 ### Local database, history and details
 
 Measurements are stored in a local Room database with stable deduplication. History offers filters and opens a detail screen that separates values reported by the scale from values the app calculated, shows the profile assignment (and how it was made), the Health Connect export status and the WPP source. History can be exported as CSV from Settings.
+
+The detail screen has a trash button for deleting that reading. The confirmation shows its date, time and value. For a combined weigh-in made of several WPP source records, the dialog warns that all records of that weigh-in will be deleted and the rest of the history stays unchanged. Deletion has no undo and affects local history only; Health Connect records exported earlier are not changed. The deterministic ids of deleted readings are stored as tombstones, so a later scale sync cannot recreate them, including after an app restart. The separate clear-history action in Settings is unchanged and does not delete Health Connect data.
 
 ### Health Connect
 
@@ -180,6 +195,7 @@ Screenshots will be added after capture with synthetic, clearly labeled demo mea
 - Pairing instructions come from the community project [withings-local](https://github.com/pierosavi/withings-local) and are not verified on hardware by this app.
 - KL retrieval with the Windows tool is unofficial and may stop working; accounts with an e-mail code or two-step verification are not supported.
 - Derived body-fat percentage and lean mass are exported only when the scale did not report them; Samsung Health does not display lean body mass even though Health Connect receives it.
+- Deleting a reading is permanent in the app and cannot be undone. Its tombstone stops a later scale sync from restoring it; Health Connect records exported earlier are not removed by local deletion.
 - Stored status messages keep the language active when they were produced.
 - The profile table is still keyed by profile name; a surrogate-id migration was deferred because it could not be verified without a device.
 - Background BLE delivery depends on the phone vendor and cannot be guaranteed.

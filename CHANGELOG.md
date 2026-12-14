@@ -1,5 +1,32 @@
 # Changelog
 
+## 2.2.3
+
+- Version 2.2.3 (versionCode 13). Package id and signing configuration are unchanged.
+
+### Deleting readings from History
+
+- The measurement detail screen now has a trash action. A confirmation shows the reading date, time and value. For a combined weigh-in it states that the whole selected weigh-in, made of several WPP source records, will be deleted and the rest of the history stays unchanged.
+- Confirmation deletes the selected records in one transaction, returns to History and leaves every other measurement, profile, WPP mapping and Health Connect export untouched. There is no whole-history clear in this view; the existing clear-history action in Settings remains independent.
+- Added a `deleted_measurements` tombstone table and Room schema 7. The deterministic measurement ids of explicitly deleted records are stored there, and `MeasurementRepository.save()` skips a tombstoned candidate before its normal existing-row handling. A later scale sync therefore cannot recreate a deleted reading, including after an app restart, while unrelated new readings are saved normally.
+- Migration 6 to 7 creates only the tombstone table; existing measurements, profiles, WPP mappings and height history are not rewritten. No destructive migration or fallback that recreates the database is used.
+- Local deletion does not call Health Connect. The confirmation and status message state that previously exported Health Connect values remain, and export logic is unchanged.
+
+### Today to Body navigation
+
+- Tapping the body-weight card on Today switches to Body for the current profile, with the body silhouette and composition content at the start of the page. The click is limited to that card, does not start BLE synchronization and does not reset the selected profile. Back returns to Today.
+
+### Localization, documentation and tests
+
+- Added Polish and English resources for the delete action, confirmation, combined-group warning, Health Connect consequence, deletion status and the Today card accessibility description. The complete string audit found matching keys and placeholders in `values` and `values-pl`.
+- Updated `README.md`, `README.pl.md` and this changelog for 2.2.3. Settings and diagnostics behavior is unchanged; both READMEs state that.
+- Added unit tests for selecting every record of a reading once, preventing a re-sent deleted reading and saving an unrelated new reading. Added instrumented tests for transactional deletion and tombstones, plus a 6 to 7 migration test that checks existing measurement, profile and WPP mapping preservation.
+
+### Verification for 2.2.3
+
+- Android unit tests: 217 passed, including 3 new deletion tests. Debug and release builds successful; the release APK is unsigned. Lint: 0 errors, 70 warnings.
+- Android instrumented tests were compiled but not executed because no device or emulator was available. The deletion and 6 to 7 migration tests therefore still require a device run; migration correctness is not claimed from compilation alone. No physical scale test was performed in this cycle.
+
 ## 2.2.2
 
 - Version 2.2.2 (versionCode 12). Package id and signing configuration are unchanged.

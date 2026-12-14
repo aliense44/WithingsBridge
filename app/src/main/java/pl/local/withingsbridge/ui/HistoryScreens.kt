@@ -17,9 +17,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -169,11 +171,13 @@ internal fun MeasurementDetailPage(
     profiles: List<LocalProfile>,
     onBack: () -> Unit,
     onAssign: (List<MeasurementEntity>, String?, Boolean?) -> Unit,
+    onDelete: (List<MeasurementEntity>) -> Unit,
     heightHistory: List<ProfileHeightChange> = emptyList(),
 ) {
     val records = group.records
     val primary = group.primary
     val groupKey = group.key
+    var confirmDelete by rememberSaveable(groupKey) { mutableStateOf(false) }
     val profile = primary.manualProfile?.let { name -> profiles.firstOrNull { it.name.equals(name, true) } }
     val heightAt = remember(heightHistory, profile?.name, profile?.heightCm) {
         ProfileHeightTimeline.resolver(heightHistory, profile?.name, profile?.heightCm)
@@ -187,8 +191,20 @@ internal fun MeasurementDetailPage(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         val backDescription = stringResource(R.string.cd_back)
-        TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = backDescription }) {
-            Text("‹  " + stringResource(R.string.detail_back))
+        val deleteDescription = stringResource(R.string.delete_measurement_cd)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(
+                onClick = onBack,
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { contentDescription = backDescription },
+            ) {
+                Text("‹  " + stringResource(R.string.detail_back))
+            }
+            IconButton(
+                onClick = { confirmDelete = true },
+                modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = deleteDescription },
+            ) {
+                BridgeIcon(BridgeIconKind.TRASH, tint = MaterialTheme.colorScheme.error)
+            }
         }
         BridgeCard(featured = true) {
             Text(
@@ -242,6 +258,37 @@ internal fun MeasurementDetailPage(
 
         WppDetailsCard(group)
         Spacer(Modifier.height(8.dp))
+    }
+
+    if (confirmDelete) {
+        val valueText = weightRow?.let { formatDetailValue(it) }
+            ?: records.firstNotNullOfOrNull { it.heartRateBpm }?.let { "${formatDecimal(it, 0)} bpm" }
+            ?: stringResource(R.string.history_no_weight)
+        val bodyText = stringResource(
+            R.string.delete_measurement_body,
+            formatHistoryDateTime(group.measuredAtMillis),
+            valueText,
+        )
+        val scopeText = if (group.isCombinedWeighIn) {
+            stringResource(R.string.delete_measurement_group_note, records.size)
+        } else {
+            stringResource(R.string.delete_measurement_single_note)
+        }
+        val healthConnectText = stringResource(R.string.delete_measurement_health_connect_note)
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(stringResource(R.string.delete_measurement_title)) },
+            text = { Text(bodyText + "\n\n" + scopeText + "\n\n" + healthConnectText) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = false
+                    onDelete(records)
+                }) { Text(stringResource(R.string.delete_measurement_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
     }
 }
 

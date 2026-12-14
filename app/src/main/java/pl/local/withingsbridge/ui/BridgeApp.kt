@@ -397,6 +397,7 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                                 onCancel = viewModel::cancelSync,
                                 onHistory = { tabName = Tab.HISTORY.name; openGroupKey = null },
                                 onTrends = { tabName = Tab.TRENDS.name },
+                                onOpenBody = { tabName = Tab.BODY.name; openGroupKey = null },
                             )
                             Tab.BODY -> BodyPage(measurements, profiles, selection, onSelectProfile, heightHistory)
                             Tab.HISTORY -> {
@@ -408,6 +409,10 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                                         profiles = allProfiles,
                                         onBack = { openGroupKey = null },
                                         onAssign = { groupRecords, name, export -> viewModel.assignProfiles(groupRecords, name, export) },
+                                        onDelete = { records ->
+                                            viewModel.deleteMeasurements(records)
+                                            openGroupKey = null
+                                        },
                                         heightHistory = heightHistory,
                                     )
                                 } else {

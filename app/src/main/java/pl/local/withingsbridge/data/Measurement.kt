@@ -56,6 +56,16 @@ data class WppProfileMapping(
     val createdAtMillis: Long,
 )
 
+/**
+ * A measurement id the user explicitly deleted from local history. The id is the deterministic semantic hash, so
+ * the row must stay recorded here: otherwise the scale could re-send the same reading and recreate it on sync.
+ */
+@Entity(tableName = "deleted_measurements")
+data class DeletedMeasurement(
+    @PrimaryKey val id: String,
+    val deletedAtMillis: Long,
+)
+
 /** Local, installation-specific profile settings. Archived profiles stay available to historical rows. */
 @Entity(tableName = "local_profiles")
 data class LocalProfile(
