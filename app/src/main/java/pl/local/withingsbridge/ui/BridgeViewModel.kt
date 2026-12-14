@@ -6,6 +6,7 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.SharingStarted
@@ -78,7 +79,8 @@ class BridgeViewModel private constructor(
     /** Typed, process-wide sync state shared with the automatic paths. */
     val syncState = SyncCoordinator.state
 
-    private val _autoBle = MutableStateFlow(AutoBleStateStore(application).snapshot())
+    private val autoBleStateStore = AutoBleStateStore(application)
+    private val _autoBle = MutableStateFlow(autoBleStateStore.snapshot())
     val autoBle = _autoBle.asStateFlow()
     private val _autoExportSettings = MutableStateFlow(autoExportSettingsStore.read())
     val autoExportSettings = _autoExportSettings.asStateFlow()
@@ -128,6 +130,7 @@ class BridgeViewModel private constructor(
         onResult = { result ->
             _lastSync.value = result
             val completedAt = System.currentTimeMillis()
+            // Same definition as AutoBleStateStore.recordSyncSuccess: completed BLE read and local save, not HC export.
             lastSyncPreferences.edit().putLong("last_success_at", completedAt).apply()
             _lastSyncAtMillis.value = completedAt
             // Manual and automatic reads share the same post-success guard against delayed scan deliveries.
@@ -137,6 +140,12 @@ class BridgeViewModel private constructor(
     )
 
     init {
+        viewModelScope.launch {
+            autoBleStateStore.lastSyncChanges().collect { millis ->
+                // The worker writes the same definition to SharedPreferences; mirror it into the UI state immediately.
+                _autoBle.value = _autoBle.value.copy(lastSyncMillis = millis)
+            }
+        }
         refreshHealthStatus()
         diagnostics.add("App: version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
         diagnostics.add("App ready; the KL key is not required to browse local measurements.")
@@ -148,7 +157,8 @@ class BridgeViewModel private constructor(
 
     private var startingSync = false
 
-    fun startSync() {
+    fun startSync(origin: String = "unspecified") {
+        diagnostics.add("BLE manual: start requested; origin=$origin.")
         if (startingSync) return
         val token = SyncCoordinator.tryAcquire(SyncSource.MANUAL)
         if (token == null) {

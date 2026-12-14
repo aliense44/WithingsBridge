@@ -14,6 +14,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.PowerManager
@@ -22,6 +23,10 @@ import android.os.ParcelUuid
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.work.WorkManager
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.conflate
 import pl.local.withingsbridge.R
 import pl.local.withingsbridge.data.Diagnostics
 import pl.local.withingsbridge.ls
@@ -53,6 +58,25 @@ data class BackgroundScanDelivery(
     val firstForRegistration: Boolean,
     val registrationLatencyMillis: Long?,
 )
+
+internal const val AUTO_BLE_LAST_SYNC_KEY = "last_sync_wall_time"
+
+/**
+ * Observes the durable last-success timestamp. Kept separate from [AutoBleStateStore] so the listener contract can be
+ * unit-tested without an Android Context.
+ */
+internal fun observeLastSyncChanges(prefs: SharedPreferences): Flow<Long?> = callbackFlow {
+    fun emitCurrent() {
+        trySend(prefs.getLong(AUTO_BLE_LAST_SYNC_KEY, 0L).takeIf { it > 0L })
+    }
+    val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == AUTO_BLE_LAST_SYNC_KEY) emitCurrent()
+    }
+    // Register before the initial read so a worker write between the read and registration cannot be missed.
+    prefs.registerOnSharedPreferenceChangeListener(listener)
+    emitCurrent()
+    awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+}.conflate()
 
 /** Durable user preference and conservative status for the system PendingIntent scan. */
 class AutoBleStateStore(context: Context) {
@@ -104,9 +128,16 @@ class AutoBleStateStore(context: Context) {
             .apply()
     }
 
+    /**
+     * The single definition of "last successful synchronization" shared by manual and automatic reads: the wall-clock
+     * time when the BLE read and its local Room save completed. It intentionally does not wait for Health Connect.
+     */
     fun recordSyncSuccess() {
         prefs.edit().putLong(KEY_LAST_SYNC, System.currentTimeMillis()).remove(KEY_LAST_ERROR).apply()
     }
+
+    /** Emits the persisted last-success timestamp whenever it changes, including changes written by a worker. */
+    fun lastSyncChanges(): Flow<Long?> = observeLastSyncChanges(prefs)
 
     fun mayStartAutoSync(nowMillis: Long = System.currentTimeMillis()): Boolean =
         AutoBleTriggerPolicy.canStart(
@@ -186,7 +217,7 @@ class AutoBleStateStore(context: Context) {
         const val KEY_MESSAGE = "message"
         const val KEY_ACTIVE_SINCE = "active_since_elapsed"
         const val KEY_ACTIVE_TOTAL = "active_total_elapsed"
-        const val KEY_LAST_SYNC = "last_sync_wall_time"
+        const val KEY_LAST_SYNC = AUTO_BLE_LAST_SYNC_KEY
         const val KEY_LAST_ERROR = "last_error"
         const val KEY_LAST_ATTEMPT = "last_attempt_wall_time"
         const val KEY_LAST_REGISTRATION_RECOVERY = "last_registration_recovery_wall_time"

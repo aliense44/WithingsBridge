@@ -170,7 +170,7 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
         else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
     }
     val bluetoothPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        if (result.values.all { it }) viewModel.startSync()
+        if (result.values.all { it }) viewModel.startSync("permission_result")
         else {
             viewModel.reportStatus(context.ls(R.string.perm_nearby_to_read))
             viewModel.reportSyncFailure(pl.local.withingsbridge.sync.SyncFailure.PERMISSION)
@@ -204,7 +204,7 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
             val missing = bluetoothPermissions.filter {
                 androidx.core.content.ContextCompat.checkSelfPermission(context, it) != android.content.pm.PackageManager.PERMISSION_GRANTED
             }
-            if (missing.isEmpty()) viewModel.startSync() else bluetoothPermissionLauncher.launch(missing.toTypedArray())
+            if (missing.isEmpty()) viewModel.startSync("sync_action") else bluetoothPermissionLauncher.launch(missing.toTypedArray())
         }
     }
     val setAutoBleEnabled: (Boolean) -> Unit = { enabled ->
