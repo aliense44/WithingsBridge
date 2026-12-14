@@ -3,6 +3,7 @@ package pl.local.withingsbridge.data
 import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
 import pl.local.withingsbridge.ble.WppMeasurement
+import pl.local.withingsbridge.health.ExportStatus
 import pl.local.withingsbridge.health.HealthExportPolicy
 
 data class SaveSummary(
@@ -50,6 +51,7 @@ internal class MeasurementRepository(private val database: BridgeDatabase) {
     val profileMappings: Flow<List<WppProfileMapping>> = mappingsDao.observeAll()
     val profiles: Flow<List<LocalProfile>> = profilesDao.observeAll()
     val activeProfiles: Flow<List<LocalProfile>> = profilesDao.observeActive()
+    val heightHistory: Flow<List<ProfileHeightChange>> = profilesDao.observeHeightHistory()
 
     suspend fun save(records: List<WppMeasurement>): SaveSummary = database.withTransaction {
         var inserted = 0
@@ -138,6 +140,7 @@ internal class MeasurementRepository(private val database: BridgeDatabase) {
         if (old != null && old.name != normalized) {
             profilesDao.rename(old.name, normalized)
             mappingsDao.renameProfile(old.name, normalized)
+            profilesDao.renameHeightHistory(old.name, normalized)
             dao.renameManualProfile(old.name, normalized)
         }
         profilesDao.upsert(target)
@@ -151,9 +154,48 @@ internal class MeasurementRepository(private val database: BridgeDatabase) {
         true
     }
 
+    /**
+     * Saves the current height and records when it became effective, so historical BMI uses the height that applied
+     * at each measurement. Clearing the height removes the current value but keeps the history for past measurements.
+     */
     suspend fun setProfileHeight(name: String, heightCm: Int?): Boolean {
         if (heightCm != null && heightCm !in ProfileHeight.MIN_CM..ProfileHeight.MAX_CM) return false
-        return profilesDao.setHeight(name, heightCm) == 1
+        return database.withTransaction {
+            val profile = profilesDao.find(name) ?: return@withTransaction false
+            if (profile.archived) return@withTransaction false
+            if (profile.heightCm == heightCm) return@withTransaction true
+            if (profilesDao.setHeight(profile.name, heightCm) != 1) return@withTransaction false
+            // A null entry records that the height stopped applying; without it, old heights would leak into the
+            // future and BMI would keep being calculated after the user cleared the value.
+            profilesDao.insertHeightChange(ProfileHeightChange(profile.name, System.currentTimeMillis(), heightCm))
+            true
+        }
+    }
+
+    /** Height that applied to [profile] at [atMillis], falling back to the current value when no history exists. */
+    suspend fun heightAt(profile: String, atMillis: Long): Int? {
+        val stored = profilesDao.find(profile) ?: return null
+        val history = profilesDao.heightHistoryFor(stored.name)
+        return ProfileHeightTimeline.heightAt(history, stored.heightCm, atMillis)
+    }
+
+    /**
+     * Resolves the concrete height-history event that applied at each measurement's own timestamp. The event carries
+     * its real effective date, which becomes the Health Connect record time, so no date is invented. Measurements
+     * without an assigned profile or without a recorded history event get null and no height record is created.
+     */
+    suspend fun resolveHeightEvents(records: List<MeasurementEntity>): Map<String, ProfileHeightChange?> {
+        val cache = mutableMapOf<String, List<ProfileHeightChange>>()
+        return records.associate { record ->
+            val event = record.manualProfile?.let { name ->
+                val stored = profilesDao.find(name)
+                val history = cache.getOrPut(stored?.name ?: name) {
+                    profilesDao.heightHistoryFor(stored?.name ?: name)
+                }
+                ProfileHeightTimeline.eventAt(history, record.measuredAtMillis)
+            }
+            record.id to event
+        }
     }
 
     suspend fun archiveProfile(name: String): Boolean = database.withTransaction {
@@ -190,6 +232,15 @@ internal class MeasurementRepository(private val database: BridgeDatabase) {
     }
 
     suspend fun setExportStatus(id: String, status: String, error: String? = null) = dao.setExportStatus(id, status, error)
+
+    /** Marks a measurement as fully exported with the current mapping generation. */
+    suspend fun markExported(id: String) = dao.markExported(id, ExportStatus.EXPORT_MAPPING_VERSION)
+
+    /**
+     * Explicit backfill for measurements exported before derived body fat, lean mass and height were supported.
+     * Returns how many rows were queued. Repeated calls are safe: only old mapping generations are selected.
+     */
+    suspend fun requeueHistoricalExports(): Int = dao.requeueHistoricalExports(ExportStatus.EXPORT_MAPPING_VERSION)
 
     suspend fun findById(id: String): MeasurementEntity? = dao.findById(id)
 

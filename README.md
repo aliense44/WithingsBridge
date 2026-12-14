@@ -53,7 +53,7 @@ Profiles and Settings (export, language, data and diagnostics) are secondary scr
 - The scale reports a numeric WPP user ID with each record. You create local profiles and map a single, unambiguous WPP ID to a profile by hand; the app never guesses a person from body weight.
 - Records without a usable ID, with an ambiguous ID or from guests stay unassigned until you assign them manually in the detail screen.
 - A mapping can be applied to existing unassigned records. Moving an ID to another profile asks for confirmation.
-- Profiles can be renamed, given a height, given Health Connect consent and archived.
+- Profiles can be renamed, given a height (with a dated history so past BMI stays correct), given Health Connect consent and archived.
 
 ### Local database, history and details
 
@@ -62,11 +62,13 @@ Measurements are stored in a local Room database with stable deduplication. Hist
 ### Health Connect
 
 - Health Connect is optional. History and trends work without it.
-- Android permissions: the app asks for write access to weight, body fat, lean body mass, bone mass, body water mass, heart rate and basal metabolic rate. A separate, optional diagnostic read permission lets the app read back the last write per type.
+- Android permissions: the app asks for write access to weight, body fat, lean body mass, bone mass, body water mass, heart rate, basal metabolic rate and height. A separate, optional diagnostic read permission lets the app read back the last write per type.
 - Consent is layered: Health Connect permissions at the Android level, export consent per profile, and approval of each record assignment. Without all of them nothing is written.
 - Manual export: Settings has buttons to export pending measurements, retry failed ones and check the last write per type.
 - Automatic export is off by default and requires profile consent, a record assignment consent, an unambiguous WPP mapping and Health Connect permissions. A policy decides how repeated weigh-ins are handled: every weigh-in, or only the latest within a chosen time window (older ones stay local, marked as skipped automatically, and can be exported manually).
-- Values the app computes itself (for example body-fat percentage derived from fat mass and weight) are shown as calculated and are not exported. Only values the scale reported are exported.
+- A value reported directly by the scale always wins. If the scale omits body-fat percentage or lean mass, the app can export its own arithmetic derivation (fat mass / weight, weight − fat mass); such values are labelled as calculated, rounded to one decimal for body fat, and use a distinct Health Connect client record id. At most one record of each parameter is written per weigh-in.
+- Measurements exported by an older version may lack derived body fat or height. Settings has a separate “Backfill historical export” action: it requeues only measurements with an older mapping, requires current profile consent, and relies on stable ids to update existing records instead of duplicating them.
+- Health Connect has no record type for muscle mass, visceral fat, metabolic age, vascular age or BMI, so those stay local. Samsung Health imports only some Health Connect types: weight, body fat, basal metabolic rate, height and heart rate; lean mass, bone mass and body water mass may exist in Health Connect without appearing in Samsung Health. See [docs/HEALTH_CONNECT_EXPORT.md](docs/HEALTH_CONNECT_EXPORT.md) and [docs/WPP_MEASUREMENT_MAP.md](docs/WPP_MEASUREMENT_MAP.md).
 
 ### Synchronization
 
@@ -177,7 +179,7 @@ Screenshots will be added after capture with synthetic, clearly labeled demo mea
 - Supported model is the Withings Body Smart WBS13 only; whole-body measurement, no segmental data.
 - Pairing instructions come from the community project [withings-local](https://github.com/pierosavi/withings-local) and are not verified on hardware by this app.
 - KL retrieval with the Windows tool is unofficial and may stop working; accounts with an e-mail code or two-step verification are not supported.
-- Calculated body-fat percentage and lean mass are not exported to Health Connect.
+- Derived body-fat percentage and lean mass are exported only when the scale did not report them; Samsung Health does not display lean body mass even though Health Connect receives it.
 - Stored status messages keep the language active when they were produced.
 - The profile table is still keyed by profile name; a surrogate-id migration was deferred because it could not be verified without a device.
 - Background BLE delivery depends on the phone vendor and cannot be guaranteed.

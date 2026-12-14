@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased
+
+### Health Connect export
+
+- Derived body fat and lean body mass are exported only when the scale did not report the direct value. A direct Withings value always takes precedence; derived values carry a distinct client record id suffix (`_derived`) and are documented as computed by Bridge. Body fat is rounded to one decimal place, masses to gram resolution; physically impossible values are rejected and reported instead of being written.
+- Height is exported as a Health Connect `HeightRecord` per profile, using the profile height valid at the measurement timestamp. Adds `WRITE_HEIGHT`/`READ_HEIGHT` permissions, a stable client record id per profile and height, and duplicate-id suppression within a batch.
+- Export diagnostics now report analyzed measurements, detected parameters, prepared and permission-skipped records, missing permission types, invalid record types, failure reasons, and read-back sampling for manual exports. Read-back confirmation is reported separately from `insertRecords()` success.
+- `CLIENT_RECORD_VERSION` raised to 2 because the exported record mapping changed (derived values, height, validation and rounding). A separate export-mapping generation identifies measurements written by the older mapping.
+- Added an explicit, idempotent **Backfill historical export** action. It requeues only measurements exported by an older mapping generation, subject to current profile consent, approval and non-guest status. Stable ids make the export an upsert, so newly supported records are added without duplicating existing ones.
+
+### Profile height history
+
+- New `profile_height_history` table (database version 6, migrations 4 to 5 and 5 to 6 with backfill of the current height). Clearing a height is stored as an explicit null entry, so historical measurements are not assigned a height that was no longer valid.
+- Every height-history event now has a stable identity independent of the profile name. Renaming a profile does not duplicate the Health Connect record, while restoring an earlier value creates a distinct event instead of overwriting the earlier one. The migrated baseline is dated at the profile's real creation time, never at an invented per-measurement date.
+- Height history follows profile renames; BMI and body-composition views use the height valid at each measurement's timestamp.
+- Body measurements never change the profile automatically. WPP height (type 4) remains available in `rawValues` and is not mapped to the profile.
+
+### Documentation and tests
+
+- Added `docs/WPP_MEASUREMENT_MAP.md` (documented versus unofficial WPP identifiers, direct versus derived values) and `docs/HEALTH_CONNECT_EXPORT.md` (data types, permissions, Samsung Health visibility). Updated the Polish and English READMEs and the export-type strings.
+- Added unit tests for derived-value precedence, rounding and validation, height timeline resolution including clearing and restored values, per-timestamp BMI, and Health Connect value conversion. Instrumented tests cover migrations from version 4, the 4 to 5 height baseline, the historical-export regression with an old exported row, and height event identity.
+- Android unit tests: 193 passed. KL Fetcher Python tests: 47 passed. Debug and release builds successful. Lint: 0 errors, 70 warnings. Instrumented tests were compiled but not executed; no physical-device test was performed in this cycle.
+
 ## 2.2.1-rc.1 (public test build)
 
 - Corrected first-run wizard actions: an untouched optional step shows “Skip this step”; a configured step shows “Next”. Profile progress is based on an active profile or WPP mapping. Health Connect progress requires at least one actually granted write permission.

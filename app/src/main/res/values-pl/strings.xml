@@ -166,6 +166,7 @@
     <string name="export_type_water">masa wody</string>
     <string name="export_type_heart_rate">tętno</string>
     <string name="export_type_bmr">BMR</string>
+    <string name="export_type_height">wzrost</string>
     <string name="ble_status_read_done">Odczyt zakończony. Możesz sprawdzić historię i status eksportu.</string>
     <string name="ble_fail_write_permission">Brak uprawnienia do zapisu Bluetooth.</string>
     <string name="ble_fail_send">Nie udało się wysłać żądania do wagi.</string>
@@ -287,6 +288,7 @@
     <string name="hc_err_missing_types" formatted="true">Brak uprawnień Health Connect dla %1$s typu(ów); zapisano %2$s/%3$s.</string>
     <string name="hc_err_rejected" formatted="true">Health Connect odrzucił zapis (%1$s); można ponowić.</string>
     <string name="hc_err_no_permission">Brak uprawnienia Health Connect.</string>
+    <string name="hc_err_invalid_value" formatted="true">Waga podała wartości, których nie można wyeksportować (%1$s). Sprawdź pomiar.</string>
     <string name="kl_status_not_saved">KL nie został jeszcze zapisany. Wpisz go i naciśnij „Zapisz klucz”.</string>
     <string name="kl_status_invalid_format">KL ma nieprawidłowy format. Wymagane są dokładnie 32 znaki ASCII.</string>
     <string name="kl_status_encryption_failed" formatted="true">Szyfrowanie KL nie powiodło się%1$s.</string>
@@ -319,6 +321,8 @@
     <string name="vm_export_unsupported">Te pomiary nie zawierają typów obsługiwanych przez Health Connect. Zostały zachowane lokalnie.</string>
     <string name="vm_export_skipped">Pominięto pomiary, które nie są już zatwierdzone do eksportu.</string>
     <string name="vm_export_done" formatted="true">Eksport do Health Connect zakończony. Zapisano %1$s wartości.</string>
+    <string name="vm_export_readback" formatted="true">Eksport do Health Connect zakończony. Zapisano %1$s wartości; odczyt potwierdził %2$s z %3$s sprawdzonych typów rekordów.</string>
+    <string name="vm_export_readback_unavailable" formatted="true">Eksport do Health Connect zakończony. Zapisano %1$s wartości; weryfikacja odczytem była niedostępna.</string>
     <string name="vm_export_partial_perms">Eksport częściowy. Uzupełnij brakujące uprawnienia i ponów eksport; dostępne typy zapisano.</string>
     <string name="vm_export_partial_errors">Eksport zakończony częściowo. Błędne rekordy można ponowić w ustawieniach.</string>
     <string name="vm_export_perm_unreadable">Nie można odczytać uprawnień Health Connect. Spróbuj ponownie.</string>
@@ -352,11 +356,14 @@
     <string name="set_diag_scanning_on">Skanowanie: aktywne</string>
     <string name="set_diag_version" formatted="true">Wersja aplikacji: %1$s (%2$s)</string>
     <string name="set_export_retry">Ponów eksport błędnych pomiarów</string>
+    <string name="set_export_historical">Uzupełnij historyczny eksport</string>
+    <string name="set_export_historical_hint">Ponownie eksportuje pomiary zapisane przez starszą wersję, aby dodać pochodny procent tłuszczu i wzrost. Stabilne identyfikatory zapobiegają duplikatom.</string>
+    <string name="vm_export_historical_none">Brak pomiarów wymagających uzupełnienia.</string>
     <string name="set_export_pending">Eksportuj oczekujące pomiary</string>
     <string name="set_export_check_last">Sprawdź ostatni zapis per typ</string>
     <string name="set_export_readback">Zezwól na diagnostyczny odczyt zwrotny</string>
     <string name="set_export_perms">Nadaj / ponów uprawnienia</string>
-    <string name="set_export_types">Eksport: masa ciała, procent tkanki tłuszczowej, masa beztłuszczowa, masa kostna, masa wody, BMR i tętno. Pozostałe wartości zostają lokalnie.</string>
+    <string name="set_export_types">Eksport: masa ciała, procent tkanki tłuszczowej, masa beztłuszczowa, masa kostna, masa wody, BMR, tętno i wzrost profilu. Pozostałe wartości zostają lokalnie.</string>
     <string name="set_export_counts" formatted="true">Oczekujące: %1$s · wyeksportowane: %2$s · błędy: %3$s</string>
     <string name="set_export_older">Starsze rekordy pozostają w Room i historii ze statusem „pominięto automatycznie”; przycisk ręcznego eksportu może je ponownie wysłać.</string>
     <string name="set_export_window_note">Czas oczekiwania jest przybliżony; WorkManager może wykonać pracę później.</string>

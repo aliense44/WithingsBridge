@@ -94,14 +94,14 @@ class WppMeasurementParserTest {
         assertEquals("NIEPRZYPISANY", entity.exportStatus)
         assertFalse(entity.exportApproved)
         assertEquals(
-            setOf(HealthMetric.WEIGHT, HealthMetric.HEART_RATE, HealthMetric.WATER_MASS,
-                HealthMetric.BONE_MASS, HealthMetric.BASAL_METABOLIC_RATE),
+            setOf(HealthMetric.WEIGHT, HealthMetric.BODY_FAT_PERCENT, HealthMetric.LEAN_MASS,
+                HealthMetric.HEART_RATE, HealthMetric.WATER_MASS, HealthMetric.BONE_MASS, HealthMetric.BASAL_METABOLIC_RATE),
             MeasurementMapper.healthConnectMetrics(entity),
         )
         assertEquals(
-            setOf(HealthMetric.WEIGHT, HealthMetric.BODY_FAT_PERCENT, HealthMetric.LEAN_MASS,
-                HealthMetric.HEART_RATE, HealthMetric.WATER_MASS, HealthMetric.BONE_MASS, HealthMetric.BASAL_METABOLIC_RATE),
-            MeasurementMapper.healthConnectMetrics(entity, includeDerived = true),
+            setOf(HealthMetric.WEIGHT, HealthMetric.HEART_RATE, HealthMetric.WATER_MASS,
+                HealthMetric.BONE_MASS, HealthMetric.BASAL_METABOLIC_RATE),
+            MeasurementMapper.healthConnectMetrics(entity, includeDerived = false),
         )
         assertEquals("999:12:0", entity.rawValues.split(';').single { it.startsWith("999:") })
         assertEquals(listOf(999), MeasurementMapper.unknownTypes(record.values))

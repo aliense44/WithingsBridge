@@ -58,13 +58,17 @@ internal data class DetailRow(val metric: DetailMetric, val value: Double, val s
 
 /** The values of one weigh-in. A value the scale did not send is not listed, and nothing is made up. */
 internal object MeasurementDetails {
-    fun rows(records: List<MeasurementEntity>, heightCm: Int?): List<DetailRow> {
+    fun rows(records: List<MeasurementEntity>, heightCm: Int?): List<DetailRow> = rows(records) { heightCm }
+
+    /** [heightAt] supplies the height valid at a record's timestamp, so historical BMI stays stable. */
+    fun rows(records: List<MeasurementEntity>, heightAt: (Long) -> Int?): List<DetailRow> {
         val rows = linkedMapOf<DetailMetric, DetailRow>()
         fun put(metric: DetailMetric, value: Double?, source: ValueSource = ValueSource.SCALE) {
             if (value != null && metric !in rows) rows[metric] = DetailRow(metric, value, source)
         }
         // Weight first so BMI can use it; the other values follow the order of the scale's own payload.
-        put(DetailMetric.WEIGHT, records.firstNotNullOfOrNull { it.weightKg })
+        val weightRecord = records.firstOrNull { it.weightKg != null }
+        put(DetailMetric.WEIGHT, weightRecord?.weightKg)
         records.forEach { r ->
             put(DetailMetric.BODY_FAT, r.bodyFatPercent, if (r.bodyFatPercentDerived) ValueSource.CALCULATED else ValueSource.SCALE)
             put(DetailMetric.FAT_MASS, r.fatMassKg)
@@ -73,7 +77,8 @@ internal object MeasurementDetails {
             put(DetailMetric.WATER, r.waterMassKg)
             put(DetailMetric.BONE, r.boneMassKg)
         }
-        bmi(rows[DetailMetric.WEIGHT]?.value, heightCm)?.let { put(DetailMetric.BMI, it, ValueSource.CALCULATED) }
+        val bmiHeight = weightRecord?.let { heightAt(it.measuredAtMillis) }
+        bmi(rows[DetailMetric.WEIGHT]?.value, bmiHeight)?.let { put(DetailMetric.BMI, it, ValueSource.CALCULATED) }
         records.forEach { r ->
             put(DetailMetric.BMR, r.basalMetabolicKcalPerDay)
             put(DetailMetric.HEART_RATE, r.heartRateBpm)

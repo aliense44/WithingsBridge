@@ -166,6 +166,7 @@
     <string name="export_type_water">body water mass</string>
     <string name="export_type_heart_rate">heart rate</string>
     <string name="export_type_bmr">BMR</string>
+    <string name="export_type_height">height</string>
     <string name="ble_status_read_done">Read finished. You can check the history and export status.</string>
     <string name="ble_fail_write_permission">Missing permission to write over Bluetooth.</string>
     <string name="ble_fail_send">Could not send the request to the scale.</string>
@@ -287,6 +288,7 @@
     <string name="hc_err_missing_types" formatted="true">Missing Health Connect permissions for %1$s type(s); saved %2$s/%3$s.</string>
     <string name="hc_err_rejected" formatted="true">Health Connect rejected the write (%1$s); you can retry.</string>
     <string name="hc_err_no_permission">Missing Health Connect permission.</string>
+    <string name="hc_err_invalid_value" formatted="true">The scale reported values that cannot be exported (%1$s). Check the measurement.</string>
     <string name="kl_status_not_saved">The KL key has not been saved yet. Enter it and tap \"Save key\".</string>
     <string name="kl_status_invalid_format">The KL key has an invalid format. Exactly 32 ASCII characters are required.</string>
     <string name="kl_status_encryption_failed" formatted="true">Encrypting the KL key failed%1$s.</string>
@@ -319,6 +321,8 @@
     <string name="vm_export_unsupported">These measurements contain no types supported by Health Connect. They were kept locally.</string>
     <string name="vm_export_skipped">Skipped measurements that are no longer approved for export.</string>
     <string name="vm_export_done" formatted="true">Export to Health Connect finished. Saved %1$s values.</string>
+    <string name="vm_export_readback" formatted="true">Export to Health Connect finished. Saved %1$s values; read-back confirmed %2$s of %3$s checked record types.</string>
+    <string name="vm_export_readback_unavailable" formatted="true">Export to Health Connect finished. Saved %1$s values; read-back verification was unavailable.</string>
     <string name="vm_export_partial_perms">Partial export. Grant the missing permissions and export again; the available types were saved.</string>
     <string name="vm_export_partial_errors">Export partially completed. Failed records can be retried in settings.</string>
     <string name="vm_export_perm_unreadable">Could not read the Health Connect permissions. Try again.</string>
@@ -352,11 +356,14 @@
     <string name="set_diag_scanning_on">Scanning: active</string>
     <string name="set_diag_version" formatted="true">App version: %1$s (%2$s)</string>
     <string name="set_export_retry">Retry failed measurements</string>
+    <string name="set_export_historical">Backfill historical export</string>
+    <string name="set_export_historical_hint">Re-exports measurements written by an older version so derived body fat and height can be added. Stable record ids prevent duplicates.</string>
+    <string name="vm_export_historical_none">No measurements need backfilling.</string>
     <string name="set_export_pending">Export pending measurements</string>
     <string name="set_export_check_last">Check the last write per type</string>
     <string name="set_export_readback">Allow diagnostic read-back</string>
     <string name="set_export_perms">Grant / renew permissions</string>
-    <string name="set_export_types">Export: body weight, body fat percentage, lean mass, bone mass, water mass, BMR and heart rate. Other values stay local.</string>
+    <string name="set_export_types">Export: body weight, body fat percentage, lean mass, bone mass, water mass, BMR, heart rate and profile height. Other values stay local.</string>
     <string name="set_export_counts" formatted="true">Pending: %1$s · exported: %2$s · errors: %3$s</string>
     <string name="set_export_older">Older records stay in Room and in the history with the \"skipped automatically\" status; the manual export button can send them again.</string>
     <string name="set_export_window_note">The wait time is approximate; WorkManager may run the work later.</string>

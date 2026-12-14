@@ -55,9 +55,8 @@ internal fun TodayPage(
             .firstOrNull()
     }
     val delta = if (latestWeight != null && previousWeight != null) latestWeight - previousWeight else null
-    val heightCm = (selection as? ProfileSelection.Named)?.let { sel -> profiles.firstOrNull { it.name == sel.name }?.heightCm }
-    val trendPoints = remember(records, heightCm) {
-        MeasurementAnalysis.points(records, AnalysisMetric.WEIGHT, heightCm).takeLast(30)
+    val trendPoints = remember(records) {
+        MeasurementAnalysis.points(records, AnalysisMetric.WEIGHT).takeLast(30)
     }
     val busy = syncState.isBusy
     val control = syncButtonState(busy, klStatus)

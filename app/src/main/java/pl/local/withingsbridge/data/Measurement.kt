@@ -7,6 +7,7 @@ import androidx.room.ColumnInfo
 import pl.local.withingsbridge.ble.WppMeasurement
 import pl.local.withingsbridge.ble.WppValue
 import java.security.MessageDigest
+import java.util.UUID
 
 @Entity(
     tableName = "measurements",
@@ -44,6 +45,8 @@ data class MeasurementEntity(
     val rawValues: String,
     val exportStatus: String,
     val exportError: String?,
+    /** Mapping generation that produced the Health Connect records; older rows need an explicit backfill. */
+    @ColumnInfo(defaultValue = "1") val exportMappingVersion: Int = 1,
 )
 
 @Entity(tableName = "wpp_profile_mappings")
@@ -63,6 +66,59 @@ data class LocalProfile(
     @ColumnInfo(defaultValue = "NULL") val heightCm: Int? = null,
     val createdAtMillis: Long = System.currentTimeMillis(),
 )
+
+/**
+ * One height value that became effective for a profile at [effectiveFromMillis]. Kept so a historical measurement can
+ * be interpreted with the height that was valid when it was taken, instead of the current profile height. The
+ * current value stays on [LocalProfile.heightCm] for the UI and for profiles whose history has a single point.
+ */
+@Entity(tableName = "profile_height_history", primaryKeys = ["profileName", "effectiveFromMillis"])
+data class ProfileHeightChange(
+    val profileName: String,
+    val effectiveFromMillis: Long,
+    /** Null records that the height was cleared, so later measurements are not given an outdated height. */
+    val heightCm: Int?,
+    /**
+     * Stable identity of this history event, independent of the profile name. It becomes the Health Connect client
+     * record id, so renaming a profile cannot create a second record for the same event and restoring an old height
+     * value cannot overwrite the earlier event.
+     */
+    @ColumnInfo(defaultValue = "''") val eventId: String = UUID.randomUUID().toString(),
+)
+
+/** Resolves the profile height that applied at a point in time from the recorded height changes. */
+internal object ProfileHeightTimeline {
+    /**
+     * Returns the last height change at or before [atMillis]. If every change is newer than the measurement (for
+     * example a profile whose height was entered after the first weigh-in), the earliest known height is used as a
+     * best effort; with no history at all the current [fallbackCm] is returned, which preserves the previous
+     * single-height behaviour.
+     */
+    fun heightAt(history: List<ProfileHeightChange>, fallbackCm: Int?, atMillis: Long): Int? {
+        if (history.isEmpty()) return fallbackCm
+        val sorted = history.sortedBy { it.effectiveFromMillis }
+        val applicable = sorted.lastOrNull { it.effectiveFromMillis <= atMillis } ?: sorted.first()
+        return applicable.heightCm
+    }
+
+    /**
+     * Returns the concrete history event that applied at [atMillis], or the earliest known event when the measurement
+     * predates the whole history. Unlike [heightAt] there is no fallback to a current value without a timestamp: such
+     * a value has no defensible effective date and must not be turned into a historical Health Connect record.
+     */
+    fun eventAt(history: List<ProfileHeightChange>, atMillis: Long): ProfileHeightChange? {
+        if (history.isEmpty()) return null
+        val sorted = history.sortedBy { it.effectiveFromMillis }
+        return sorted.lastOrNull { it.effectiveFromMillis <= atMillis } ?: sorted.first()
+    }
+
+    /** Builds a per-timestamp lookup for one profile, for UI and analysis code that has the history list at hand. */
+    fun resolver(history: List<ProfileHeightChange>, profileName: String?, fallbackCm: Int?): (Long) -> Int? {
+        if (profileName == null) return { null }
+        val relevant = history.filter { it.profileName.equals(profileName, true) }
+        return { atMillis -> heightAt(relevant, fallbackCm, atMillis) }
+    }
+}
 
 data class MetricValues(
     val weight: Double? = null,
@@ -93,13 +149,20 @@ internal object MeasurementMapper {
         val fatMass = byType[8]
         val directFatPercent = byType[6]
         val directLean = byType[5]
+        // Fat mass cannot exceed body weight. Reject impossible pairs instead of deriving a value above 100 %.
+        val derivedFatPercent = if (weight != null && weight > 0.0 && fatMass != null && fatMass >= 0.0 && fatMass <= weight) {
+            fatMass / weight * 100.0
+        } else null
+        val derivedLean = if (weight != null && weight > 0.0 && fatMass != null && fatMass >= 0.0 && fatMass <= weight) {
+            weight - fatMass
+        } else null
         return MetricValues(
             weight = weight,
             fatMass = fatMass,
-            fatPercent = directFatPercent ?: if (weight != null && fatMass != null && weight > 0) fatMass / weight * 100.0 else null,
-            fatPercentDerived = directFatPercent == null && weight != null && fatMass != null && weight > 0,
-            leanMass = directLean ?: if (weight != null && fatMass != null) weight - fatMass else null,
-            leanDerived = directLean == null && weight != null && fatMass != null,
+            fatPercent = directFatPercent ?: derivedFatPercent,
+            fatPercentDerived = directFatPercent == null && derivedFatPercent != null,
+            leanMass = directLean ?: derivedLean,
+            leanDerived = directLean == null && derivedLean != null,
             muscleMass = byType[76],
             waterMass = byType[77],
             boneMass = byType[88],
@@ -112,11 +175,13 @@ internal object MeasurementMapper {
     }
 
     /**
-     * Metrics that may be written to Health Connect. Body-fat percentage and lean mass calculated by the app
-     * (flagged as derived, not reported by the scale) are excluded unless [includeDerived] is true; they stay in the
-     * local database and the app UI.
+     * Metrics that may be written to Health Connect. A value the scale reported directly always wins; when the scale
+     * omitted body-fat percentage or lean mass, the app-derived value is also exportable, because it is a documented
+     * arithmetic identity (fat mass / weight, and weight − fat mass). Derived values keep their `*Derived` flag in the
+     * local database and are written with a distinct Health Connect client record id. Pass [includeDerived] = false
+     * only to inspect what the scale itself reported.
      */
-    fun healthConnectMetrics(record: MeasurementEntity, includeDerived: Boolean = false): Set<HealthMetric> = buildSet {
+    fun healthConnectMetrics(record: MeasurementEntity, includeDerived: Boolean = true): Set<HealthMetric> = buildSet {
         if (record.weightKg != null) add(HealthMetric.WEIGHT)
         if (record.bodyFatPercent != null && (includeDerived || !record.bodyFatPercentDerived)) add(HealthMetric.BODY_FAT_PERCENT)
         if (record.leanMassKg != null && (includeDerived || !record.leanMassDerived)) add(HealthMetric.LEAN_MASS)

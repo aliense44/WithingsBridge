@@ -48,7 +48,7 @@ Profile i Ustawienia (eksport, język, dane i diagnostyka) to ekrany dodatkowe o
 - Waga podaje przy każdym rekordzie numeryczny identyfikator użytkownika WPP. Sam tworzysz lokalne profile i ręcznie mapujesz jeden, jednoznaczny identyfikator WPP na profil; aplikacja nigdy nie zgaduje osoby na podstawie masy ciała.
 - Rekordy bez użytecznego identyfikatora, z niejednoznacznym identyfikatorem i pomiary gości pozostają nieprzypisane, dopóki nie przypiszesz ich ręcznie na ekranie szczegółów.
 - Mapowanie można zastosować do istniejących nieprzypisanych rekordów. Przeniesienie identyfikatora do innego profilu wymaga potwierdzenia.
-- Profile można zmieniać nazwę, ustawiać im wzrost i zgodę na Health Connect oraz archiwizować.
+- Profile można zmieniać nazwę, ustawiać im wzrost (z datowaną historią, dzięki czemu dawny BMI pozostaje poprawny), zgodę na Health Connect oraz archiwizować.
 
 ### Lokalna baza, historia i szczegóły
 
@@ -57,11 +57,13 @@ Pomiary trafiają do lokalnej bazy Room ze stabilną deduplikacją. Historia ma 
 ### Health Connect
 
 - Health Connect jest opcjonalny. Historia i trendy działają bez niego.
-- Uprawnienia Androida: aplikacja prosi o zapis masy ciała, tłuszczu, masy beztłuszczowej, masy kości, masy wody, tętna i podstawowej przemiany materii. Osobne, opcjonalne uprawnienie odczytu pozwala diagnostycznie sprawdzić ostatni zapis każdego typu.
+- Uprawnienia Androida: aplikacja prosi o zapis masy ciała, tłuszczu, masy beztłuszczowej, masy kości, masy wody, tętna, podstawowej przemiany materii i wzrostu. Osobne, opcjonalne uprawnienie odczytu pozwala diagnostycznie sprawdzić ostatni zapis każdego typu.
 - Zgody są warstwowe: uprawnienia Health Connect w Androidzie, zgoda eksportu per profil i zatwierdzenie przypisania każdego rekordu. Bez wszystkich z nich nic nie jest zapisywane.
 - Eksport ręczny: w Ustawieniach są przyciski eksportu oczekujących pomiarów, ponowienia błędnych i sprawdzenia ostatniego zapisu per typ.
 - Eksport automatyczny jest domyślnie wyłączony i wymaga zgody profilu, zgody na przypisanie rekordu, jednoznacznego mapowania WPP i uprawnień Health Connect. Polityka określa obsługę kolejnych ważeń: każde ważenie albo tylko ostatnie w wybranym oknie czasu (starsze zostają lokalnie z oznaczeniem pominięcia automatycznego i można je wyeksportować ręcznie).
-- Wartości obliczone przez aplikację (np. procent tłuszczu wyliczony z masy tłuszczu i masy ciała) są oznaczane jako obliczone i nie są eksportowane. Eksportowane są tylko wartości podane przez wagę.
+- Wartość podana bezpośrednio przez wagę zawsze ma pierwszeństwo. Gdy waga nie poda procentu tłuszczu lub masy beztłuszczowej, aplikacja może wyeksportować własne wyliczenie arytmetyczne (masa tłuszczu / masa ciała, masa ciała − masa tłuszczu); takie wartości są oznaczone jako obliczone, procent tłuszczu jest zaokrąglany do jednego miejsca, a rekord ma odrębny identyfikator w Health Connect. Dla jednego ważenia powstaje najwyżej jeden rekord danego parametru.
+- Pomiary wyeksportowane starszą wersją mogą nie zawierać pochodnego tłuszczu ani wzrostu. W Ustawieniach jest osobny przycisk „Uzupełnij historyczny eksport”: ponownie kolejkuje tylko pomiary ze starszym mapowaniem i wymaga aktualnej zgody profilu. Stabilne identyfikatory powodują aktualizację istniejących rekordów, a nie duplikaty.
+- Health Connect nie ma typu rekordu dla masy mięśniowej, tłuszczu wisceralnego, wieku metabolicznego, wieku naczyniowego ani BMI, więc te wartości pozostają lokalne. Samsung Health importuje tylko część typów Health Connect: masę ciała, tłuszcz, podstawową przemianę materii, wzrost i tętno; masa beztłuszczowa, masa kości i masa wody mogą być w Health Connect, ale nie pojawią się w Samsung Health. Patrz [docs/HEALTH_CONNECT_EXPORT.md](docs/HEALTH_CONNECT_EXPORT.md) i [docs/WPP_MEASUREMENT_MAP.md](docs/WPP_MEASUREMENT_MAP.md).
 
 ### Synchronizacja
 
@@ -172,7 +174,7 @@ Zrzuty ekranu zostaną dodane po wykonaniu z syntetycznymi, wyraźnie oznaczonym
 - Obsługiwany jest wyłącznie Withings Body Smart WBS13; pomiar całego ciała, bez danych segmentalnych.
 - Instrukcje parowania pochodzą ze społecznościowego projektu [withings-local](https://github.com/pierosavi/withings-local) i nie są zweryfikowane na sprzęcie przez tę aplikację.
 - Pobieranie KL narzędziem dla Windows jest nieoficjalne i może przestać działać; konta z kodem z e-maila lub weryfikacją dwuetapową nie są obsługiwane.
-- Obliczony procent tłuszczu i masa beztłuszczowa nie są eksportowane do Health Connect.
+- Wyliczony procent tłuszczu i masa beztłuszczowa są eksportowane tylko wtedy, gdy waga ich nie podała; Samsung Health nie pokazuje masy beztłuszczowej, mimo że trafia ona do Health Connect.
 - Zapisane komunikaty statusu zachowują język aktywny w chwili ich powstania.
 - Tabela profili jest nadal kluczowana nazwą profilu; migrację do identyfikatora zastępczego odłożono, bo nie dało się jej zweryfikować bez urządzenia.
 - Dostarczanie BLE w tle zależy od producenta telefonu i nie może być gwarantowane.

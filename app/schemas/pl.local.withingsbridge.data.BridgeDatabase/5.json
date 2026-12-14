@@ -1,0 +1,317 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 5,
+    "identityHash": "e0355d12492918b31d5227d5b0f139e7",
+    "entities": [
+      {
+        "tableName": "measurements",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `measurementUid` INTEGER, `measuredAtMillis` INTEGER NOT NULL, `timestampEstimated` INTEGER NOT NULL, `declaredUserCount` INTEGER, `scaleUserIds` TEXT NOT NULL, `sourceUserId` INTEGER, `profileAssignmentSource` TEXT, `attribution` INTEGER, `guest` INTEGER NOT NULL, `manualProfile` TEXT, `exportApproved` INTEGER NOT NULL, `weightKg` REAL, `fatMassKg` REAL, `bodyFatPercent` REAL, `bodyFatPercentDerived` INTEGER NOT NULL, `leanMassKg` REAL, `leanMassDerived` INTEGER NOT NULL, `muscleMassKg` REAL, `boneMassKg` REAL, `waterMassKg` REAL, `visceralFatIndex` REAL, `vascularAgeYears` REAL, `basalMetabolicKcalPerDay` REAL, `metabolicAgeYears` REAL, `heartRateBpm` REAL, `algorithm` INTEGER, `rawValues` TEXT NOT NULL, `exportStatus` TEXT NOT NULL, `exportError` TEXT, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "measurementUid",
+            "columnName": "measurementUid",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "measuredAtMillis",
+            "columnName": "measuredAtMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "timestampEstimated",
+            "columnName": "timestampEstimated",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "validUserIdCount",
+            "columnName": "declaredUserCount",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "scaleUserIds",
+            "columnName": "scaleUserIds",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceUserId",
+            "columnName": "sourceUserId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "profileAssignmentSource",
+            "columnName": "profileAssignmentSource",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "attribution",
+            "columnName": "attribution",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "guest",
+            "columnName": "guest",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "manualProfile",
+            "columnName": "manualProfile",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "exportApproved",
+            "columnName": "exportApproved",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "weightKg",
+            "columnName": "weightKg",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "fatMassKg",
+            "columnName": "fatMassKg",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "bodyFatPercent",
+            "columnName": "bodyFatPercent",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "bodyFatPercentDerived",
+            "columnName": "bodyFatPercentDerived",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "leanMassKg",
+            "columnName": "leanMassKg",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "leanMassDerived",
+            "columnName": "leanMassDerived",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "muscleMassKg",
+            "columnName": "muscleMassKg",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "boneMassKg",
+            "columnName": "boneMassKg",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "waterMassKg",
+            "columnName": "waterMassKg",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "visceralFatIndex",
+            "columnName": "visceralFatIndex",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "vascularAgeYears",
+            "columnName": "vascularAgeYears",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "basalMetabolicKcalPerDay",
+            "columnName": "basalMetabolicKcalPerDay",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "metabolicAgeYears",
+            "columnName": "metabolicAgeYears",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "heartRateBpm",
+            "columnName": "heartRateBpm",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "algorithm",
+            "columnName": "algorithm",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "rawValues",
+            "columnName": "rawValues",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "exportStatus",
+            "columnName": "exportStatus",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "exportError",
+            "columnName": "exportError",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_measurements_measurementUid_measuredAtMillis",
+            "unique": false,
+            "columnNames": [
+              "measurementUid",
+              "measuredAtMillis"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_measurements_measurementUid_measuredAtMillis` ON `${TABLE_NAME}` (`measurementUid`, `measuredAtMillis`)"
+          },
+          {
+            "name": "index_measurements_exportStatus",
+            "unique": false,
+            "columnNames": [
+              "exportStatus"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_measurements_exportStatus` ON `${TABLE_NAME}` (`exportStatus`)"
+          }
+        ]
+      },
+      {
+        "tableName": "wpp_profile_mappings",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`sourceUserId` INTEGER NOT NULL, `localProfile` TEXT NOT NULL, `createdAtMillis` INTEGER NOT NULL, PRIMARY KEY(`sourceUserId`))",
+        "fields": [
+          {
+            "fieldPath": "sourceUserId",
+            "columnName": "sourceUserId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "localProfile",
+            "columnName": "localProfile",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtMillis",
+            "columnName": "createdAtMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "sourceUserId"
+          ]
+        }
+      },
+      {
+        "tableName": "local_profiles",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`name` TEXT NOT NULL, `exportConsent` INTEGER NOT NULL DEFAULT 0, `autoExportEnabled` INTEGER NOT NULL DEFAULT 0, `archived` INTEGER NOT NULL DEFAULT 0, `heightCm` INTEGER DEFAULT NULL, `createdAtMillis` INTEGER NOT NULL, PRIMARY KEY(`name`))",
+        "fields": [
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "exportConsent",
+            "columnName": "exportConsent",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "autoExportEnabled",
+            "columnName": "autoExportEnabled",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "archived",
+            "columnName": "archived",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "heightCm",
+            "columnName": "heightCm",
+            "affinity": "INTEGER",
+            "defaultValue": "NULL"
+          },
+          {
+            "fieldPath": "createdAtMillis",
+            "columnName": "createdAtMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "name"
+          ]
+        }
+      },
+      {
+        "tableName": "profile_height_history",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`profileName` TEXT NOT NULL, `effectiveFromMillis` INTEGER NOT NULL, `heightCm` INTEGER, PRIMARY KEY(`profileName`, `effectiveFromMillis`))",
+        "fields": [
+          {
+            "fieldPath": "profileName",
+            "columnName": "profileName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "effectiveFromMillis",
+            "columnName": "effectiveFromMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "heightCm",
+            "columnName": "heightCm",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "profileName",
+            "effectiveFromMillis"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'e0355d12492918b31d5227d5b0f139e7')"
+    ]
+  }
+}

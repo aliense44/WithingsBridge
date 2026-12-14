@@ -26,8 +26,11 @@ class HealthExportTypesTest {
     }
 
     @Test
-    fun derivedBodyFatAndLeanMassAreNotListed() {
-        assertEquals(listOf(R.string.export_type_weight), HealthExportTypes.labelRes(listOf(entity(values = derived))))
+    fun derivedBodyFatAndLeanMassAreListed() {
+        assertEquals(
+            listOf(R.string.export_type_weight, R.string.export_type_body_fat, R.string.export_type_lean),
+            HealthExportTypes.labelRes(listOf(entity(values = derived))),
+        )
     }
 
     @Test

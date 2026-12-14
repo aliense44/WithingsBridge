@@ -43,6 +43,8 @@ import pl.local.withingsbridge.R
 import pl.local.withingsbridge.data.LocalProfile
 import pl.local.withingsbridge.data.MeasurementEntity
 import pl.local.withingsbridge.data.MeasurementHistoryGroup
+import pl.local.withingsbridge.data.ProfileHeightChange
+import pl.local.withingsbridge.data.ProfileHeightTimeline
 import pl.local.withingsbridge.data.MeasurementHistoryGrouper
 
 /** History tab: one entry per weigh-in (grouped by the existing grouper), newest first. */
@@ -167,12 +169,16 @@ internal fun MeasurementDetailPage(
     profiles: List<LocalProfile>,
     onBack: () -> Unit,
     onAssign: (List<MeasurementEntity>, String?, Boolean?) -> Unit,
+    heightHistory: List<ProfileHeightChange> = emptyList(),
 ) {
     val records = group.records
     val primary = group.primary
     val groupKey = group.key
-    val heightCm = primary.manualProfile?.let { name -> profiles.firstOrNull { it.name.equals(name, true) }?.heightCm }
-    val rows = remember(records, heightCm) { MeasurementDetails.rows(records, heightCm) }
+    val profile = primary.manualProfile?.let { name -> profiles.firstOrNull { it.name.equals(name, true) } }
+    val heightAt = remember(heightHistory, profile?.name, profile?.heightCm) {
+        ProfileHeightTimeline.resolver(heightHistory, profile?.name, profile?.heightCm)
+    }
+    val rows = remember(records, heightAt) { MeasurementDetails.rows(records, heightAt) }
     val weightRow = rows.firstOrNull { it.metric == DetailMetric.WEIGHT }
     val others = rows.filter { it.metric != DetailMetric.WEIGHT }
 
@@ -254,6 +260,10 @@ private fun AssignmentCard(
     val initiallyAllApproved = exportable.isNotEmpty() && exportable.all { it.exportApproved }
     val approved = approvalChoice ?: initiallyAllApproved
     val typeLabels = HealthExportTypes.labelRes(exportable).map { stringResource(it) }
+    // Height is profile data, not a measurement metric, so it is added here only when the chosen profile has one.
+    val consentTypes = if (profiles.firstOrNull { it.name.equals(profile, true) }?.heightCm != null) {
+        typeLabels + stringResource(R.string.export_type_height)
+    } else typeLabels
     BridgeCard {
         Text(stringResource(R.string.detail_assign_title, records.size), style = MaterialTheme.typography.titleMedium)
         if (profiles.isNotEmpty()) {
@@ -271,8 +281,8 @@ private fun AssignmentCard(
             modifier = Modifier.fillMaxWidth(),
         )
         Text(
-            if (typeLabels.isEmpty()) stringResource(R.string.detail_no_export_types)
-            else stringResource(R.string.detail_export_consent_covers, typeLabels.joinToString()),
+            if (consentTypes.isEmpty()) stringResource(R.string.detail_no_export_types)
+            else stringResource(R.string.detail_export_consent_covers, consentTypes.joinToString()),
             style = MaterialTheme.typography.bodySmall,
         )
         if (exportable.map { it.exportApproved }.distinct().size > 1 && approvalChoice == null) {

@@ -29,6 +29,19 @@ class MeasurementAnalysisTest {
     }
 
     @Test
+    fun bmiUsesTheHeightValidAtEachMeasurementTimestamp() {
+        val older = row(1, 1_000, listOf(value(1, 80_000)))
+        val newer = row(2, 2_000, listOf(value(1, 80_000)))
+        val heightAt: (Long) -> Int? = { at -> if (at < 1_500_000) 160 else 180 }
+
+        val points = MeasurementAnalysis.points(listOf(older, newer), AnalysisMetric.BMI, heightAt)
+
+        assertEquals(2, points.size)
+        assertEquals(31.25, points[0].value, 1e-8)
+        assertEquals(24.6913580247, points[1].value, 1e-8)
+    }
+
+    @Test
     fun profileHeightInputMustBeAWholeNumberInTheSupportedRange() {
         assertEquals(180, ProfileHeight.parse("180"))
         assertEquals(180, ProfileHeight.parse(" 180 "))

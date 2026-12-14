@@ -49,6 +49,8 @@ import pl.local.withingsbridge.data.AnalysisPoint
 import pl.local.withingsbridge.data.AnalysisRange
 import pl.local.withingsbridge.data.LocalProfile
 import pl.local.withingsbridge.data.MeasurementAnalysis
+import pl.local.withingsbridge.data.ProfileHeightChange
+import pl.local.withingsbridge.data.ProfileHeightTimeline
 import pl.local.withingsbridge.data.MeasurementEntity
 
 @Composable
@@ -84,10 +86,14 @@ internal fun TrendsPage(
     profiles: List<LocalProfile>,
     selection: ProfileSelection,
     onSelectProfile: (ProfileSelection) -> Unit,
+    heightHistory: List<ProfileHeightChange> = emptyList(),
 ) {
     val records = remember(measurements, selection) { ProfileSelectionLogic.filter(measurements, selection) }
-    val heightCm = (selection as? ProfileSelection.Named)?.let { sel -> profiles.firstOrNull { it.name == sel.name }?.heightCm }
-    val available = remember(records, heightCm) { MeasurementAnalysis.availableMetrics(records, heightCm) }
+    val selectedProfile = (selection as? ProfileSelection.Named)?.let { sel -> profiles.firstOrNull { it.name == sel.name } }
+    val heightAt = remember(heightHistory, selectedProfile?.name, selectedProfile?.heightCm) {
+        ProfileHeightTimeline.resolver(heightHistory, selectedProfile?.name, selectedProfile?.heightCm)
+    }
+    val available = remember(records, heightAt) { MeasurementAnalysis.availableMetrics(records, heightAt) }
     var metricName by rememberSaveable { mutableStateOf(AnalysisMetric.WEIGHT.name) }
     var rangeName by rememberSaveable { mutableStateOf(AnalysisRange.DAYS_30.name) }
     val metric = available.firstOrNull { it.name == metricName } ?: available.firstOrNull()
@@ -96,8 +102,8 @@ internal fun TrendsPage(
     val now by produceState(System.currentTimeMillis()) {
         while (true) { delay(60_000); value = System.currentTimeMillis() }
     }
-    val allPoints = remember(records, metric, heightCm) {
-        if (metric == null) emptyList() else MeasurementAnalysis.points(records, metric, heightCm)
+    val allPoints = remember(records, metric, heightAt) {
+        if (metric == null) emptyList() else MeasurementAnalysis.points(records, metric, heightAt)
     }
     val points = remember(allPoints, range, now / 60_000) { MeasurementAnalysis.withinRange(allPoints, range, now) }
 

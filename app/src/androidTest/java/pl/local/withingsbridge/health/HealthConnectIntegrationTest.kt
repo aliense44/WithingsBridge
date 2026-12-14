@@ -8,6 +8,7 @@ import androidx.health.connect.client.records.BodyFatRecord
 import androidx.health.connect.client.records.BodyWaterMassRecord
 import androidx.health.connect.client.records.BoneMassRecord
 import androidx.health.connect.client.records.HeartRateRecord
+import androidx.health.connect.client.records.HeightRecord
 import androidx.health.connect.client.records.LeanBodyMassRecord
 import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.records.metadata.Device
@@ -33,6 +34,7 @@ import pl.local.withingsbridge.data.ProfileMappingStatus
 import pl.local.withingsbridge.data.ProfileSaveStatus
 import pl.local.withingsbridge.ble.WppMeasurement
 import pl.local.withingsbridge.ble.WppValue
+import pl.local.withingsbridge.data.ProfileHeightChange
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.UUID
@@ -42,11 +44,11 @@ class HealthConnectIntegrationTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
-    fun mapsAllSevenSupportedMeasurementTypesWithStableClientIds() {
+    fun mapsAllEightSupportedMeasurementTypesWithStableClientIds() {
         val bridge = HealthConnectBridge(context)
-        val records = bridge.buildRecords(sampleMeasurement()).map { it.record }
+        val records = bridge.buildRecords(sampleMeasurement(), heightChange = heightEvent()).map { it.record }
 
-        assertEquals(7, records.size)
+        assertEquals(8, records.size)
         assertEquals(
             setOf(
                 WeightRecord::class,
@@ -56,15 +58,136 @@ class HealthConnectIntegrationTest {
                 BodyWaterMassRecord::class,
                 HeartRateRecord::class,
                 BasalMetabolicRateRecord::class,
+                HeightRecord::class,
             ),
             records.map { it::class }.toSet(),
         )
-        assertEquals(7, records.map { it.metadata.clientRecordId }.toSet().size)
+        assertEquals(8, records.map { it.metadata.clientRecordId }.toSet().size)
         assertTrue(records.all { !it.metadata.clientRecordId.isNullOrBlank() })
         assertEquals(
             records.map { it.metadata.clientRecordId },
-            bridge.buildRecords(sampleMeasurement()).map { it.record.metadata.clientRecordId },
+            bridge.buildRecords(sampleMeasurement(), heightChange = heightEvent()).map { it.record.metadata.clientRecordId },
         )
+    }
+
+    @Test
+    fun withoutAProfileHeightNoHeightRecordIsInvented() {
+        val records = HealthConnectBridge(context).buildRecords(sampleMeasurement()).map { it.record }
+        assertEquals(7, records.size)
+        assertTrue(records.none { it is HeightRecord })
+    }
+
+    @Test
+    fun heightRecordIsStablePerHistoryEventAcrossMeasurementsAndSurvivesRename() {
+        val bridge = HealthConnectBridge(context)
+        val event = heightEvent()
+        val first = bridge.buildRecords(sampleMeasurement(), heightChange = event).map { it.record }.filterIsInstance<HeightRecord>().single()
+        val second = bridge.buildRecords(sampleMeasurement().copy(id = "b".repeat(64)), heightChange = event)
+            .map { it.record }.filterIsInstance<HeightRecord>().single()
+
+        assertEquals(first.metadata.clientRecordId, second.metadata.clientRecordId)
+        assertTrue(first.metadata.clientRecordId!!.startsWith("height_"))
+        assertEquals(Instant.ofEpochMilli(event.effectiveFromMillis), first.time)
+
+        // A genuinely different event is a different record even when the height value is identical.
+        val restored = bridge.buildRecords(sampleMeasurement(), heightChange = heightEvent(effective = 1_700_000_500_000L, id = "restored-event"))
+            .map { it.record }.filterIsInstance<HeightRecord>().single()
+        assertTrue(restored.metadata.clientRecordId != first.metadata.clientRecordId)
+        assertEquals(Instant.ofEpochMilli(1_700_000_500_000L), restored.time)
+
+        // Renaming the profile keeps the event identity, so Health Connect is not given a duplicate record.
+        val renamed = bridge.buildRecords(
+            sampleMeasurement().copy(manualProfile = "Renamed"),
+            heightChange = event.copy(profileName = "Renamed"),
+        ).map { it.record }.filterIsInstance<HeightRecord>().single()
+        assertEquals(first.metadata.clientRecordId, renamed.metadata.clientRecordId)
+    }
+
+    @Test
+    fun restoringAnEarlierHeightCreatesDistinctRecordsForEveryHistoryEvent() {
+        val bridge = HealthConnectBridge(context)
+        val events = listOf(
+            heightEvent(175, effective = 1_000, id = "first-175"),
+            heightEvent(176, effective = 2_000, id = "middle-176"),
+            heightEvent(175, effective = 3_000, id = "restored-175"),
+        )
+        val ids = events.map { event ->
+            bridge.buildRecords(sampleMeasurement(), heightChange = event)
+                .map { it.record }.filterIsInstance<HeightRecord>().single().metadata.clientRecordId
+        }
+        assertEquals(3, ids.toSet().size)
+    }
+
+    @Test
+    fun derivedBodyFatAndLeanMassUseADistinctClientRecordIdSuffix() {
+        val bridge = HealthConnectBridge(context)
+        val direct = bridge.buildRecords(sampleMeasurement(), heightChange = heightEvent()).map { it.record }
+        val derived = bridge.buildRecords(
+            sampleMeasurement().copy(bodyFatPercentDerived = true, leanMassDerived = true),
+            heightChange = heightEvent(),
+        ).map { it.record }
+
+        assertTrue(direct.filterIsInstance<BodyFatRecord>().single().metadata.clientRecordId!!.endsWith("_fat"))
+        assertTrue(direct.filterIsInstance<LeanBodyMassRecord>().single().metadata.clientRecordId!!.endsWith("_lean"))
+        assertTrue(derived.filterIsInstance<BodyFatRecord>().single().metadata.clientRecordId!!.endsWith("_fat_derived"))
+        assertTrue(derived.filterIsInstance<LeanBodyMassRecord>().single().metadata.clientRecordId!!.endsWith("_lean_derived"))
+        // One record per parameter: derived and direct never coexist for the same measurement.
+        assertEquals(1, derived.count { it is BodyFatRecord })
+        assertEquals(1, derived.count { it is LeanBodyMassRecord })
+    }
+
+    @Test
+    fun oldExportedMeasurementCanBeBackfilledWithDerivedBodyFatAndHeight() = runBlocking {
+        val database = Room.inMemoryDatabaseBuilder(context, BridgeDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val repository = MeasurementRepository(database)
+            val dao = database.measurements()
+            database.localProfiles().upsert(LocalProfile("User 1", exportConsent = true, heightCm = 180))
+            database.localProfiles().insertHeightChange(
+                ProfileHeightChange("User 1", 1_000L, 180, "baseline-event"),
+            )
+            val old = sampleMeasurement().copy(
+                id = "old-exported",
+                manualProfile = "User 1",
+                exportApproved = true,
+                bodyFatPercentDerived = true,
+                leanMassDerived = true,
+                exportStatus = ExportStatus.EXPORTED,
+                exportMappingVersion = 1,
+            )
+            val alreadyBackfilled = old.copy(
+                id = "already-backfilled",
+                exportMappingVersion = ExportStatus.EXPORT_MAPPING_VERSION,
+            )
+            dao.insert(old)
+            dao.insert(alreadyBackfilled)
+
+            // The old row is skipped by every pending query, so the new records could never be added.
+            assertTrue(repository.pendingForExport().isEmpty())
+            assertEquals(1, repository.requeueHistoricalExports())
+
+            val queued = dao.findById("old-exported")!!
+            assertEquals(ExportStatus.PENDING, queued.exportStatus)
+            assertEquals(listOf("old-exported"), repository.pendingForExport().map { it.id })
+            assertEquals(ExportStatus.EXPORTED, dao.findById("already-backfilled")!!.exportStatus)
+
+            val heightEvent = repository.resolveHeightEvents(listOf(queued)).getValue(queued.id)
+            assertTrue(heightEvent != null)
+            val prepared = HealthConnectBridge(context).buildRecords(queued, heightEvent).map { it.record }
+            val bodyFat = prepared.filterIsInstance<BodyFatRecord>().single()
+            assertTrue(bodyFat.metadata.clientRecordId!!.endsWith("_fat_derived"))
+            assertEquals(1, prepared.count { it is HeightRecord })
+
+            // Marking the export complete records the current mapping generation; a repeated backfill is a no-op.
+            repository.markExported(queued.id)
+            assertEquals(0, repository.requeueHistoricalExports())
+            assertEquals(ExportStatus.EXPORTED, dao.findById("old-exported")!!.exportStatus)
+            assertEquals(ExportStatus.EXPORT_MAPPING_VERSION, dao.findById("old-exported")!!.exportMappingVersion)
+        } finally {
+            database.close()
+        }
     }
 
     @Test
@@ -225,6 +348,13 @@ class HealthConnectIntegrationTest {
             }
         }
     }
+
+    private fun heightEvent(
+        cm: Int = 180,
+        effective: Long = 1_699_000_000_000L,
+        id: String = "event-1",
+        profile: String = "User 1",
+    ) = ProfileHeightChange(profile, effective, cm, id)
 
     private fun sampleMeasurement() = MeasurementEntity(
         id = "a".repeat(64),

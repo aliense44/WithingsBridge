@@ -51,6 +51,17 @@ class HealthExportPolicyTest {
     }
 
     @Test
+    fun alreadyExportedRowsRequireTheExplicitHistoricalBackfillAction() {
+        val exported = measurement(profile = "User 1", approved = true).copy(
+            exportStatus = "WYEKSPORTOWANO",
+            exportMappingVersion = 1,
+        )
+        assertFalse(HealthExportPolicy.isEligible(exported))
+        // The explicit backfill sets the status back to pending; the same row then becomes eligible.
+        assertTrue(HealthExportPolicy.isEligible(exported.copy(exportStatus = "OCZEKUJE")))
+    }
+
+    @Test
     fun healthConnectStatusChangesOnlyAfterCompleteConfirmation() {
         assertEquals(
             "OCZEKUJE",
