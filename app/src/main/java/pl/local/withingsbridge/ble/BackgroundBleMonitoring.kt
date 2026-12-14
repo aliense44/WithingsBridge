@@ -91,7 +91,11 @@ class AutoBleStateStore(context: Context) {
     }
 
     fun mayStartAutoSync(nowMillis: Long = System.currentTimeMillis()): Boolean =
-        nowMillis - prefs.getLong(KEY_LAST_ATTEMPT, 0L) >= AutoBleTriggerPolicy.MIN_RETRY_INTERVAL_MS
+        AutoBleTriggerPolicy.canStart(
+            nowMillis = nowMillis,
+            lastAttemptMillis = prefs.getLong(KEY_LAST_ATTEMPT, 0L),
+            lastSuccessMillis = prefs.getLong(KEY_LAST_SYNC, 0L),
+        )
 
     fun recordAutoSyncAttempt(nowMillis: Long = System.currentTimeMillis()) {
         prefs.edit().putLong(KEY_LAST_ATTEMPT, nowMillis).apply()
@@ -156,8 +160,20 @@ class AutoBleStateStore(context: Context) {
 internal object AutoBleTriggerPolicy {
     const val MIN_RETRY_INTERVAL_MS = 60_000L
 
-    fun canStart(nowMillis: Long, lastAttemptMillis: Long): Boolean =
-        nowMillis - lastAttemptMillis >= MIN_RETRY_INTERVAL_MS
+    /**
+     * A completed read covers every measurement the scale had stored up to that point. Android may still deliver an
+     * already-batched scan result from the same physical scan a few seconds after the session closes; without this
+     * guard that stale result would open a second GATT connection and fail authentication. A real new weigh-in is
+     * accepted again after the finite guard window, so automatic monitoring is never disabled permanently.
+     */
+    const val POST_SUCCESS_GUARD_MS = 60_000L
+
+    fun canStart(nowMillis: Long, lastAttemptMillis: Long, lastSuccessMillis: Long = 0L): Boolean {
+        val retryElapsed = nowMillis - lastAttemptMillis
+        val successElapsed = nowMillis - lastSuccessMillis
+        return retryElapsed >= MIN_RETRY_INTERVAL_MS &&
+            (lastSuccessMillis <= 0L || successElapsed >= POST_SUCCESS_GUARD_MS)
+    }
 }
 
 internal object AutoBleRegistrationPolicy {
@@ -199,7 +215,7 @@ object AutoBleController {
         val app = context.applicationContext
         val state = AutoBleStateStore(app)
         return if (!state.snapshot().enabled) disable(app)
-        else if (AutoSyncSessionLock.isActive()) state.snapshot()
+        else if (AutoSyncSessionLock.hasAnyActiveSession()) state.snapshot()
         else register(app, reconcile = !reconciledInThisProcess.get())
     }
 
@@ -377,6 +393,7 @@ object AutoBleController {
     }
 
     internal fun beginAutoSync(context: Context): SyncToken? = AutoSyncSessionLock.acquire()
+    internal fun hasActiveSession(): Boolean = AutoSyncSessionLock.hasAnyActiveSession()
     /** Adopts the session announced by the receiver (sharing its token) or starts a new one; null when blocked. */
     internal fun resumeAutoSync(context: Context): SyncToken? = AutoSyncSessionLock.acquireOrRenew()
 
@@ -394,6 +411,7 @@ internal object AutoSyncSessionLock {
     fun release(token: SyncToken): Boolean = SyncCoordinator.release(token)
     fun releaseSource() { SyncCoordinator.releaseSource(SyncSource.AUTOMATIC) }
     fun isActive(): Boolean = SyncCoordinator.isAutomaticSessionActive()
+    fun hasAnyActiveSession(): Boolean = SyncCoordinator.holder() != null
 }
 
 internal data class PendingIntentScanPayload(
@@ -523,8 +541,50 @@ class Wbs13ScanReceiver : BroadcastReceiver() {
                     BackgroundBleTrace.log(context, correlationId, "BG_WBS13_MATCHED", "dispatch=skipped; reason=retry_cooldown")
                     return@Thread
                 }
+                // A scan batch may be delivered after the session that consumed the same physical scan has closed.
+                // Stop future batches while that session is still active; its owner refreshes monitoring when done.
+                if (AutoBleController.hasActiveSession()) {
+                    pauseScanWhileBusy(context)
+                    BackgroundBleTrace.log(
+                        context,
+                        correlationId,
+                        "BG_WBS13_MATCHED",
+                        "dispatch=skipped; reason=session_already_active; scanPaused=true",
+                    )
+                    return@Thread
+                }
+                if (AutoBleDispatchPolicy.useWorkManager(Build.VERSION.SDK_INT)) {
+                    when (BackgroundBleSyncWork.hasUnfinishedWork(context)) {
+                        true -> {
+                            pauseScanWhileBusy(context)
+                            BackgroundBleTrace.log(
+                                context,
+                                correlationId,
+                                "BG_WBS13_MATCHED",
+                                "dispatch=skipped; reason=work_already_pending; scanPaused=true",
+                            )
+                            return@Thread
+                        }
+                        null -> {
+                            BackgroundBleTrace.log(
+                                context,
+                                correlationId,
+                                "BG_WBS13_MATCHED",
+                                "dispatch=skipped; reason=work_state_unavailable",
+                            )
+                            return@Thread
+                        }
+                        false -> Unit
+                    }
+                }
                 if (AutoBleController.beginAutoSync(context) == null) {
-                    BackgroundBleTrace.log(context, correlationId, "BG_WBS13_MATCHED", "dispatch=skipped; reason=session_already_active")
+                    pauseScanWhileBusy(context)
+                    BackgroundBleTrace.log(
+                        context,
+                        correlationId,
+                        "BG_WBS13_MATCHED",
+                        "dispatch=skipped; reason=session_already_active; scanPaused=true",
+                    )
                     return@Thread
                 }
                 state.recordAutoSyncAttempt()
@@ -537,7 +597,7 @@ class Wbs13ScanReceiver : BroadcastReceiver() {
                             correlationId,
                             "BG_WORK_ENQUEUED",
                             "accepted=${workRequestId != null}; workRequestId=${workRequestId ?: "(none)"}; " +
-                                "transport=WorkManager; expedited=true; uniquePolicy=APPEND_OR_REPLACE; device=live_scan_result",
+                                "transport=WorkManager; expedited=true; uniquePolicy=${BackgroundBleWorkPolicy.existingWorkPolicy().name}; device=live_scan_result",
                         )
                         if (workRequestId == null) error("WorkManager enqueue failed")
                     } else {
@@ -560,6 +620,19 @@ class Wbs13ScanReceiver : BroadcastReceiver() {
                 pendingResult.finish()
             }
         }.start()
+    }
+
+    /**
+     * Stops the system scan while another session or queued worker owns the radio. If that work finished between the
+     * caller's check and stopScan(), the scan is restored immediately instead of staying disabled until app resume.
+     */
+    private fun pauseScanWhileBusy(context: Context) {
+        AutoBleController.disableScanOnly(context)
+        if (AutoBleController.hasActiveSession()) return
+        if (AutoBleDispatchPolicy.useWorkManager(Build.VERSION.SDK_INT) &&
+            BackgroundBleSyncWork.hasUnfinishedWork(context) == true
+        ) return
+        AutoBleController.refresh(context)
     }
 
     private fun resultDiagnostic(result: ScanResult, recognized: Boolean): String {

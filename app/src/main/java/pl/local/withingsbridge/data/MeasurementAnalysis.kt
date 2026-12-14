@@ -23,7 +23,12 @@ enum class AnalysisMetric(val label: String, val unit: String) {
     HEART_RATE("Heart rate", "bpm"),
 }
 
-data class AnalysisPoint(val timestampMillis: Long, val value: Double)
+data class AnalysisPoint(
+    val timestampMillis: Long,
+    val value: Double,
+    /** True when the scale supplied no measurement time and the app had to use the receive time. */
+    val timestampEstimated: Boolean = false,
+)
 
 internal object MeasurementAnalysis {
     fun availableMetrics(records: List<MeasurementEntity>, profileHeightCm: Int? = null): List<AnalysisMetric> =
@@ -44,7 +49,11 @@ internal object MeasurementAnalysis {
         MeasurementHistoryGrouper.group(records)
             .mapNotNull { group ->
                 val value = group.records.firstNotNullOfOrNull { record -> metric.value(record, heightAt(record.measuredAtMillis)) } ?: return@mapNotNull null
-                AnalysisPoint(group.measuredAtMillis, value)
+                AnalysisPoint(
+                    timestampMillis = group.measuredAtMillis,
+                    value = value,
+                    timestampEstimated = group.records.any { it.timestampEstimated },
+                )
             }
             .sortedBy(AnalysisPoint::timestampMillis)
 

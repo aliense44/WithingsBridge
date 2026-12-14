@@ -118,13 +118,20 @@ class BridgeViewModel private constructor(
         onPhase = { phase, failure -> SyncCoordinator.publish(token, phase, failure) },
         onFinished = { _, _ ->
             SyncCoordinator.release(token)
-            if (manualToken == token) manualToken = null
+            if (manualToken == token) {
+                manualToken = null
+                // The receiver may have paused the system scan when it noticed this active session. Re-register only
+                // after the lease is released, so monitoring resumes without opening a second GATT connection.
+                AutoBleController.refresh(getApplication<Application>())
+            }
         },
         onResult = { result ->
             _lastSync.value = result
             val completedAt = System.currentTimeMillis()
             lastSyncPreferences.edit().putLong("last_success_at", completedAt).apply()
             _lastSyncAtMillis.value = completedAt
+            // Manual and automatic reads share the same post-success guard against delayed scan deliveries.
+            AutoBleStateStore(getApplication<Application>()).recordSyncSuccess()
             if (autoExportSettingsStore.read().enabled) AutomaticExportScheduler.scheduleEnabledProfiles(getApplication<Application>())
         },
     )
@@ -165,6 +172,7 @@ class BridgeViewModel private constructor(
                     )
                     SyncCoordinator.release(token)
                     manualToken = null
+                    AutoBleController.refresh(getApplication<Application>())
                     return@launch
                 }
                 // The client reports onFinished (which releases the lease) for every outcome, including early rejection.
@@ -176,6 +184,7 @@ class BridgeViewModel private constructor(
                 SyncCoordinator.publish(token, SyncPhase.FAILED, SyncFailure.GENERIC)
                 SyncCoordinator.release(token)
                 manualToken = null
+                AutoBleController.refresh(getApplication<Application>())
             } finally {
                 startingSync = false
             }

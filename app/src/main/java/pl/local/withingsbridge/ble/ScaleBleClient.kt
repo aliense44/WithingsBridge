@@ -146,8 +146,9 @@ internal class ScaleBleClient(
     private val frameDecoder = WppFrameDecoder()
     private val storedPayloads = mutableListOf<ByteArray>()
     private val replyTimeout = Runnable {
-        diagnostics.add("BLE: timeout; etap=$gattStage")
-        backgroundEvent("BG_GATT_TIMEOUT", "stage=$gattStage")
+        val details = protocolContext(command = null, response = "timeout")
+        diagnostics.add("BLE: timeout; $details")
+        backgroundEvent("BG_GATT_TIMEOUT", details)
         fail(str(R.string.ble_fail_gatt_timeout, gattStage), SyncFailure.TIMEOUT)
     }
     private val saveTimeout = Runnable {
@@ -865,7 +866,12 @@ internal class ScaleBleClient(
         if (command == Wpp.CMD_ERROR) return handleProtocolError(objects)
         when (state) {
             State.WAIT_PROBE -> {
-                if (command != Wpp.CMD_PROBE_CHALLENGE) return fail(str(R.string.ble_fail_no_auth_start), SyncFailure.PROTOCOL)
+                if (command != Wpp.CMD_PROBE_CHALLENGE) {
+                    val details = protocolContext(command, "wpp_command")
+                    diagnostics.add("BLE: expected the probe challenge but received another WPP command; $details.")
+                    backgroundEvent("BG_WPP_PROTOCOL_MISMATCH", details)
+                    return fail(str(R.string.ble_fail_no_auth_start), SyncFailure.PROTOCOL)
+                }
                 val challengeTlv = objects.firstOrNull { it.type == Wpp.T_PROBE_CHALLENGE }
                     ?: return fail(str(R.string.ble_fail_no_challenge), SyncFailure.PROTOCOL)
                 val parsed = parseChallenge(challengeTlv.value) ?: return fail(str(R.string.ble_fail_bad_challenge), SyncFailure.PROTOCOL)
@@ -1057,9 +1063,19 @@ internal class ScaleBleClient(
             -5 -> str(R.string.ble_fail_auth_rejected)
             else -> str(R.string.ble_fail_request_rejected)
         }
-        diagnostics.add("BLE: the scale rejected the protocol request (code ${code ?: "unknown"}).")
+        val details = protocolContext(Wpp.CMD_ERROR, "error_response")
+        diagnostics.add("BLE: the scale rejected the protocol request (code ${code ?: "unknown"}); $details.")
+        backgroundEvent("BG_WPP_PROTOCOL_ERROR", "$details; errorCode=${code ?: "unknown"}")
         fail(reason, failure)
     }
+
+    /**
+     * Safe protocol context for diagnostics. It records routing metadata only: never a key, challenge, authentication
+     * response or any other frame payload.
+     */
+    private fun protocolContext(command: Int?, response: String): String =
+        "state=${state.name}; command=${command?.let { "0x%04X".format(it) } ?: "none"}; " +
+            "stage=$gattStage; session=${activeGattSession ?: "none"}; response=$response"
 
     private fun parseChallenge(value: ByteArray): Pair<String, ByteArray>? = runCatching {
         require(value.isNotEmpty())

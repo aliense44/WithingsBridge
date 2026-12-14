@@ -68,7 +68,14 @@ internal object PendingIntentScanConfiguration {
 
 internal object BackgroundBleWorkPolicy {
     const val UNIQUE_WORK_NAME = "withings-background-ble-sync"
-    fun existingWorkPolicy(): androidx.work.ExistingWorkPolicy = androidx.work.ExistingWorkPolicy.APPEND_OR_REPLACE
+
+    /**
+     * KEEP never replaces a running worker or a scheduled retry. A duplicate scan is rejected before enqueueing, so
+     * the new request is accepted only when the previous chain has finished; this avoids APPEND_OR_REPLACE building
+     * a queue of redundant GATT sessions behind a running read. A genuine failed attempt still uses WorkManager's
+     * retry mechanism, and a finished chain accepts the next real measurement normally.
+     */
+    fun existingWorkPolicy(): androidx.work.ExistingWorkPolicy = androidx.work.ExistingWorkPolicy.KEEP
     fun input(requestId: String, correlationId: String): BackgroundBleWorkInput = BackgroundBleWorkInput(requestId, correlationId)
 }
 

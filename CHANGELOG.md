@@ -23,6 +23,18 @@
 - Added unit tests for derived-value precedence, rounding and validation, height timeline resolution including clearing and restored values, per-timestamp BMI, and Health Connect value conversion. Instrumented tests cover migrations from version 4, the 4 to 5 height baseline, the historical-export regression with an old exported row, and height event identity.
 - Android unit tests: 193 passed. KL Fetcher Python tests: 47 passed. Debug and release builds successful. Lint: 0 errors, 70 warnings. Instrumented tests were compiled but not executed; no physical-device test was performed in this cycle.
 
+### BLE scan deduplication and trend time
+
+- A successful manual or automatic read now updates one shared post-success guard. A delayed scan batch from the same physical scan cannot open a second GATT connection after the read closes; a genuine new weigh-in is accepted again after the finite 60-second guard.
+- A recognised WBS13 result pauses the system scan while another session or queued worker owns the radio. The owner re-registers monitoring after cleanup, and the pause path re-checks for work that finished during the stop so monitoring is not left disabled.
+- Background unique work uses `KEEP` after a preflight check. A running read or scheduled retry is never replaced or appended behind, while a finished chain accepts the next real measurement normally.
+- Unexpected WPP replies during probe, protocol error replies and timeouts now include safe routing diagnostics: protocol state, command id, GATT stage, session number and response class. Keys, challenges, authentication responses and frame payloads are never logged.
+- Trend tooltips show a third line with the measurement clock time in the phone's local zone. A timestamp estimated from receive time is marked with `~` and announced as approximate in the accessibility description. No database schema or grouping logic was changed.
+
+### Verification for BLE and trend changes
+
+- Android unit tests: 201 passed. KL Fetcher Python tests: 47 passed. Debug and release builds successful. Lint: 0 errors, 70 warnings. Instrumented tests were compiled but not executed; no physical-device test was performed in this cycle.
+
 ## 2.2.1-rc.1 (public test build)
 
 - Corrected first-run wizard actions: an untouched optional step shows “Skip this step”; a configured step shows “Next”. Profile progress is based on an active profile or WPP mapping. Health Connect progress requires at least one actually granted write permission.

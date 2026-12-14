@@ -46,6 +46,24 @@ internal object BackgroundBleDeviceRegistry {
 }
 
 internal object BackgroundBleSyncWork {
+    private const val WORK_STATE_TIMEOUT_SECONDS = 5L
+
+    /**
+     * Returns true when the unique chain already has running, enqueued or retrying work, false when it is idle, and
+     * null when WorkManager cannot answer safely. The receiver checks this before taking the session lease so a KEEP
+     * request that WorkManager would ignore cannot leave a permanently held lease behind.
+     */
+    fun hasUnfinishedWork(
+        context: Context,
+        uniqueWorkName: String = BackgroundBleWorkPolicy.UNIQUE_WORK_NAME,
+    ): Boolean? = runCatching {
+        WorkManager.getInstance(context.applicationContext)
+            .getWorkInfosForUniqueWork(uniqueWorkName)
+            .get(WORK_STATE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .orEmpty()
+            .any { !it.state.isFinished }
+    }.getOrNull()
+
     fun enqueue(
         context: Context,
         device: BluetoothDevice,

@@ -76,6 +76,7 @@
     <string name="trend_no_points">Brak pomiarów w tym zakresie.</string>
     <string name="trend_no_data">Brak pomiarów dla tego profilu.</string>
     <string name="trend_chart_cd">Wykres trendu. Dotknij lub przeciągnij, aby wybrać pomiar.</string>
+    <string name="trend_time_estimated">czas przybliżony</string>
     <string name="trend_selected" formatted="true">Wybrano: %1$s, %2$s</string>
     <string name="device_title">Waga</string>
     <string name="device_model">Withings Body Smart WBS13</string>

@@ -186,8 +186,14 @@ internal fun TrendChart(points: List<AnalysisPoint>, unit: String, modifier: Mod
     val labelStyle = TextStyle(color = axisColor, fontSize = 11.sp, fontFeatureSettings = "tnum")
     val tooltipStyle = TextStyle(color = BridgePalette.text, fontSize = 12.sp, fontFeatureSettings = "tnum")
     val selected = points[selectedIndex.coerceIn(points.indices)]
+    val selectedTime = formatTimeLocal(selected.timestampMillis) +
+        if (selected.timestampEstimated) " (${stringResource(R.string.trend_time_estimated)})" else ""
     val description = stringResource(R.string.trend_chart_cd) + " " +
-        stringResource(R.string.trend_selected, formatDateLocal(selected.timestampMillis), "${formatDecimal(selected.value)} $unit")
+        stringResource(
+            R.string.trend_selected,
+            "${formatDateLocal(selected.timestampMillis)}, $selectedTime",
+            "${formatDecimal(selected.value)} $unit",
+        )
 
     fun xs(widthPx: Float, leftPx: Float, rightPx: Float): List<Float> {
         val first = points.first().timestampMillis
@@ -253,7 +259,7 @@ internal fun TrendChart(points: List<AnalysisPoint>, unit: String, modifier: Mod
         drawCircle(BridgePalette.cyanBright.copy(alpha = 0.35f), 9.dp.toPx(), sel)
         drawCircle(Color.White, 4.5.dp.toPx(), sel)
 
-        val tip = measurer.measure("${formatDecimal(points[idx].value)} $unit\n${formatDateLocal(points[idx].timestampMillis)}", tooltipStyle)
+        val tip = measurer.measure(trendTooltipLines(points[idx], unit).text, tooltipStyle)
         val padPx = 6.dp.toPx()
         val w = tip.size.width + padPx * 2
         val h = tip.size.height + padPx * 2

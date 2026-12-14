@@ -6,6 +6,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import pl.local.withingsbridge.sync.SyncCoordinator
 
 class BleScanStrategyTest {
     @Test
@@ -75,9 +76,9 @@ class BleScanStrategyTest {
     }
 
     @Test
-    fun workUsesAStableUniqueChainWithoutDroppingAQueuedCurrentDevice() {
+    fun workUsesKeepSoARunningReadOrScheduledRetryIsNeverReplaced() {
         assertEquals("withings-background-ble-sync", BackgroundBleWorkPolicy.UNIQUE_WORK_NAME)
-        assertEquals(androidx.work.ExistingWorkPolicy.APPEND_OR_REPLACE, BackgroundBleWorkPolicy.existingWorkPolicy())
+        assertEquals(androidx.work.ExistingWorkPolicy.KEEP, BackgroundBleWorkPolicy.existingWorkPolicy())
         assertEquals(BackgroundBleWorkInput("request", "correlation"), BackgroundBleWorkPolicy.input("request", "correlation"))
     }
 
@@ -93,6 +94,34 @@ class BleScanStrategyTest {
         assertFalse(AutoBleTriggerPolicy.canStart(159_999L, 100_000L))
         assertTrue(AutoBleTriggerPolicy.canStart(160_000L, 100_000L))
         assertTrue(AutoBleTriggerPolicy.canStart(220_000L, 100_000L))
+    }
+
+    @Test
+    fun delayedScanAfterASuccessfulReadIsIgnoredButANewWeighInIsAcceptedAfterTheGuard() {
+        val lastAttempt = 100_000L
+        val lastSuccess = 160_000L
+        // The real-device sequence delivered the next scan batch three seconds after a successful read.
+        assertFalse(AutoBleTriggerPolicy.canStart(163_000L, lastAttempt, lastSuccess))
+        assertFalse(AutoBleTriggerPolicy.canStart(219_999L, lastAttempt, lastSuccess))
+        assertTrue(AutoBleTriggerPolicy.canStart(220_000L, lastAttempt, lastSuccess))
+        assertEquals(60_000L, AutoBleTriggerPolicy.POST_SUCCESS_GUARD_MS)
+    }
+
+    @Test
+    fun aManualSessionBlocksAutomaticDispatchBeforeAnyWorkerCanEnqueue() {
+        SyncCoordinator.resetForTests()
+        val manual = SyncCoordinator.tryAcquire(pl.local.withingsbridge.sync.SyncSource.MANUAL)
+        assertNotNull(manual)
+        assertTrue(AutoBleController.hasActiveSession())
+        // The receiver's beginAutoSync() would return null here, so no WorkManager request is created.
+        assertNull(AutoSyncSessionLock.acquire())
+        assertTrue(SyncCoordinator.release(manual!!))
+        assertFalse(AutoBleController.hasActiveSession())
+    }
+
+    @Test
+    fun monitoringCanBeRegisteredAgainAfterASessionPausedTheScan() {
+        assertTrue(AutoBleRegistrationPolicy.shouldRegister(enabled = true, alreadyAccepted = false, confirmedInProcess = false))
     }
 
     @Test
