@@ -21,7 +21,7 @@
 
 - Added `docs/WPP_MEASUREMENT_MAP.md` (documented versus unofficial WPP identifiers, direct versus derived values) and `docs/HEALTH_CONNECT_EXPORT.md` (data types, permissions, Samsung Health visibility). Updated the Polish and English READMEs and the export-type strings.
 - Added unit tests for derived-value precedence, rounding and validation, height timeline resolution including clearing and restored values, per-timestamp BMI, and Health Connect value conversion. Instrumented tests cover migrations from version 4, the 4 to 5 height baseline, the historical-export regression with an old exported row, and height event identity.
-- Android unit tests: 192 passed. KL Fetcher Python tests: 47 passed. Debug and release builds successful. Lint: 0 errors, 70 warnings. Instrumented tests were compiled but not executed; no physical-device test was performed in this cycle.
+- Android unit tests: 193 passed. KL Fetcher Python tests: 47 passed. Debug and release builds successful. Lint: 0 errors, 70 warnings. Instrumented tests were compiled but not executed; no physical-device test was performed in this cycle.
 
 ## 2.2.1-rc.1 (public test build)
 
