@@ -30,6 +30,11 @@ import pl.local.withingsbridge.data.BridgeDatabase
 import pl.local.withingsbridge.data.Diagnostics
 import pl.local.withingsbridge.data.MeasurementEntity
 import pl.local.withingsbridge.data.MeasurementCsv
+import pl.local.withingsbridge.data.MeasurementExportFormat
+import pl.local.withingsbridge.data.MeasurementExportRecord
+import pl.local.withingsbridge.data.MeasurementJson
+import pl.local.withingsbridge.data.MeasurementHistoryGrouper
+import pl.local.withingsbridge.data.ProfileHeightTimeline
 import pl.local.withingsbridge.data.MeasurementRepository
 import pl.local.withingsbridge.data.WppProfileMapping
 import pl.local.withingsbridge.data.LocalProfile
@@ -456,23 +461,67 @@ class BridgeViewModel private constructor(
         }
     }
 
-    fun exportMeasurementsCsv(uri: Uri) {
+    fun exportMeasurementData(uri: Uri, format: MeasurementExportFormat, profileName: String?) {
         viewModelScope.launch {
-            val snapshot = measurements.value
+            val selectedRecords = measurements.value.filter { record ->
+                profileName.isNullOrBlank() || record.manualProfile.equals(profileName, ignoreCase = true)
+            }
+            val profileSnapshot = profiles.value
+            val heightSnapshot = heightHistory.value
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    val csv = MeasurementCsv.encode(snapshot)
-                    getApplication<Application>().contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { it.write(csv) }
-                        ?: error(getApplication<Application>().ls(R.string.vm_csv_cannot_open))
-                    snapshot.size
+                    val exportRows = MeasurementHistoryGrouper.group(selectedRecords).map { group ->
+                        val assignedProfile = group.primary.manualProfile
+                        val profile = assignedProfile?.let { name ->
+                            profileSnapshot.firstOrNull { it.name.equals(name, ignoreCase = true) }
+                        }
+                        val profileHeights = if (assignedProfile == null) emptyList() else {
+                            heightSnapshot.filter { it.profileName.equals(assignedProfile, ignoreCase = true) }
+                        }
+                        val details = MeasurementDetails.rows(group.records) { atMillis ->
+                            ProfileHeightTimeline.heightAt(profileHeights, profile?.heightCm, atMillis)
+                        }.associateBy { it.metric }
+                        fun value(metric: DetailMetric): Double? = details[metric]?.value
+                        fun source(metric: DetailMetric): String? = details[metric]?.source?.name?.lowercase()
+
+                        MeasurementExportRecord(
+                            measuredAtUtc = java.time.Instant.ofEpochMilli(group.measuredAtMillis).toString(),
+                            timestampEstimated = group.records.any { it.timestampEstimated },
+                            profile = assignedProfile,
+                            weightKg = value(DetailMetric.WEIGHT),
+                            fatMassKg = value(DetailMetric.FAT_MASS),
+                            bodyFatPercent = value(DetailMetric.BODY_FAT),
+                            bodyFatPercentSource = source(DetailMetric.BODY_FAT),
+                            leanMassKg = value(DetailMetric.LEAN),
+                            leanMassSource = source(DetailMetric.LEAN),
+                            muscleMassKg = value(DetailMetric.MUSCLE),
+                            boneMassKg = value(DetailMetric.BONE),
+                            waterMassKg = value(DetailMetric.WATER),
+                            bmi = value(DetailMetric.BMI),
+                            bmiSource = source(DetailMetric.BMI),
+                            visceralFatIndex = value(DetailMetric.VISCERAL_FAT),
+                            vascularAgeYears = value(DetailMetric.VASCULAR_AGE),
+                            bmrKcalPerDay = value(DetailMetric.BMR),
+                            metabolicAgeYears = value(DetailMetric.METABOLIC_AGE),
+                            heartRateBpm = value(DetailMetric.HEART_RATE),
+                        )
+                    }
+                    val content = when (format) {
+                        MeasurementExportFormat.CSV -> MeasurementCsv.encode(exportRows)
+                        MeasurementExportFormat.JSON -> MeasurementJson.encode(exportRows)
+                    }
+                    getApplication<Application>().contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use {
+                        it.write(content)
+                    } ?: error(getApplication<Application>().ls(R.string.vm_csv_cannot_open))
+                    exportRows.size
                 }
             }
             result.onSuccess { rows ->
-                diagnostics.add("Data: exported $rows records to a CSV file.")
-                _status.value = getApplication<Application>().ls(R.string.vm_csv_done, rows)
+                diagnostics.add("Data: exported $rows measurement groups as ${format.name}; no protocol or sync metadata included.")
+                _status.value = getApplication<Application>().ls(R.string.vm_measurement_export_done, rows, format.name)
             }.onFailure { error ->
-                diagnostics.add("Data: CSV export failed; exception=${error.javaClass.simpleName}.")
-                _status.value = getApplication<Application>().ls(R.string.vm_csv_failed, error.javaClass.simpleName)
+                diagnostics.add("Data: measurement export failed; exception=${error.javaClass.simpleName}.")
+                _status.value = getApplication<Application>().ls(R.string.vm_measurement_export_failed, error.javaClass.simpleName)
             }
         }
     }
