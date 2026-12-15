@@ -231,9 +231,11 @@ internal fun TrendsStepsCard(
             title = { Text(stringResource(R.string.steps_info_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(stringResource(R.string.steps_info_day), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.steps_info_sum), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.steps_info_average), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.steps_info_active), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.steps_info_axes), style = MaterialTheme.typography.bodySmall)
                     Text(stringResource(R.string.steps_info_gestures), style = MaterialTheme.typography.bodySmall)
-                    Text(stringResource(R.string.steps_chart_legend), style = MaterialTheme.typography.bodySmall)
                     Text(stringResource(R.string.steps_observational_note), style = MaterialTheme.typography.bodySmall)
                 }
             },

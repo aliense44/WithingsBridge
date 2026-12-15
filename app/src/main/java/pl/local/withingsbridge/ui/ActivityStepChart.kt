@@ -8,18 +8,19 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -38,6 +39,8 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import pl.local.withingsbridge.R
 import pl.local.withingsbridge.health.ActivityStepDay
 import pl.local.withingsbridge.health.ActivityStepStats
@@ -63,10 +66,77 @@ internal fun ActivityStepChart(
 ) {
     if (days.isEmpty()) return
     val full = remember(days) { StepChartMath.full(days) ?: StepChartViewport(0L, 0L) }
-    var viewport by remember(days) { mutableStateOf(full) }
-    var selectedDate by remember(days) { mutableStateOf<LocalDate?>(null) }
+    val viewportState = remember(days) { mutableStateOf(full) }
+    val selectedDateState = remember(days) { mutableStateOf<LocalDate?>(null) }
+    val expandedState = remember(days) { mutableStateOf(false) }
+
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        StepChartPanel(
+            days = days,
+            stats = stats,
+            full = full,
+            viewportState = viewportState,
+            selectedDateState = selectedDateState,
+            showExpand = true,
+            onExpand = { expandedState.value = true },
+        )
+    }
+
+    if (expandedState.value) {
+        val closeDescription = stringResource(R.string.steps_chart_close_cd)
+        Dialog(
+            onDismissRequest = { expandedState.value = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Surface(Modifier.fillMaxSize(), color = BridgePalette.background) {
+                Column(
+                    Modifier.fillMaxSize().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            stringResource(R.string.steps_chart_fullscreen_title),
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleLarge,
+                        )
+                        TextButton(
+                            onClick = { expandedState.value = false },
+                            modifier = Modifier.semantics { contentDescription = closeDescription },
+                        ) {
+                            Text(stringResource(R.string.metric_info_close))
+                        }
+                    }
+                    StepChartPanel(
+                        days = days,
+                        stats = stats,
+                        full = full,
+                        viewportState = viewportState,
+                        selectedDateState = selectedDateState,
+                        modifier = Modifier.fillMaxSize(),
+                        fillHeight = true,
+                        showExpand = false,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StepChartPanel(
+    days: List<ActivityStepDay>,
+    stats: ActivityStepStats,
+    full: StepChartViewport,
+    viewportState: MutableState<StepChartViewport>,
+    selectedDateState: MutableState<LocalDate?>,
+    modifier: Modifier = Modifier,
+    fillHeight: Boolean = false,
+    showExpand: Boolean = false,
+    onExpand: () -> Unit = {},
+) {
+    val viewport = viewportState.value
     val visible = StepChartMath.visible(days, viewport)
-    val selectedDay = selectedDate?.let { date -> visible.firstOrNull { it.date == date && it.steps != null } }
+    val selectedDay = selectedDateState.value?.let { date -> visible.firstOrNull { it.date == date && it.steps != null } }
     val measurer = rememberTextMeasurer()
     val axisColor = MaterialTheme.colorScheme.onSurfaceVariant
     val gridColor = BridgePalette.outline.copy(alpha = 0.45f)
@@ -75,19 +145,27 @@ internal fun ActivityStepChart(
     val description = stringResource(R.string.steps_chart_cd, formatStepCount(stats.total), stats.activeDays)
     val zoomOutDescription = stringResource(R.string.steps_zoom_out_cd)
     val zoomInDescription = stringResource(R.string.steps_zoom_in_cd)
-    val tooltipText = selectedDay?.let { day ->
+    val expandDescription = stringResource(R.string.steps_chart_expand_cd)
+    val tooltipText = if (selectedDay != null) {
         stringResource(
             R.string.steps_chart_tooltip,
-            formatStepTooltipDate(day.date),
-            formatStepCount(day.steps ?: 0L),
+            formatStepTooltipDate(selectedDay.date),
+            formatStepCount(selectedDay.steps ?: 0L),
         )
+    } else {
+        null
     }
     val noBarsText = stringResource(R.string.steps_no_value)
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box(Modifier.fillMaxWidth().height(190.dp).semantics { contentDescription = description }) {
+        val chartModifier = if (fillHeight) {
+            Modifier.fillMaxWidth().weight(1f)
+        } else {
+            Modifier.fillMaxWidth().height(190.dp)
+        }
+        Box(chartModifier.semantics { contentDescription = description }) {
             Canvas(
-                Modifier.fillMaxWidth().height(190.dp).pointerInput(days) {
+                Modifier.fillMaxSize().pointerInput(days) {
                     val left = 50.dp.toPx()
                     val right = size.width - 12.dp.toPx()
                     val width = (right - left).coerceAtLeast(1f)
@@ -106,11 +184,11 @@ internal fun ActivityStepChart(
                                 if (selectionCandidate && !multiTouch && axis == null) {
                                     val tapX = event.changes.firstOrNull()?.position?.x
                                     if (tapX != null) {
-                                        val current = StepChartMath.visible(days, viewport)
+                                        val current = StepChartMath.visible(days, viewportState.value)
                                         val tappable = current.filter { it.steps != null }
-                                        val xs = tappable.map { StepChartMath.xFor(it.date, viewport, left, right) }
+                                        val xs = tappable.map { StepChartMath.xFor(it.date, viewportState.value, left, right) }
                                         val index = nearestStepIndex(tapX, xs)
-                                        selectedDate = tappable.getOrNull(index)?.date
+                                        selectedDateState.value = tappable.getOrNull(index)?.date
                                     }
                                 }
                                 return@awaitEachGesture
@@ -122,7 +200,7 @@ internal fun ActivityStepChart(
                                 if (zoom.isFinite() && zoom != 1f) {
                                     val centroidX = pressed.map { it.position.x }.average().toFloat()
                                     val focus = ((centroidX - left) / width).coerceIn(0f, 1f)
-                                    viewport = StepChartMath.zoom(viewport, days, focus, zoom)
+                                    viewportState.value = StepChartMath.zoom(viewportState.value, days, focus, zoom)
                                 }
                                 event.changes.forEach { it.consume() }
                                 continue
@@ -136,10 +214,10 @@ internal fun ActivityStepChart(
                                 return@awaitEachGesture
                             }
                             selectionCandidate = false
-                            val current = viewport
+                            val current = viewportState.value
                             if (!StepChartMath.isFull(current, days)) {
                                 val next = StepChartMath.pan(current, days, change.positionChange().x / width)
-                                viewport = next
+                                viewportState.value = next
                                 change.consume()
                             }
                         }
@@ -150,7 +228,7 @@ internal fun ActivityStepChart(
                 val right = size.width - 12.dp.toPx()
                 val top = 14.dp.toPx()
                 val bottom = size.height - 24.dp.toPx()
-                val visibleDays = StepChartMath.visible(days, viewport)
+                val visibleDays = StepChartMath.visible(days, viewportState.value)
                 if (visibleDays.isEmpty()) {
                     val layout = measurer.measure(noBarsText, labelStyle)
                     drawText(layout, topLeft = Offset((size.width - layout.size.width) / 2f, (size.height - layout.size.height) / 2f))
@@ -160,7 +238,7 @@ internal fun ActivityStepChart(
                 val ticks = if (maxSteps <= 0.0) listOf(0.0, 1.0) else ChartMath.niceTicks(0.0, maxSteps, 4)
                 val axisMax = ticks.lastOrNull()?.coerceAtLeast(1.0) ?: 1.0
                 fun yFor(value: Double) = bottom - (value / axisMax).toFloat() * (bottom - top)
-                fun xFor(point: ActivityStepDay) = StepChartMath.xFor(point.date, viewport, left, right)
+                fun xFor(point: ActivityStepDay) = StepChartMath.xFor(point.date, viewportState.value, left, right)
 
                 ticks.forEach { tick ->
                     val y = yFor(tick)
@@ -169,7 +247,7 @@ internal fun ActivityStepChart(
                     drawText(layout, topLeft = Offset(left - layout.size.width - 5.dp.toPx(), y - layout.size.height / 2f))
                 }
 
-                val slot = (right - left) / viewport.dayCount.coerceAtLeast(1)
+                val slot = (right - left) / viewportState.value.dayCount.coerceAtLeast(1)
                 val barWidth = (slot * 0.64f).coerceAtLeast(1f)
                 visibleDays.forEach { day ->
                     val steps = day.steps ?: return@forEach
@@ -243,19 +321,29 @@ internal fun ActivityStepChart(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(
-                onClick = { viewport = StepChartMath.zoom(viewport, days, 0.5f, 1f / 1.6f) },
+                onClick = { viewportState.value = StepChartMath.zoom(viewportState.value, days, 0.5f, 1f / 1.6f) },
                 modifier = Modifier.size(38.dp).semantics { contentDescription = zoomOutDescription },
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
             ) { Text("−", style = MaterialTheme.typography.titleMedium, color = BridgePalette.cyan) }
             TextButton(
-                onClick = { viewport = StepChartMath.zoom(viewport, days, 0.5f, 1.6f) },
+                onClick = { viewportState.value = StepChartMath.zoom(viewportState.value, days, 0.5f, 1.6f) },
                 modifier = Modifier.size(38.dp).semantics { contentDescription = zoomInDescription },
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
             ) { Text("+", style = MaterialTheme.typography.titleMedium, color = BridgePalette.cyan) }
-            if (!StepChartMath.isFull(viewport, days)) {
-                TextButton(onClick = { viewport = full; selectedDate = null }) {
+            if (!StepChartMath.isFull(viewportState.value, days)) {
+                TextButton(onClick = {
+                    viewportState.value = full
+                    selectedDateState.value = null
+                }) {
                     Text(stringResource(R.string.trend_reset_view), style = MaterialTheme.typography.labelSmall)
                 }
+            }
+            if (showExpand) {
+                TextButton(
+                    onClick = onExpand,
+                    modifier = Modifier.size(38.dp).semantics { contentDescription = expandDescription },
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                ) { Text("⤢", style = MaterialTheme.typography.titleMedium, color = BridgePalette.cyan) }
             }
         }
     }

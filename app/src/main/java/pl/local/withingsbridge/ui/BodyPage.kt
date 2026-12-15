@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -298,19 +300,21 @@ private fun BodyCompositionContent(
     onSelect: (BodyMetric) -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // Normal phone card interiors are roughly 280-320 dp wide after BridgeCard padding. The old 330 dp gate
-        // therefore always forced the vertical layout. Only a genuinely tiny width or accessibility text scale
-        // now falls back to the stacked grid.
-        val sideLayout = silhouette != null && cards.isNotEmpty() && !isLargeText && maxWidth >= 240.dp
+        val sideLayout = silhouette != null &&
+            BodyLayoutPolicy.useSideColumns(cards.size, maxWidth.value, isLargeText)
         if (sideLayout) {
             val left = cards.filterIndexed { index, _ -> index % 2 == 0 }
             val right = cards.filterIndexed { index, _ -> index % 2 == 1 }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Column(Modifier.weight(0.95f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     left.forEach { card -> BodyMetricTile(card, comparisons[card.kind], selected, onSelect) }
                 }
                 Box(
-                    Modifier.weight(1f).height(360.dp).padding(horizontal = 1.dp),
+                    Modifier.weight(1f).fillMaxHeight().padding(horizontal = 1.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     BodySilhouette(silhouette!!, Modifier.fillMaxSize())
@@ -327,7 +331,13 @@ private fun BodyCompositionContent(
                         modifier = Modifier.align(Alignment.CenterHorizontally).height(260.dp).fillMaxWidth(),
                     )
                 }
-                BodyCardGrid(cards, comparisons, selected, onSelect)
+                BodyCardGrid(
+                    cards = cards,
+                    comparisons = comparisons,
+                    selected = selected,
+                    onSelect = onSelect,
+                    columns = BodyLayoutPolicy.fallbackGridColumns(maxWidth.value, isLargeText),
+                )
             }
         }
     }
@@ -339,8 +349,9 @@ private fun BodyCardGrid(
     comparisons: Map<BodyCardMetric, BodyComparison?>,
     selected: BodyMetric?,
     onSelect: (BodyMetric) -> Unit,
+    columns: Int,
 ) {
-    val perRow = if (isLargeText) 1 else 2
+    val perRow = columns.coerceIn(1, 2)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         cards.chunked(perRow).forEach { rowCards ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -425,9 +436,14 @@ private fun BodyMetricTile(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
                 Text(
                     card.value,
+                    modifier = Modifier.weight(1f, fill = false),
                     style = MaterialTheme.typography.titleLarge,
                     color = if (isSelected) card.accent else BridgePalette.text,
                 )

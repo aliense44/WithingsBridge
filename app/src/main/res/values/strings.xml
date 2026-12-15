@@ -770,6 +770,13 @@
     <string name="steps_info_title">About steps</string>
     <string name="steps_info_cd">Steps information</string>
     <string name="steps_info_day">One bar is one calendar day, not an hour. Bar height and the vertical axis show that day's step count.</string>
+    <string name="steps_info_sum">Total is the sum of confirmed daily step counts in the selected range. Days without data are not counted as zero.</string>
+    <string name="steps_info_average">Daily average divides the total by days with confirmed data, not by every calendar day.</string>
+    <string name="steps_info_active">Active days have at least one step. A day with a confirmed zero is not active.</string>
+    <string name="steps_info_axes">The horizontal axis shows calendar dates and the vertical axis shows step counts. Each bar is one day's steps; the line is the 7-day moving average. A missing bar or line means no data, never zero.</string>
+    <string name="steps_chart_expand_cd">Open steps chart full screen</string>
+    <string name="steps_chart_fullscreen_title">Steps chart</string>
+    <string name="steps_chart_close_cd">Close full-screen steps chart</string>
     <string name="steps_info_gestures">Tap a bar for its exact date and step count. Pinch to zoom, drag horizontally after zooming, or use + and −. A vertical drag scrolls the page.</string>
     <string name="steps_stat_total">Total</string>
     <string name="steps_stat_average">Daily average</string>

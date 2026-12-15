@@ -770,6 +770,13 @@
     <string name="steps_info_title">O krokach</string>
     <string name="steps_info_cd">Informacje o krokach</string>
     <string name="steps_info_day">Jeden słupek oznacza jeden dzień kalendarzowy, nie godzinę. Wysokość słupka i oś pionowa pokazują liczbę kroków danego dnia.</string>
+    <string name="steps_info_sum">Suma to suma potwierdzonych dziennych kroków w wybranym zakresie. Dni bez danych nie są liczone jako zero.</string>
+    <string name="steps_info_average">Średnia dzienna dzieli sumę przez dni z potwierdzonymi danymi, a nie przez wszystkie dni kalendarzowe.</string>
+    <string name="steps_info_active">Dni aktywne mają co najmniej jeden krok. Dzień z potwierdzonym zerem nie jest aktywny.</string>
+    <string name="steps_info_axes">Oś pozioma pokazuje daty kalendarzowe, a oś pionowa liczbę kroków. Każdy słupek oznacza liczbę kroków jednego dnia; linia to 7-dniowa średnia krocząca. Brak słupka lub linii oznacza brak danych, nigdy zero.</string>
+    <string name="steps_chart_expand_cd">Otwórz wykres kroków na pełnym ekranie</string>
+    <string name="steps_chart_fullscreen_title">Wykres kroków</string>
+    <string name="steps_chart_close_cd">Zamknij pełnoekranowy wykres kroków</string>
     <string name="steps_info_gestures">Dotknij słupka, aby zobaczyć dokładną datę i liczbę kroków. Uszczypnij, aby powiększyć, po powiększeniu przeciągnij poziomo albo użyj + i −. Przeciągnięcie pionowe przewija stronę.</string>
     <string name="steps_stat_total">Suma</string>
     <string name="steps_stat_average">Średnia dzienna</string>
