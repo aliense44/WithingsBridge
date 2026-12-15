@@ -1,8 +1,9 @@
 package pl.local.withingsbridge.ui
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,6 +39,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -122,7 +124,8 @@ internal fun TrendsPage(
         mutableLongStateOf(-1L)
     }
     val selectedPoint = points.firstOrNull { it.timestampMillis == selectedTimestamp }
-    val groupsByKey = remember(records) { MeasurementHistoryGrouper.group(records).associateBy { it.key } }
+    val groups = remember(records) { MeasurementHistoryGrouper.group(records) }
+    val groupsByKey = remember(groups) { groups.associateBy { it.key } }
     val selectedGroup = selectedPoint?.groupKey?.let(groupsByKey::get)
 
     Column(
@@ -171,25 +174,59 @@ internal fun TrendsPage(
             }
             if (metric == AnalysisMetric.BMI) Text(stringResource(R.string.badge_derived_height), style = MaterialTheme.typography.labelSmall, color = BridgePalette.teal)
         }
+        val selectedRows = remember(selectedGroup, heightAt) {
+            selectedGroup?.let { MeasurementDetails.rows(it.records, heightAt) }.orEmpty()
+        }
+        val personalHistoryRows = remember(selectedRows, groups, heightAt, selectedProfile?.name) {
+            if (selectedProfile == null || selectedRows.isEmpty()) {
+                emptyList()
+            } else {
+                val metrics = selectedRows.mapTo(mutableSetOf()) { it.metric }
+                groups.flatMap { group ->
+                    MeasurementDetails.rows(group.records, heightAt).filter { it.metric in metrics }
+                }
+            }
+        }
         if (selectedGroup != null) {
-            val rows = remember(selectedGroup, heightAt) { MeasurementDetails.rows(selectedGroup.records, heightAt) }
-            SelectedWeighInCard(selectedGroup, rows)
+            SelectedWeighInCard(
+                group = selectedGroup,
+                rows = selectedRows,
+                personalHistoryRows = personalHistoryRows,
+                hasSelectedProfile = selectedProfile != null,
+            )
         }
         Spacer(Modifier.height(8.dp))
     }
 }
 
 @Composable
-private fun SelectedWeighInCard(group: pl.local.withingsbridge.data.MeasurementHistoryGroup, rows: List<DetailRow>) {
+private fun SelectedWeighInCard(
+    group: pl.local.withingsbridge.data.MeasurementHistoryGroup,
+    rows: List<DetailRow>,
+    personalHistoryRows: List<DetailRow>,
+    hasSelectedProfile: Boolean,
+) {
     BridgeCard {
         Text(stringResource(R.string.trend_selected_weigh_in), style = MaterialTheme.typography.titleMedium)
         Text(formatHistoryDateTime(group.measuredAtMillis), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (rows.isEmpty()) {
             Text(stringResource(R.string.detail_no_values), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
+            val indicators = remember(rows, personalHistoryRows, hasSelectedProfile) {
+                rows.associate { row ->
+                    row.metric to MetricIndicatorLogic.forRow(row, personalHistoryRows, hasSelectedProfile)
+                }
+            }
             rows.forEachIndexed { index, row ->
                 if (index > 0) androidx.compose.material3.HorizontalDivider(color = BridgePalette.outline.copy(alpha = 0.35f))
-                ValueRow(row)
+                SelectedMetricRow(row, indicators.getValue(row.metric))
+            }
+            if (indicators.values.any { it is MetricIndicator.Personal }) {
+                Text(
+                    stringResource(R.string.indicator_personal_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }
@@ -257,30 +294,64 @@ internal fun TrendChart(
                 .pointerInput(points) {
                     val left = 44.dp.toPx()
                     val right = size.width - 14.dp.toPx()
-                    detectTapGestures { tap ->
-                        val current = viewportState.value
-                        val currentVisible = ChartViewportMath.visible(points, current)
-                        val positions = currentVisible.map {
-                            ChartMath.xFor(it.timestampMillis, current.startMillis, current.endMillis, left, right)
+                    val width = (right - left).coerceAtLeast(1f)
+                    val touchSlop = viewConfiguration.touchSlop
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false)
+                        var total = Offset.Zero
+                        var axis: TrendDragAxis? = null
+                        var multiTouch = false
+                        var selectionCandidate = true
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            if (event.changes.any { it.isConsumed }) return@awaitEachGesture
+                            val pressed = event.changes.filter { it.pressed }
+                            if (pressed.isEmpty()) {
+                                if (selectionCandidate && !multiTouch && axis == null) {
+                                    val current = viewportState.value
+                                    val currentVisible = ChartViewportMath.visible(points, current)
+                                    val tapX = event.changes.firstOrNull()?.position?.x
+                                    if (tapX != null) {
+                                        val positions = currentVisible.map {
+                                            ChartMath.xFor(it.timestampMillis, current.startMillis, current.endMillis, left, right)
+                                        }
+                                        ChartMath.nearestIndex(tapX, positions).takeIf { it >= 0 }?.let { index ->
+                                            onSelect(currentVisible[index].timestampMillis)
+                                        }
+                                    }
+                                }
+                                return@awaitEachGesture
+                            }
+
+                            if (pressed.size >= 2) {
+                                multiTouch = true
+                                selectionCandidate = false
+                                val zoom = event.calculateZoom()
+                                if (zoom.isFinite() && zoom != 1f) {
+                                    val centroidX = pressed.map { it.position.x }.average().toFloat()
+                                    val focus = ((centroidX - left) / width).coerceIn(0f, 1f)
+                                    viewportState.value = ChartViewportMath.zoom(viewportState.value, points, focus, zoom)
+                                }
+                                event.changes.forEach { it.consume() }
+                                continue
+                            }
+
+                            val change = pressed.first()
+                            total += change.positionChange()
+                            val decided = axis ?: TrendGestureMath.axis(total.x, total.y, touchSlop).also { axis = it }
+                            if (decided == null) continue
+                            if (decided == TrendDragAxis.VERTICAL) {
+                                // Leave the vertical event unconsumed so the parent vertical scroll takes over.
+                                return@awaitEachGesture
+                            }
+                            selectionCandidate = false
+                            val current = viewportState.value
+                            if (!ChartViewportMath.isFull(current, points)) {
+                                val next = ChartViewportMath.pan(current, points, change.positionChange().x / width)
+                                viewportState.value = next
+                                change.consume()
+                            }
                         }
-                        ChartMath.nearestIndex(tap.x, positions).takeIf { it >= 0 }?.let { index ->
-                            onSelect(currentVisible[index].timestampMillis)
-                        }
-                    }
-                }
-                .pointerInput(points) {
-                    val left = 44.dp.toPx()
-                    val right = size.width - 14.dp.toPx()
-                    detectTransformGestures { centroid, pan, zoom, _ ->
-                        var next = viewportState.value
-                        if (zoom != 1f) {
-                            val focus = ((centroid.x - left) / (right - left)).coerceIn(0f, 1f)
-                            next = ChartViewportMath.zoom(next, points, focus, zoom)
-                        }
-                        if (pan.x != 0f) {
-                            next = ChartViewportMath.pan(next, points, pan.x / (right - left))
-                        }
-                        viewportState.value = next
                     }
                 },
         ) {

@@ -30,6 +30,11 @@ internal data class ReferenceRangeView(
  */
 internal object ReferenceRanges {
     const val BMI_SOURCE_URL = "https://www.cdc.gov/bmi/adult-calculator/bmi-categories.html"
+    const val BMI_SCALE_LOW = 15.0
+    const val BMI_NORMAL_LOW = 18.5
+    const val BMI_NORMAL_HIGH = 25.0
+    const val BMI_HIGH_START = 30.0
+    const val BMI_SCALE_HIGH = 40.0
 
     fun forRows(rows: List<DetailRow>): ReferenceRangeView? {
         val bmi = rows.firstOrNull { it.metric == DetailMetric.BMI } ?: return null
@@ -37,18 +42,18 @@ internal object ReferenceRanges {
             metric = DetailMetric.BMI,
             value = bmi.value,
             unit = DetailMetric.BMI.unit,
-            normalLow = 18.5,
-            normalHigh = 25.0,
-            scaleLow = 15.0,
-            scaleHigh = 40.0,
+            normalLow = BMI_NORMAL_LOW,
+            normalHigh = BMI_NORMAL_HIGH,
+            scaleLow = BMI_SCALE_LOW,
+            scaleHigh = BMI_SCALE_HIGH,
             category = bmiCategory(bmi.value),
         )
     }
 
     fun bmiCategory(value: Double): ReferenceCategory = when {
-        value < 18.5 -> ReferenceCategory.LOW
-        value < 25.0 -> ReferenceCategory.NORMAL
-        value < 30.0 -> ReferenceCategory.ABOVE
+        value < BMI_NORMAL_LOW -> ReferenceCategory.LOW
+        value < BMI_NORMAL_HIGH -> ReferenceCategory.NORMAL
+        value < BMI_HIGH_START -> ReferenceCategory.ABOVE
         else -> ReferenceCategory.HIGH
     }
 }

@@ -60,6 +60,16 @@ class HistoryPresentationTest {
     }
 
     @Test
+    fun selectedProfileFilterKeepsPersonalHistoryInputIsolated() {
+        val anna = row(1, 1_800_000_000, listOf(value(1, 80_000))).copy(manualProfile = "Anna")
+        val bartek = row(2, 1_800_000_100, listOf(value(1, 70_000))).copy(manualProfile = "Bartek")
+
+        val selected = ProfileSelectionLogic.filter(listOf(anna, bartek), ProfileSelection.Named("Anna"))
+
+        assertEquals(listOf(anna.id), selected.map { it.id })
+    }
+
+    @Test
     fun filtersSplitAssignedAndUnassigned() {
         val a = row(1, 1_800_000_000, listOf(value(1, 80_000))).copy(manualProfile = "Maciek")
         val b = row(2, 1_800_000_100, listOf(value(1, 70_000)))

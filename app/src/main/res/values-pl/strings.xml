@@ -616,6 +616,13 @@
     <string name="reference_high">Wysoki</string>
     <string name="reference_bmi_adult_note">Kategorie BMI dla dorosłych według CDC. To nie jest diagnoza medyczna.</string>
     <string name="reference_others_none">Dla pozostałych parametrów brak wiarygodnego zakresu referencyjnego.</string>
+    <string name="indicator_reference_range">Zakres referencyjny</string>
+    <string name="indicator_personal_history">Porównanie z Twoją historią</string>
+    <string name="indicator_personal_stable">Brak zmian w Twojej historii</string>
+    <string name="indicator_personal_note">Porównanie z własnymi pomiarami, a nie medyczny zakres referencyjny.</string>
+    <string name="indicator_not_enough_history">Za mało historii pomiarów do porównania.</string>
+    <string name="indicator_no_profile">Brak wybranego profilu lokalnego do porównania historii.</string>
+    <string name="indicator_no_reliable">Brak wiarygodnego wskaźnika dla tej wartości.</string>
     <string name="detail_bia_note">Wyniki składu ciała BIA mogą zależeć od nawodnienia. Nie są diagnozą.</string>
     <string name="prof_default_title">Profil domyślny</string>
     <string name="prof_default_hint">Profil pokazywany po uruchomieniu aplikacji. Nie zmienia mapowań WPP, historii ani zgód eksportowych.</string>

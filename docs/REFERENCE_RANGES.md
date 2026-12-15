@@ -1,6 +1,6 @@
 # Reference ranges
 
-Withings Bridge shows reference ranges only where there is a documented basis for the range. A missing range is shown explicitly as **No reference range**; the app does not invent a norm and does not treat the result as a medical diagnosis.
+Withings Bridge shows medical reference ranges only where there is a documented basis for the range. A missing medical range is shown explicitly as **No reference range**; the app does not invent a norm and does not treat the result as a medical diagnosis. The Trends selected-weigh-in panel can additionally show a neutral comparison with the same profile's own measurements; that is not a reference range.
 
 ## BMI
 
@@ -21,7 +21,11 @@ The visual is a screening aid. BMI is calculated from the profile weight and the
 
 Version 2.3.0 does not show invented reference ranges for body fat, fat mass, lean mass, muscle mass, water mass, bone mass, visceral fat, BMR, heart rate, vascular age or metabolic age. Credible ranges for these parameters depend on evidence and on user characteristics such as age, sex, measurement method or device, and this release has no sufficiently sourced, device-specific basis for them.
 
-The app therefore shows the measured value and, where applicable, the existing calculated/scale source label, but no reference-range marker for those parameters. This is deliberate.
+The app therefore shows the measured value and, where applicable, the existing calculated/scale source label, but no medical reference-range marker for those parameters. This is deliberate.
+
+## Selected-weigh-in indicators
+
+The Trends selected-weigh-in panel uses one compact indicator component for every available parameter. BMI uses the CDC adult categories above. Parameters without a credible, applicable medical range do not get an invented medical bar. When the selected local profile has at least three stored values for the same parameter, the app shows a neutral personal-history bar labelled as a comparison with the user's own measurements. It does not use health categories or colours, and it does not imply that a position or change is healthy or unhealthy. With fewer values, or for the unassigned bucket, no bar is shown and the app explains why. The selected row comes from one grouped weigh-in, and personal-history values come only from the same profile.
 
 ## BIA and hydration
 

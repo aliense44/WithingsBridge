@@ -25,7 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import pl.local.withingsbridge.R
 
-private fun ReferenceCategory.color(): Color = when (this) {
+internal fun ReferenceCategory.color(): Color = when (this) {
     ReferenceCategory.LOW -> BridgePalette.blue
     ReferenceCategory.BELOW -> BridgePalette.blue.copy(alpha = 0.75f)
     ReferenceCategory.NORMAL -> BridgePalette.green
@@ -67,7 +67,7 @@ internal fun ReferenceRangeCard(rows: List<DetailRow>) {
             }
             val lowEnd = x(range.normalLow)
             val normalEnd = x(range.normalHigh)
-            val aboveEnd = x(30.0)
+            val aboveEnd = x(ReferenceRanges.BMI_HIGH_START)
             fun segment(start: Float, end: Float, color: Color) {
                 if (end > start) drawRect(color, Offset(start, top), Size(end - start, barHeight))
             }

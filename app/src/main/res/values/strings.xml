@@ -616,6 +616,13 @@
     <string name="reference_high">High</string>
     <string name="reference_bmi_adult_note">Adult BMI categories from the CDC. This is not a medical diagnosis.</string>
     <string name="reference_others_none">No reliable reference range is available for the other parameters.</string>
+    <string name="indicator_reference_range">Reference range</string>
+    <string name="indicator_personal_history">Compared with your history</string>
+    <string name="indicator_personal_stable">No variation in your history</string>
+    <string name="indicator_personal_note">Comparison with your own measurements, not a medical reference range.</string>
+    <string name="indicator_not_enough_history">Not enough personal history for a comparison.</string>
+    <string name="indicator_no_profile">No local profile selected for a personal-history comparison.</string>
+    <string name="indicator_no_reliable">No reliable indicator is available for this value.</string>
     <string name="detail_bia_note">BIA body-composition values can be affected by hydration. They are not a diagnosis.</string>
     <string name="prof_default_title">Default profile</string>
     <string name="prof_default_hint">The profile shown after the app starts. It does not change WPP mappings, history or export consents.</string>
