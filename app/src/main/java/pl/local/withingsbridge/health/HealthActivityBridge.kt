@@ -15,6 +15,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.Period
+import java.time.ZoneId
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
@@ -339,23 +340,25 @@ internal class HealthActivityBridge(private val context: Context) {
     }
 
     /**
-     * Reads daily totals for one explicit source over local calendar dates. Daily buckets follow the local calendar
-     * and therefore handle daylight-saving transitions; days absent from the response stay null after [fillDays].
+     * Reads daily totals for one explicit source over local calendar dates. The first instant is local midnight and
+     * the last is the captured refresh instant, so today's bucket is partial; [Period.ofDays] keeps DST days intact.
+     * Days absent from the response stay null after [ActivityStepsPolicy.fillDays].
      */
     suspend fun readStepDays(
         packageName: String,
         startDate: LocalDate,
-        endDateExclusive: LocalDate,
+        endMillis: Long,
+        zone: ZoneId,
     ): List<ActivityStepDay> {
         check(sdkStatus == HealthConnectClient.SDK_AVAILABLE) { "Health Connect is not available on this device." }
-        if (packageName.isBlank() || !startDate.isBefore(endDateExclusive)) return emptyList()
+        if (packageName.isBlank()) return emptyList()
+        val startDateTime = LocalDateTime.of(startDate, java.time.LocalTime.MIDNIGHT)
+        val endDateTime = java.time.Instant.ofEpochMilli(endMillis).atZone(zone).toLocalDateTime()
+        if (!endDateTime.isAfter(startDateTime)) return emptyList()
         val response = client.aggregateGroupByPeriod(
             AggregateGroupByPeriodRequest(
                 metrics = setOf(StepsRecord.COUNT_TOTAL),
-                timeRangeFilter = TimeRangeFilter.between(
-                    LocalDateTime.of(startDate, java.time.LocalTime.MIDNIGHT),
-                    LocalDateTime.of(endDateExclusive, java.time.LocalTime.MIDNIGHT),
-                ),
+                timeRangeFilter = TimeRangeFilter.between(startDateTime, endDateTime),
                 timeRangeSlicer = Period.ofDays(1),
                 dataOriginFilter = setOf(DataOrigin(packageName)),
             ),

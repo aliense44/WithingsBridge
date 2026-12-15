@@ -757,9 +757,9 @@
     <string name="steps_average" formatted="true">Średnia dzienna w dniach z danymi: %1$s</string>
     <string name="steps_active_days" formatted="true">Dni z potwierdzoną aktywnością: %1$d</string>
     <string name="steps_confirmed_days" formatted="true">Dni z danymi: %1$d</string>
-    <string name="steps_moving_average" formatted="true">Ostatnia 7-dniowa średnia krocząca: %1$s</string>
+    <string name="steps_moving_average" formatted="true">Ostatnia 7-dniowa średnia krocząca (7 dni kalendarzowych, tylko dni z danymi): %1$s</string>
     <string name="steps_chart_cd" formatted="true">Wykres kroków dla %1$s. Łącznie %2$s; dni z potwierdzoną aktywnością: %3$d.</string>
-    <string name="steps_chart_legend">Słupek: potwierdzone dzienne kroki (krótka kreska to potwierdzone zero); linia: 7-dniowa średnia krocząca. Brak słupka lub linii oznacza brak danych.</string>
+    <string name="steps_chart_legend">Słupek: potwierdzone dzienne kroki (krótka kreska to potwierdzone zero); linia: 7-dniowa średnia krocząca. Brak słupka lub linii oznacza brak danych, a brak danych nie jest zerem.</string>
     <string name="steps_observational_note">Kroki są tylko kontekstem obserwacyjnym i nie dowodzą zmian masy ani składu ciała.</string>
 
     <string name="indicator_bmi_zone_below">&lt;18,5</string>

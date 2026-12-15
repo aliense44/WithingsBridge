@@ -760,9 +760,7 @@ class BridgeViewModel private constructor(
                 }
                 val nowMillis = System.currentTimeMillis()
                 val zone = java.time.ZoneId.systemDefault()
-                val today = ActivityStepsPolicy.localToday(nowMillis, zone)
-                val startMillis = ActivityStepsPolicy.localDayStartMillis(today, zone)
-                val endMillis = ActivityStepsPolicy.localDayEndMillis(today, zone)
+                val (startMillis, endMillis) = ActivityStepsPolicy.localDayRangeToNow(nowMillis, zone)
                 val results = selected.map { source ->
                     try {
                         ActivityStepSourceState(
@@ -844,7 +842,12 @@ class BridgeViewModel private constructor(
                 val (startDate, endDateExclusive) = ActivityStepsPolicy.lastDaysRange(today, days.coerceIn(1, 90))
                 val results = selected.map { source ->
                     try {
-                        val read = healthActivity.readStepDays(source.packageName, startDate, endDateExclusive)
+                        val read = healthActivity.readStepDays(
+                            packageName = source.packageName,
+                            startDate = startDate,
+                            endMillis = nowMillis,
+                            zone = zone,
+                        )
                         ActivityStepSourceState(
                             source = source,
                             days = ActivityStepsPolicy.fillDays(read, startDate, endDateExclusive),

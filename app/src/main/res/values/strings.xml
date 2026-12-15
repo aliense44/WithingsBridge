@@ -757,9 +757,9 @@
     <string name="steps_average" formatted="true">Daily average on days with data: %1$s</string>
     <string name="steps_active_days" formatted="true">Days with confirmed activity: %1$d</string>
     <string name="steps_confirmed_days" formatted="true">Days with data: %1$d</string>
-    <string name="steps_moving_average" formatted="true">Latest 7-day moving average: %1$s</string>
+    <string name="steps_moving_average" formatted="true">Latest 7-day moving average (7 calendar days, confirmed days only): %1$s</string>
     <string name="steps_chart_cd" formatted="true">Steps chart for %1$s. Total %2$s; confirmed active days %3$d.</string>
-    <string name="steps_chart_legend">Bar: confirmed daily steps (a short line is a confirmed zero); line: 7-day moving average. No bar or line means no data.</string>
+    <string name="steps_chart_legend">Bar: confirmed daily steps (a short line is a confirmed zero); line: 7-day moving average. No bar or line means no data, and missing data is not zero.</string>
     <string name="steps_observational_note">Steps are observational context only and do not prove changes in weight or body composition.</string>
 
     <string name="indicator_bmi_zone_below">&lt;18.5</string>

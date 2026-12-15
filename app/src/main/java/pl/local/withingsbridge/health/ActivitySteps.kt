@@ -120,6 +120,15 @@ internal object ActivityStepsPolicy {
     fun localDayEndMillis(date: LocalDate, zone: ZoneId): Long =
         date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
 
+    /**
+     * Today's query starts at local midnight and ends at the captured refresh instant. The same [nowMillis] also
+     * determines the local date, so a read can never extend into the future part of the calendar day.
+     */
+    fun localDayRangeToNow(nowMillis: Long, zone: ZoneId): Pair<Long, Long> {
+        val today = localToday(nowMillis, zone)
+        return localDayStartMillis(today, zone) to nowMillis
+    }
+
     /** Inclusive first date and exclusive end date for the selected number of local calendar days including today. */
     fun lastDaysRange(today: LocalDate, days: Int): Pair<LocalDate, LocalDate> {
         val safeDays = days.coerceAtLeast(1)

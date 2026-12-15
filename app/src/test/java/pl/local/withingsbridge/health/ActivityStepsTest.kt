@@ -86,10 +86,35 @@ class ActivityStepsTest {
     }
 
     @Test
+    fun todayReadRangeEndsAtCapturedRefreshInstantNotNextMidnight() {
+        val zone = ZoneId.of("Europe/Warsaw")
+        val day = LocalDate.of(2026, 3, 29)
+        val nowMillis = day.atTime(12, 34).atZone(zone).toInstant().toEpochMilli()
+
+        val (startMillis, endMillis) = ActivityStepsPolicy.localDayRangeToNow(nowMillis, zone)
+
+        assertEquals(ActivityStepsPolicy.localDayStartMillis(day, zone), startMillis)
+        assertEquals(nowMillis, endMillis)
+        assertTrue(endMillis < ActivityStepsPolicy.localDayEndMillis(day, zone))
+        assertTrue(endMillis - startMillis < Duration.ofHours(23).toMillis())
+        assertEquals(day, ActivityStepsPolicy.localToday(endMillis, zone))
+    }
+
+    @Test
     fun selectedRangeIncludesTodayAndExactNumberOfLocalDays() {
         val today = LocalDate.of(2026, 12, 15)
         assertEquals(LocalDate.of(2026, 12, 9) to LocalDate.of(2026, 12, 16), ActivityStepsPolicy.lastDaysRange(today, 7))
         assertEquals(LocalDate.of(2026, 9, 17) to LocalDate.of(2026, 12, 16), ActivityStepsPolicy.lastDaysRange(today, 90))
+    }
+
+    @Test
+    fun partialTodayRemainsTheLastFilledDayWithNullWhenUnread() {
+        val today = LocalDate.of(2026, 12, 15)
+        val (startDate, endDateExclusive) = ActivityStepsPolicy.lastDaysRange(today, 7)
+        val filled = ActivityStepsPolicy.fillDays(emptyList(), startDate, endDateExclusive)
+
+        assertEquals(today, filled.last().date)
+        assertNull(filled.last().steps)
     }
 
     @Test
