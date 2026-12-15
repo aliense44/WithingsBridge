@@ -657,14 +657,12 @@
     <string name="indicator_reference_no_weight">Przeliczenie masy tłuszczowej wymaga masy ciała z tego samego ważenia.</string>
     <string name="indicator_predicted_ree" formatted="true">Przewidywany REE Mifflin-St Jeor: %1$s kcal/dzień. Osobne oszacowanie, nie zmierzony BMR ani zakres zdrowia.</string>
     <string name="activity_title">Kontekst aktywności (opcjonalny)</string>
-    <string name="activity_body">Odczytuj kroki i sesje ćwiczeń z Health Connect tylko na własne żądanie. To kontekst opisowy, nie referencja składu ciała, diagnoza ani cel. Nigdy nie zmienia progów BMI, tłuszczu, FMI/FFMI ani VFI.</string>
+    <string name="activity_body">Odczytuj kroki i sesje ćwiczeń z Health Connect tylko na własne żądanie. Wybierz dokładnie, które źródła Health Connect należą do każdego lokalnego profilu. To kontekst opisowy, nie referencja składu ciała, diagnoza ani cel. Nigdy nie zmienia progów BMI, tłuszczu, FMI/FFMI ani VFI i nigdy nie zmienia przypisania pomiarów wagi.</string>
     <string name="activity_permissions">Przyznaj uprawnienia do aktywności</string>
     <string name="activity_load">Odczytaj wybrane okno aktywności</string>
     <string name="activity_window_days" formatted="true">%1$d dni</string>
-    <string name="activity_mapping_title">Aktywność z tego telefonu/urządzenia należy do</string>
-    <string name="activity_mapping_hint">Health Connect to jeden wspólny magazyn całego urządzenia. Mapowanie dotyczy tylko tego opisowego widoku aktywności i nigdy nie przepisuje pomiarów wagi ani eksportów. Jeśli źródło nie rozróżnia osób, pozostaw brak przypisania.</string>
-    <string name="activity_unassigned">Brak przypisania / poziom urządzenia</string>
-    <string name="activity_mapped_to" formatted="true">Przypisano do %1$s</string>
+    <string name="activity_mapping_hint">Mapowanie dotyczy tylko dokładnie pokazanego źródła i typu rekordu. Nigdy nie zmienia przypisania wagi, mapowania WPP, synchronizacji BLE ani eksportu do Health Connect. Jeśli jedno źródło aplikacji miesza osoby, przypisanie całego źródła może błędnie przypisać część rekordów.</string>
+    <string name="activity_unassigned">Brak przypisania</string>
     <string name="activity_status_permission">Brakuje uprawnień do aktywności lub zostały cofnięte. Nic nie odczytano.</string>
     <string name="activity_status_unavailable">Health Connect nie jest dostępny na tym urządzeniu.</string>
     <string name="activity_status_loaded">Kontekst aktywności odczytany. To obserwacyjne podsumowanie, nie ocena przyczynowa ani medyczna.</string>
@@ -673,6 +671,47 @@
     <string name="activity_sessions" formatted="true">Sesje ćwiczeń: %1$d · %2$d minut treningu</string>
     <string name="activity_moderate_unavailable">Minuty umiarkowanej/intensywnej aktywności są niedostępne, ponieważ ta wersja klienta Health Connect nie udostępnia ActivityIntensityRecord.</string>
     <string name="activity_observational">Tylko kontekst obserwacyjny: kroki i treningi nie dowodzą zmian masy ani składu ciała i nie mierzą intensywności ani treningu siłowego.</string>
+
+    <string name="activity_sources_title">Źródła aktywności</string>
+    <string name="activity_sources_body">Health Connect to jeden wspólny lokalny magazyn na tym urządzeniu Android. Te mapowania dotyczą wyłącznie aktywności. Nowo wykryte źródła są bez przypisania i nigdy nie są przypisywane na podstawie nazwy profilu, wagi, tożsamości WPP ani bliskości urządzenia.</string>
+    <string name="activity_sources_mixed_hint">Mapowanie dotyczy wszystkich rekordów danego typu z tego źródła i nie potrafi wskazać osoby. Jeśli jedno źródło miesza osoby, pozostaw je bez przypisania, chyba że potwierdzisz, że należy do jednej osoby.</string>
+    <string name="activity_sources_refresh">Odśwież źródła aktywności</string>
+    <string name="activity_sources_last_scan" formatted="true">Ostatnie udane skanowanie źródeł: %1$s</string>
+    <string name="activity_sources_never">nigdy</string>
+    <string name="activity_sources_loaded" formatted="true">Wykryto źródła aktywności: %1$d.</string>
+    <string name="activity_sources_error" formatted="true">Nie udało się odświeżyć źródeł aktywności (%1$s).</string>
+    <string name="activity_sources_none">Nie wykryto dozwolonych źródeł aktywności. Przyznaj uprawnienia do odczytu i odśwież. Źródeł bez możliwych do odczytania rekordów nie można pokazać.</string>
+    <string name="activity_sources_not_scanned">Źródła aktywności nie zostały jeszcze przeskanowane w tej sesji. Użyj opcji odświeżenia źródeł przed przypisaniem lub odczytem.</string>
+    <string name="activity_legacy_pending" formatted="true">Stary wybór aktywności dla całego urządzenia: %1$s.</string>
+    <string name="activity_legacy_not_applied">Jest zachowany tylko jako oczekująca notatka i nie jest stosowany do żadnego źródła.</string>
+    <string name="activity_legacy_confirm_hint">Ten klient Health Connect nie potrafi bezpiecznie wskazać dokładnego źródła bieżącego telefonu. Wybierz konkretne źródło poniżej, zanim odrzucisz stary wybór.</string>
+    <string name="activity_legacy_dismiss">Odrzuć stary wybór dla całego urządzenia</string>
+    <string name="activity_step_duplicate_warning">Przypisano więcej niż jedno źródło kroków. Zmiana priorytetów źródeł w Health Connect może zmienić sumy; sprawdź możliwe zduplikowane strumienie.</string>
+    <string name="activity_source_mixed_device">Zgłoszono wiele różnych metadanych urządzeń. To źródło pozostaje na poziomie aplikacji, ponieważ filtr źródła danych nie rozdziela jego fizycznych urządzeń.</string>
+    <string name="activity_source_no_device">Nie zgłoszono wiarygodnych metadanych urządzenia; to mapowanie dotyczy wszystkich rekordów tego źródła aplikacji i typu.</string>
+    <string name="activity_source_device" formatted="true">Zgłoszone urządzenie: %1$s</string>
+    <string name="activity_source_legacy">Wbudowany licznik kroków telefonu (starszy)</string>
+    <string name="activity_source_unknown">Nieznane źródło</string>
+    <string name="activity_source_unavailable">Ten klient Health Connect nie potrafi filtrować tego źródła; pozostaje bez przypisania.</string>
+    <string name="activity_source_stale">Źródło niedostępne lub usunięte</string>
+    <string name="activity_source_stale_hint">Zapisane mapowanie jest nieaktywne i nie będzie odczytywane. Możesz je usunąć lub zmienić, ale historia aktywności nigdy nie jest przenoszona do innego profilu.</string>
+    <string name="activity_mapping_unresolved">Zapisany profil jest niedostępny lub zarchiwizowany; mapowanie pozostaje bez przypisania i nie jest wysyłane do innego profilu.</string>
+    <string name="activity_mappings_clear">Wyczyść wszystkie mapowania źródeł aktywności</string>
+    <string name="activity_mappings_clear_title">Wyczyścić mapowania źródeł aktywności?</string>
+    <string name="activity_mappings_clear_body">To usuwa tylko przypisania źródeł aktywności. Pomiary, mapowania WPP, ustawienia eksportu wagi i rekordy Health Connect pozostają bez zmian.</string>
+    <string name="activity_mappings_clear_confirm">Wyczyść mapowania</string>
+    <string name="activity_mappings_cleared">Wyczyszczono mapowania źródeł aktywności. Pomiary i eksporty nie zostały zmienione.</string>
+    <string name="activity_mapping_changed">Zmieniono mapowanie źródła aktywności. Odczytaj ponownie wybrany widok aktywności.</string>
+    <string name="activity_record_steps">Kroki</string>
+    <string name="activity_record_exercise">Sesje ćwiczeń</string>
+    <string name="activity_summary_title">Podsumowanie aktywności według źródeł</string>
+    <string name="activity_summary_profile_hint">Wybierz profil albo widok bez przypisania. Profil bez przypisanego źródła pokazuje brak źródła, a nie zero kroków.</string>
+    <string name="activity_unassigned_activity">Aktywność bez przypisania</string>
+    <string name="activity_priority_note">Wyniki sumowania kroków w Health Connect mogą się zmieniać po zmianie priorytetów źródeł. Aplikacja nie dodaje ręcznie sum od wielu zapisujących źródeł kroków dla profilu.</string>
+    <string name="activity_status_no_source">Do tego profilu nie przypisano źródła aktywności. Najpierw przypisz źródło powyżej.</string>
+    <string name="activity_status_no_unassigned">W tym widoku nie ma dostępnych źródeł aktywności bez przypisania.</string>
+    <string name="activity_status_refresh_sources">Odśwież źródła aktywności przed odczytem. Nie odczytano żadnych wartości aktywności.</string>
+    <string name="activity_status_profile_unavailable">Wybrany profil jest niedostępny lub zarchiwizowany. Niczego nie odczytano.</string>
     <string name="indicator_legend_gallagher">Badania Gallagher: orientacyjne znaczniki tłuszczu z BMI, nie kliniczny zakres WBS13. Model populacyjny, bez wnioskowania o pochodzeniu etnicznym.</string>
     <string name="indicator_weight_interval_numeric" formatted="true">Interwał z BMI: %1$s–%2$s kg</string>
     <string name="indicator_weight_note">Obliczone z kategorii BMI dla dorosłych CDC i historycznego wzrostu w chwili tego ważenia. To nie jest masa idealna ani cel odchudzania.</string>

@@ -657,14 +657,12 @@
     <string name="indicator_reference_no_weight">A fat-mass conversion needs the weight from the same weigh-in.</string>
     <string name="indicator_predicted_ree" formatted="true">Mifflin-St Jeor predicted REE: %1$s kcal/day. A separate estimate, not measured BMR or a health range.</string>
     <string name="activity_title">Activity context (optional)</string>
-    <string name="activity_body">Read steps and exercise sessions from Health Connect only when you ask. This is descriptive context, not a body-composition reference, diagnosis or target. It never changes BMI, body-fat, FMI/FFMI or VFI thresholds.</string>
+    <string name="activity_body">Read steps and exercise sessions from Health Connect only when you ask. Choose exactly which Health Connect sources belong to each local profile. This is descriptive context, not a body-composition reference, diagnosis or target. It never changes BMI, body-fat, FMI/FFMI or VFI thresholds, and it never changes scale ownership.</string>
     <string name="activity_permissions">Grant activity read permissions</string>
     <string name="activity_load">Read selected activity window</string>
     <string name="activity_window_days" formatted="true">%1$d days</string>
-    <string name="activity_mapping_title">Activity from this phone/device belongs to</string>
-    <string name="activity_mapping_hint">Health Connect is one shared store for the whole device. Mapping applies only to this descriptive activity view and never rewrites scale measurements or exports. If the source cannot distinguish people, leave it unassigned.</string>
-    <string name="activity_unassigned">Unassigned / device-level</string>
-    <string name="activity_mapped_to" formatted="true">Mapped to %1$s</string>
+    <string name="activity_mapping_hint">A mapping applies only to the exact source and record type shown. It never changes scale ownership, WPP mapping, BLE synchronization or Health Connect export. If one app source mixes people, assigning the whole source may misattribute some records.</string>
+    <string name="activity_unassigned">Unassigned</string>
     <string name="activity_status_permission">Activity permissions are missing or were revoked. Nothing was read.</string>
     <string name="activity_status_unavailable">Health Connect is not available on this device.</string>
     <string name="activity_status_loaded">Activity context loaded. This is an observational summary, not a causal or medical assessment.</string>
@@ -673,6 +671,47 @@
     <string name="activity_sessions" formatted="true">Exercise sessions: %1$d · %2$d workout minutes</string>
     <string name="activity_moderate_unavailable">Moderate/vigorous minutes are unavailable because this Health Connect client does not provide ActivityIntensityRecord.</string>
     <string name="activity_observational">Observational context only: steps and workouts do not prove changes in weight or body composition, and they do not measure intensity or strength training.</string>
+
+    <string name="activity_sources_title">Activity sources</string>
+    <string name="activity_sources_body">Health Connect is one shared local store on this Android device. These mappings affect activity only. Newly discovered sources start unassigned and are never assigned from a profile name, weight, WPP identity or device proximity.</string>
+    <string name="activity_sources_mixed_hint">A mapping applies to every record of that type from that source and cannot identify a person. If one source mixes people, leave it unassigned unless you confirm it belongs to one person.</string>
+    <string name="activity_sources_refresh">Refresh activity sources</string>
+    <string name="activity_sources_last_scan" formatted="true">Last successful source scan: %1$s</string>
+    <string name="activity_sources_never">never</string>
+    <string name="activity_sources_loaded" formatted="true">Activity sources discovered: %1$d.</string>
+    <string name="activity_sources_error" formatted="true">Could not refresh activity sources (%1$s).</string>
+    <string name="activity_sources_none">No permitted activity sources were discovered. Grant read permissions and refresh. Sources with no readable records cannot be listed.</string>
+    <string name="activity_sources_not_scanned">Activity sources have not been scanned in this session. Use Refresh activity sources before assigning or reading.</string>
+    <string name="activity_legacy_pending" formatted="true">Old device-wide activity choice: %1$s.</string>
+    <string name="activity_legacy_not_applied">It is preserved only as a pending note and is not applied to any source.</string>
+    <string name="activity_legacy_confirm_hint">This Health Connect client cannot safely identify the exact current-phone source. Choose the specific source below before dismissing the old choice.</string>
+    <string name="activity_legacy_dismiss">Dismiss old device-wide choice</string>
+    <string name="activity_step_duplicate_warning">More than one steps source is assigned. Changing Health Connect source priorities can change aggregate totals; review possible duplicate streams.</string>
+    <string name="activity_source_mixed_device">Multiple device metadata values were reported. This source stays at app level because a data-origin filter cannot separate its physical devices.</string>
+    <string name="activity_source_no_device">No reliable device metadata was reported; this mapping applies to all records from this app source and type.</string>
+    <string name="activity_source_device" formatted="true">Reported device: %1$s</string>
+    <string name="activity_source_legacy">Phone built-in step counter (legacy)</string>
+    <string name="activity_source_unknown">Unknown source</string>
+    <string name="activity_source_unavailable">This source cannot be filtered by this Health Connect client; it stays unassigned.</string>
+    <string name="activity_source_stale">Unavailable or disappeared source</string>
+    <string name="activity_source_stale_hint">The saved mapping is inactive and will not be read. You can remove or change it, but historical activity is never transferred to another profile.</string>
+    <string name="activity_mapping_unresolved">The saved profile is unavailable or archived; this mapping stays unassigned and is not sent to another profile.</string>
+    <string name="activity_mappings_clear">Clear all activity source mappings</string>
+    <string name="activity_mappings_clear_title">Clear activity source mappings?</string>
+    <string name="activity_mappings_clear_body">This only removes activity source assignments. Measurements, WPP mappings, scale export settings and Health Connect records stay unchanged.</string>
+    <string name="activity_mappings_clear_confirm">Clear mappings</string>
+    <string name="activity_mappings_cleared">Activity source mappings cleared. Measurements and exports were not changed.</string>
+    <string name="activity_mapping_changed">Activity source mapping changed. Read the selected activity view again.</string>
+    <string name="activity_record_steps">Steps</string>
+    <string name="activity_record_exercise">Exercise sessions</string>
+    <string name="activity_summary_title">Activity summary by source</string>
+    <string name="activity_summary_profile_hint">Choose a profile or the unassigned view. A profile with no mapped source shows no source, not zero steps.</string>
+    <string name="activity_unassigned_activity">Unassigned activity</string>
+    <string name="activity_priority_note">Health Connect aggregate step results can change when source priorities change. The app does not manually add totals from multiple step writers for a profile.</string>
+    <string name="activity_status_no_source">No activity source is assigned to this profile. Assign a source above first.</string>
+    <string name="activity_status_no_unassigned">No unassigned activity sources are available for this view.</string>
+    <string name="activity_status_refresh_sources">Refresh activity sources before reading. No activity values were read.</string>
+    <string name="activity_status_profile_unavailable">The selected profile is unavailable or archived. Nothing was read.</string>
     <string name="indicator_legend_gallagher">Gallagher research: provisional BMI-equivalent body-fat markers, not a WBS13 clinical range. Population-specific and not an ethnicity inference.</string>
     <string name="indicator_weight_interval_numeric" formatted="true">BMI-derived interval: %1$s–%2$s kg</string>
     <string name="indicator_weight_note">Derived from CDC adult BMI categories and the historical height at this weigh-in. Not an ideal weight or a weight-loss target.</string>

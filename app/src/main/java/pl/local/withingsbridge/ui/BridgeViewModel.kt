@@ -35,6 +35,8 @@ import pl.local.withingsbridge.health.HealthActivityPreferences
 import pl.local.withingsbridge.health.HealthActivityPolicy
 import pl.local.withingsbridge.health.ActivityWindowSummary
 import pl.local.withingsbridge.health.ActivityWindow
+import pl.local.withingsbridge.health.ActivitySource
+import pl.local.withingsbridge.health.ActivityRecordType
 import pl.local.withingsbridge.health.HealthExportPolicy
 import pl.local.withingsbridge.health.AutomaticExportSettings
 import pl.local.withingsbridge.health.AutomaticExportSettingsStore
@@ -97,12 +99,26 @@ class BridgeViewModel private constructor(
     val healthReadback = _healthReadback.asStateFlow()
     private val _activitySummary = MutableStateFlow<ActivityWindowSummary?>(null)
     internal val activitySummary = _activitySummary.asStateFlow()
+    private val _activitySummaryProfile = MutableStateFlow<String?>(null)
+    internal val activitySummaryProfile = _activitySummaryProfile.asStateFlow()
     private val _activityMessage = MutableStateFlow<String?>(null)
     internal val activityMessage = _activityMessage.asStateFlow()
     private val _activityLoading = MutableStateFlow(false)
     internal val activityLoading = _activityLoading.asStateFlow()
-    private val _activityMappedProfile = MutableStateFlow(healthActivityPreferences.deviceProfile())
-    internal val activityMappedProfile = _activityMappedProfile.asStateFlow()
+    private val _activitySources = MutableStateFlow<List<ActivitySource>>(emptyList())
+    internal val activitySources = _activitySources.asStateFlow()
+    private val _activitySourcesScanned = MutableStateFlow(false)
+    internal val activitySourcesScanned = _activitySourcesScanned.asStateFlow()
+    private val _activityMappings = MutableStateFlow(healthActivityPreferences.mappings())
+    internal val activityMappings = _activityMappings.asStateFlow()
+    private val _activityLegacyProfile = MutableStateFlow(healthActivityPreferences.legacyDeviceProfile())
+    internal val activityLegacyProfile = _activityLegacyProfile.asStateFlow()
+    private val _activityLastSourceScanAtMillis = MutableStateFlow(healthActivityPreferences.lastSourceScanMillis())
+    internal val activityLastSourceScanAtMillis = _activityLastSourceScanAtMillis.asStateFlow()
+    private val _activitySourceLoading = MutableStateFlow(false)
+    internal val activitySourceLoading = _activitySourceLoading.asStateFlow()
+    private val _activitySourceMessage = MutableStateFlow<String?>(null)
+    internal val activitySourceMessage = _activitySourceMessage.asStateFlow()
 
     private val _status = MutableStateFlow(getApplication<Application>().ls(R.string.status_ready))
     val status = _status.asStateFlow()
@@ -431,15 +447,65 @@ class BridgeViewModel private constructor(
     }
 
 
-    /** Explicit device-to-profile mapping for shared Health Connect activity. No measurements are rewritten. */
-    fun setActivityProfile(profileName: String?) {
-        healthActivityPreferences.setDeviceProfile(profileName)
-        _activityMappedProfile.value = healthActivityPreferences.deviceProfile()
-        diagnostics.add("Health Connect activity: device/profile mapping changed; measurements and exports untouched.")
+    /** Refreshes the app-origin sources visible through permitted Health Connect activity records. */
+    fun refreshActivitySources() {
+        if (healthActivity.sdkStatus != HealthConnectClient.SDK_AVAILABLE) {
+            _activitySourceMessage.value = getApplication<Application>().ls(R.string.activity_status_unavailable)
+            return
+        }
+        viewModelScope.launch {
+            _activitySourceLoading.value = true
+            try {
+                val granted = runCatching { healthActivity.grantedPermissions() }.getOrDefault(emptySet())
+                if (!granted.containsAll(HealthActivityPolicy.basePermissions)) {
+                    _activitySourceMessage.value = getApplication<Application>().ls(R.string.activity_status_permission)
+                    return@launch
+                }
+                val sources = healthActivity.discoverSources()
+                _activitySources.value = sources
+                _activitySourcesScanned.value = true
+                val scannedAt = System.currentTimeMillis()
+                healthActivityPreferences.setLastSourceScanMillis(scannedAt)
+                _activityLastSourceScanAtMillis.value = scannedAt
+                _activitySourceMessage.value = getApplication<Application>().ls(R.string.activity_sources_loaded, sources.size)
+                diagnostics.add("Health Connect activity: source scan completed; sources=${sources.size}; no activity values logged.")
+            } catch (e: Exception) {
+                _activitySourceMessage.value = getApplication<Application>().ls(R.string.activity_sources_error, e.javaClass.simpleName)
+                diagnostics.add("Health Connect activity: source scan failed; exception=${e.javaClass.simpleName}.")
+            } finally {
+                _activitySourceLoading.value = false
+            }
+        }
     }
 
-    /** Reads only the optional activity context. The result never feeds a body-composition threshold. */
-    fun readActivitySummary(days: Int) {
+    /** Stores exactly one explicit source/type choice; an invalid or archived profile clears rather than guesses. */
+    internal fun setActivitySourceProfile(sourceKey: String, recordType: ActivityRecordType, profileName: String?) {
+        val resolved = HealthActivityPolicy.mappedProfile(profileName, activeProfiles.value)
+        healthActivityPreferences.assignMapping(sourceKey, recordType, resolved)
+        _activityMappings.value = healthActivityPreferences.mappings()
+        _activitySummary.value = null
+        _activitySummaryProfile.value = null
+        _activityMessage.value = getApplication<Application>().ls(R.string.activity_mapping_changed)
+        diagnostics.add("Health Connect activity: source mapping changed; measurements and exports untouched.")
+    }
+
+    fun clearActivityMappings() {
+        healthActivityPreferences.clearMappings()
+        _activityMappings.value = emptyList()
+        _activitySummary.value = null
+        _activitySummaryProfile.value = null
+        _activityMessage.value = getApplication<Application>().ls(R.string.activity_mappings_cleared)
+        diagnostics.add("Health Connect activity: all source mappings cleared; measurements and exports untouched.")
+    }
+
+    fun clearActivityLegacyProfile() {
+        healthActivityPreferences.clearLegacyDeviceProfile()
+        _activityLegacyProfile.value = null
+        diagnostics.add("Health Connect activity: legacy device-wide choice dismissed; it was never applied globally.")
+    }
+
+    /** Reads only the selected profile's explicitly mapped sources, or the unassigned source view. */
+    fun readActivitySummary(days: Int, selectedProfileName: String?) {
         val window = ActivityWindow.fromDays(days)
         if (healthActivity.sdkStatus != HealthConnectClient.SDK_AVAILABLE) {
             _activityMessage.value = getApplication<Application>().ls(R.string.activity_status_unavailable)
@@ -447,13 +513,68 @@ class BridgeViewModel private constructor(
         }
         viewModelScope.launch {
             _activityLoading.value = true
+            _activitySummary.value = null
+            _activitySummaryProfile.value = null
             try {
+                val active = activeProfiles.value
+                val sources = _activitySources.value
+                if (sources.isEmpty()) {
+                    _activitySummary.value = null
+                    _activityMessage.value = getApplication<Application>().ls(R.string.activity_status_refresh_sources)
+                    return@launch
+                }
+                val selectedProfile = selectedProfileName?.let { HealthActivityPolicy.mappedProfile(it, active) }
+                if (selectedProfileName != null && selectedProfile == null) {
+                    _activitySummary.value = null
+                    _activityMessage.value = getApplication<Application>().ls(R.string.activity_status_profile_unavailable)
+                    return@launch
+                }
+                val sourceByKey = sources.associateBy { it.key }
+                val mappings = _activityMappings.value
+                val activeAssignments = mappings.mapNotNull { mapping ->
+                    val source = sourceByKey[mapping.sourceKey] ?: return@mapNotNull null
+                    val mapped = HealthActivityPolicy.mappedProfile(mapping.profileName, active) ?: return@mapNotNull null
+                    if (mapping.recordType !in source.recordTypes || source.filterablePackage == null) return@mapNotNull null
+                    Triple(mapping.sourceKey, mapping.recordType, mapped)
+                }
+                val stepPackages = mutableSetOf<String>()
+                val exercisePackages = mutableSetOf<String>()
+                if (selectedProfile != null) {
+                    activeAssignments.filter { it.third == selectedProfile }.forEach { (key, type, _) ->
+                        val packageName = sourceByKey[key]?.filterablePackage ?: return@forEach
+                        if (type == ActivityRecordType.STEPS) stepPackages += packageName else exercisePackages += packageName
+                    }
+                } else {
+                    val assigned = activeAssignments.mapTo(mutableSetOf()) { (key, type, _) -> key to type }
+                    sources.forEach { source ->
+                        val packageName = source.filterablePackage ?: return@forEach
+                        source.recordTypes.forEach { type ->
+                            if ((source.key to type) !in assigned) {
+                                if (type == ActivityRecordType.STEPS) stepPackages += packageName else exercisePackages += packageName
+                            }
+                        }
+                    }
+                }
+                if (stepPackages.isEmpty() && exercisePackages.isEmpty()) {
+                    _activitySummary.value = null
+                    _activityMessage.value = getApplication<Application>().ls(
+                        if (selectedProfile == null) R.string.activity_status_no_unassigned else R.string.activity_status_no_source,
+                    )
+                    return@launch
+                }
                 val granted = runCatching { healthActivity.grantedPermissions() }.getOrDefault(emptySet())
-                if (!granted.containsAll(HealthActivityPolicy.permissionsFor(window))) {
+                val missing = buildSet {
+                    if (stepPackages.isNotEmpty() && HealthActivityPolicy.PERMISSION_STEPS !in granted) add(HealthActivityPolicy.PERMISSION_STEPS)
+                    if (exercisePackages.isNotEmpty() && HealthActivityPolicy.PERMISSION_EXERCISE !in granted) add(HealthActivityPolicy.PERMISSION_EXERCISE)
+                    if (window.needsHistoryPermission && HealthActivityPolicy.PERMISSION_HISTORY !in granted) add(HealthActivityPolicy.PERMISSION_HISTORY)
+                }
+                if (missing.isNotEmpty()) {
+                    _activitySummary.value = null
                     _activityMessage.value = getApplication<Application>().ls(R.string.activity_status_permission)
                     return@launch
                 }
-                _activitySummary.value = healthActivity.readSummary(window)
+                _activitySummary.value = healthActivity.readSummary(window, stepPackages, exercisePackages)
+                _activitySummaryProfile.value = selectedProfile
                 _activityMessage.value = getApplication<Application>().ls(R.string.activity_status_loaded)
             } catch (e: Exception) {
                 _activityMessage.value = getApplication<Application>().ls(R.string.activity_status_error, e.javaClass.simpleName)
@@ -525,6 +646,11 @@ class BridgeViewModel private constructor(
                 pl.local.withingsbridge.data.ProfileSaveStatus.NAME_ALREADY_EXISTS -> getApplication<Application>().ls(R.string.vm_profile_exists)
                 pl.local.withingsbridge.data.ProfileSaveStatus.PROFILE_NOT_FOUND -> getApplication<Application>().ls(R.string.vm_profile_gone)
                 pl.local.withingsbridge.data.ProfileSaveStatus.INVALID_NAME -> getApplication<Application>().ls(R.string.vm_profile_enter_name)
+            }
+            if (result == pl.local.withingsbridge.data.ProfileSaveStatus.SAVED && oldName != null) {
+                healthActivityPreferences.renameProfile(oldName, name.trim())
+                _activityMappings.value = healthActivityPreferences.mappings()
+                _activityLegacyProfile.value = healthActivityPreferences.legacyDeviceProfile()
             }
         }
     }

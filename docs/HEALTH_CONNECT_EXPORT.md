@@ -110,12 +110,13 @@ permission and the rest of the measurement can still export.
 
 ## Activity context is separate
 
-The optional activity view does not export or modify anything. It reads Health Connect steps through aggregation and
-exercise sessions for a user-selected 7/30/90-day window, then shows descriptive totals. Steps are not summed from raw
+The optional activity view does not export or modify anything. It reads only explicitly mapped Health Connect sources,
+using filtered aggregation for steps and filtered exercise sessions for a user-selected 7/30/90-day window, then shows
+descriptive totals. Steps are not summed from raw
 intervals by the app, and exact duplicate exercise intervals are counted once. The packaged client has no
 `ActivityIntensityRecord`, so moderate/vigorous minutes are not reported. Activity is observational context only; it
-never changes BMI, Gallagher, FMI/FFMI or VFI thresholds and is not attributed to a profile unless the user maps the
-shared device activity explicitly. See [reference ranges](REFERENCE_RANGES.md) and [privacy](PRIVACY.md).
+never changes BMI, Gallagher, FMI/FFMI or VFI thresholds and is attributed only through explicit source-and-record-type
+mappings. Sources that cannot be separated by the read API remain app-level or unassigned. See [reference ranges](REFERENCE_RANGES.md) and [privacy](PRIVACY.md).
 
 ## Export diagnostics
 

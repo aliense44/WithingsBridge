@@ -13,6 +13,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,6 +36,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -88,6 +91,10 @@ import pl.local.withingsbridge.data.MeasurementHistoryGrouper
 import pl.local.withingsbridge.health.AutomaticExportSettings
 import pl.local.withingsbridge.health.RepeatedWeighInPolicy
 import pl.local.withingsbridge.health.ActivityWindowSummary
+import pl.local.withingsbridge.health.ActivityRecordType
+import pl.local.withingsbridge.health.ActivitySource
+import pl.local.withingsbridge.health.ActivitySourceKind
+import pl.local.withingsbridge.health.ActivitySourceMapping
 import pl.local.withingsbridge.health.HealthActivityPolicy
 import pl.local.withingsbridge.security.KlInput
 import pl.local.withingsbridge.security.KlStoreStatus
@@ -139,10 +146,16 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
     val autoExportSettings by viewModel.autoExportSettings.collectAsStateWithLifecycle()
     val healthReadback by viewModel.healthReadback.collectAsStateWithLifecycle()
     val activitySummary by viewModel.activitySummary.collectAsStateWithLifecycle()
+    val activitySummaryProfile by viewModel.activitySummaryProfile.collectAsStateWithLifecycle()
     val activityMessage by viewModel.activityMessage.collectAsStateWithLifecycle()
     val activityLoading by viewModel.activityLoading.collectAsStateWithLifecycle()
-    val activityMappedProfile by viewModel.activityMappedProfile.collectAsStateWithLifecycle()
-    val activityMapped = HealthActivityPolicy.mappedProfile(activityMappedProfile, profiles)
+    val activitySources by viewModel.activitySources.collectAsStateWithLifecycle()
+    val activitySourcesScanned by viewModel.activitySourcesScanned.collectAsStateWithLifecycle()
+    val activityMappings by viewModel.activityMappings.collectAsStateWithLifecycle()
+    val activityLegacyProfile by viewModel.activityLegacyProfile.collectAsStateWithLifecycle()
+    val activityLastSourceScanAtMillis by viewModel.activityLastSourceScanAtMillis.collectAsStateWithLifecycle()
+    val activitySourceLoading by viewModel.activitySourceLoading.collectAsStateWithLifecycle()
+    val activitySourceMessage by viewModel.activitySourceMessage.collectAsStateWithLifecycle()
     val hasKl = klStatus.usable
     val syncState by viewModel.syncState.collectAsStateWithLifecycle()
     var tabName by rememberSaveable { mutableStateOf(Tab.TODAY.name) }
@@ -380,9 +393,16 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                             autoExportSettings = autoExportSettings,
                             healthReadback = healthReadback,
                             activitySummary = activitySummary,
+                            activitySummaryProfile = activitySummaryProfile,
                             activityMessage = activityMessage,
                             activityLoading = activityLoading,
-                            activityMappedProfile = activityMapped,
+                            activitySources = activitySources,
+                            activitySourcesScanned = activitySourcesScanned,
+                            activityMappings = activityMappings,
+                            activityLegacyProfile = activityLegacyProfile,
+                            activityLastSourceScanAtMillis = activityLastSourceScanAtMillis,
+                            activitySourceLoading = activitySourceLoading,
+                            activitySourceMessage = activitySourceMessage,
                             activityProfiles = profiles,
                             batteryOptimizationIgnored = batteryOptimizationIgnored,
                             pendingCount = pending,
@@ -402,8 +422,11 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                             onHealthPermission = { healthPermissionLauncher.launch(viewModel.healthPermissions) },
                             onHealthReadPermission = { healthReadPermissionLauncher.launch(viewModel.healthReadPermissions) },
                             onActivityPermission = { activityPermissionLauncher.launch(viewModel.activityPermissions) },
+                            onActivityRefreshSources = viewModel::refreshActivitySources,
                             onActivityLoad = viewModel::readActivitySummary,
-                            onActivityProfile = viewModel::setActivityProfile,
+                            onActivitySourceProfile = viewModel::setActivitySourceProfile,
+                            onActivityClearMappings = viewModel::clearActivityMappings,
+                            onActivityClearLegacy = viewModel::clearActivityLegacyProfile,
                             onExport = { viewModel.exportPending() },
                             onRetry = { viewModel.retryExports() },
                             onExportHistorical = viewModel::exportHistorical,
@@ -716,9 +739,16 @@ private fun SettingsPage(
     autoExportSettings: AutomaticExportSettings,
     healthReadback: Map<String, String>,
     activitySummary: ActivityWindowSummary?,
+    activitySummaryProfile: String?,
     activityMessage: String?,
     activityLoading: Boolean,
-    activityMappedProfile: String?,
+    activitySources: List<ActivitySource>,
+    activitySourcesScanned: Boolean,
+    activityMappings: List<ActivitySourceMapping>,
+    activityLegacyProfile: String?,
+    activityLastSourceScanAtMillis: Long?,
+    activitySourceLoading: Boolean,
+    activitySourceMessage: String?,
     activityProfiles: List<LocalProfile>,
     batteryOptimizationIgnored: Boolean,
     pendingCount: Int,
@@ -734,8 +764,11 @@ private fun SettingsPage(
     onHealthPermission: () -> Unit,
     onHealthReadPermission: () -> Unit,
     onActivityPermission: () -> Unit,
-    onActivityLoad: (Int) -> Unit,
-    onActivityProfile: (String?) -> Unit,
+    onActivityRefreshSources: () -> Unit,
+    onActivityLoad: (Int, String?) -> Unit,
+    onActivitySourceProfile: (String, ActivityRecordType, String?) -> Unit,
+    onActivityClearMappings: () -> Unit,
+    onActivityClearLegacy: () -> Unit,
     onExport: () -> Unit,
     onRetry: () -> Unit,
     onExportHistorical: () -> Unit,
@@ -899,13 +932,23 @@ private fun SettingsPage(
         }
         ActivityContextCard(
             summary = activitySummary,
+            summaryProfile = activitySummaryProfile,
             message = activityMessage,
             loading = activityLoading,
-            mappedProfile = activityMappedProfile,
+            sources = activitySources,
+            sourcesScanned = activitySourcesScanned,
+            mappings = activityMappings,
+            legacyProfile = activityLegacyProfile,
+            lastSourceScanAtMillis = activityLastSourceScanAtMillis,
+            sourceLoading = activitySourceLoading,
+            sourceMessage = activitySourceMessage,
             profiles = activityProfiles,
             onPermission = onActivityPermission,
+            onRefreshSources = onActivityRefreshSources,
             onLoad = onActivityLoad,
-            onMap = onActivityProfile,
+            onSourceProfile = onActivitySourceProfile,
+            onClearMappings = onActivityClearMappings,
+            onClearLegacy = onActivityClearLegacy,
         )
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1051,41 +1094,166 @@ private fun SettingsPage(
 @Composable
 private fun ActivityContextCard(
     summary: ActivityWindowSummary?,
+    summaryProfile: String?,
     message: String?,
     loading: Boolean,
-    mappedProfile: String?,
+    sources: List<ActivitySource>,
+    sourcesScanned: Boolean,
+    mappings: List<ActivitySourceMapping>,
+    legacyProfile: String?,
+    lastSourceScanAtMillis: Long?,
+    sourceLoading: Boolean,
+    sourceMessage: String?,
     profiles: List<LocalProfile>,
     onPermission: () -> Unit,
-    onLoad: (Int) -> Unit,
-    onMap: (String?) -> Unit,
+    onRefreshSources: () -> Unit,
+    onLoad: (Int, String?) -> Unit,
+    onSourceProfile: (String, ActivityRecordType, String?) -> Unit,
+    onClearMappings: () -> Unit,
+    onClearLegacy: () -> Unit,
 ) {
     var selectedDays by rememberSaveable { mutableStateOf(30) }
+    var selectedViewProfile by rememberSaveable { mutableStateOf("") }
+    var confirmClearMappings by remember { mutableStateOf(false) }
+    val sourceByKey = remember(sources) { sources.associateBy { it.key } }
+    val currentMappings = mappings.filter { mapping ->
+        sourceByKey[mapping.sourceKey]?.recordTypes?.contains(mapping.recordType) == true
+    }
+    val staleMappings = if (sourcesScanned) mappings.filter { mapping ->
+        sourceByKey[mapping.sourceKey]?.recordTypes?.contains(mapping.recordType) != true
+    } else emptyList()
+    val stepDuplicateRisk = HealthActivityPolicy.hasPotentialCrossProfileStepDuplicates(currentMappings, profiles)
+    val staleGroups = staleMappings.groupBy { it.sourceKey }
+
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.activity_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(stringResource(R.string.activity_body), style = MaterialTheme.typography.bodySmall)
             Button(onClick = onPermission, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.activity_permissions)) }
-            Text(stringResource(R.string.activity_mapping_title), fontWeight = FontWeight.Medium)
+
+            Text(stringResource(R.string.activity_sources_title), fontWeight = FontWeight.Medium)
+            Text(stringResource(R.string.activity_sources_body), style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.activity_sources_mixed_hint), style = MaterialTheme.typography.bodySmall)
+            Button(
+                onClick = onRefreshSources,
+                enabled = !sourceLoading,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(stringResource(R.string.activity_sources_refresh)) }
+            Text(
+                stringResource(
+                    R.string.activity_sources_last_scan,
+                    lastSourceScanAtMillis?.let(::formatDate) ?: stringResource(R.string.activity_sources_never),
+                ),
+                style = MaterialTheme.typography.bodySmall,
+            )
+            sourceMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            legacyProfile?.let { profile ->
+                Text(stringResource(R.string.activity_legacy_pending, profile), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.activity_legacy_not_applied), style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = onClearLegacy) { Text(stringResource(R.string.activity_legacy_dismiss)) }
+            }
+            if (legacyProfile != null) {
+                Text(stringResource(R.string.activity_legacy_confirm_hint), style = MaterialTheme.typography.bodySmall)
+            }
+            if (stepDuplicateRisk) {
+                Text(stringResource(R.string.activity_step_duplicate_warning), style = MaterialTheme.typography.bodySmall)
+            }
+
+            if (sources.isEmpty()) {
+                Text(
+                    stringResource(if (sourcesScanned) R.string.activity_sources_none else R.string.activity_sources_not_scanned),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            sources.forEach { source ->
+                val sourceMappings = mappings.filter { it.sourceKey == source.key }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(activitySourceTitle(source), fontWeight = FontWeight.Medium)
+                    activitySourceDeviceDetail(source)?.let { detail ->
+                        Text(detail, style = MaterialTheme.typography.bodySmall)
+                    }
+                    source.recordTypes.sortedBy { it.ordinal }.forEach { recordType ->
+                        val storedProfile = sourceMappings.firstOrNull { it.recordType == recordType }?.profileName
+                        val resolvedProfile = HealthActivityPolicy.mappedProfile(storedProfile, profiles)
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(activityRecordTypeLabel(recordType), modifier = Modifier.weight(1f))
+                            ActivityMappingSelector(
+                                sourceKey = source.key,
+                                recordType = recordType,
+                                assignedProfile = resolvedProfile,
+                                profiles = profiles,
+                                enabled = source.filterablePackage != null,
+                                onSelect = { profile -> onSourceProfile(source.key, recordType, profile) },
+                            )
+                        }
+                        if (storedProfile != null && resolvedProfile == null) {
+                            Text(stringResource(R.string.activity_mapping_unresolved), style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (source.filterablePackage == null) {
+                            Text(stringResource(R.string.activity_source_unavailable), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+
+            staleGroups.forEach { (sourceKey, stale) ->
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(stringResource(R.string.activity_source_stale), fontWeight = FontWeight.Medium)
+                    Text(sourceKey, style = MaterialTheme.typography.bodySmall)
+                    stale.sortedBy { it.recordType.ordinal }.forEach { mapping ->
+                        val resolvedProfile = HealthActivityPolicy.mappedProfile(mapping.profileName, profiles)
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(activityRecordTypeLabel(mapping.recordType), modifier = Modifier.weight(1f))
+                            ActivityMappingSelector(
+                                sourceKey = mapping.sourceKey,
+                                recordType = mapping.recordType,
+                                assignedProfile = resolvedProfile,
+                                profiles = profiles,
+                                enabled = true,
+                                onSelect = { profile -> onSourceProfile(mapping.sourceKey, mapping.recordType, profile) },
+                            )
+                        }
+                        Text(stringResource(R.string.activity_source_stale_hint), style = MaterialTheme.typography.bodySmall)
+                        if (resolvedProfile == null) {
+                            Text(stringResource(R.string.activity_mapping_unresolved), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+
+            Text(stringResource(R.string.activity_mapping_hint), style = MaterialTheme.typography.bodySmall)
+            if (mappings.isNotEmpty()) {
+                OutlinedButton(onClick = { confirmClearMappings = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.activity_mappings_clear))
+                }
+            }
+
+            Text(stringResource(R.string.activity_summary_title), fontWeight = FontWeight.Medium)
+            Text(stringResource(R.string.activity_summary_profile_hint), style = MaterialTheme.typography.bodySmall)
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 FilterChip(
-                    selected = mappedProfile == null,
-                    onClick = { onMap(null) },
-                    label = { Text(stringResource(R.string.activity_unassigned)) },
+                    selected = selectedViewProfile.isBlank(),
+                    onClick = { selectedViewProfile = "" },
+                    label = { Text(stringResource(R.string.activity_unassigned_activity)) },
                 )
                 profiles.forEach { profile ->
                     FilterChip(
-                        selected = mappedProfile.equals(profile.name, ignoreCase = true),
-                        onClick = { onMap(profile.name) },
+                        selected = selectedViewProfile.equals(profile.name, ignoreCase = true),
+                        onClick = { selectedViewProfile = profile.name },
                         label = { Text(profile.name) },
                     )
                 }
-            }
-            Text(stringResource(R.string.activity_mapping_hint), style = MaterialTheme.typography.bodySmall)
-            mappedProfile?.let {
-                Text(stringResource(R.string.activity_mapped_to, it), style = MaterialTheme.typography.bodySmall)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(7, 30, 90).forEach { days ->
@@ -1097,12 +1265,14 @@ private fun ActivityContextCard(
                 }
             }
             OutlinedButton(
-                onClick = { onLoad(selectedDays) },
+                onClick = { onLoad(selectedDays, selectedViewProfile.takeIf(String::isNotBlank)) },
                 enabled = !loading,
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(stringResource(R.string.activity_load)) }
             message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-            summary?.takeIf { it.windowDays == selectedDays }?.let { value ->
+            summary?.takeIf {
+                it.windowDays == selectedDays && (summaryProfile ?: "").equals(selectedViewProfile, ignoreCase = true)
+            }?.let { value ->
                 Text(
                     stringResource(R.string.activity_steps, value.totalSteps, value.averageStepsPerDay, value.activeDays),
                     style = MaterialTheme.typography.bodySmall,
@@ -1113,10 +1283,97 @@ private fun ActivityContextCard(
                 )
                 Text(stringResource(R.string.activity_moderate_unavailable), style = MaterialTheme.typography.bodySmall)
             }
+            Text(stringResource(R.string.activity_priority_note), style = MaterialTheme.typography.bodySmall)
             Text(stringResource(R.string.activity_observational), style = MaterialTheme.typography.bodySmall)
         }
     }
+    if (confirmClearMappings) {
+        AlertDialog(
+            onDismissRequest = { confirmClearMappings = false },
+            title = { Text(stringResource(R.string.activity_mappings_clear_title)) },
+            text = { Text(stringResource(R.string.activity_mappings_clear_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmClearMappings = false
+                    onClearMappings()
+                }) { Text(stringResource(R.string.activity_mappings_clear_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClearMappings = false }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
 }
+
+@Composable
+private fun ActivityMappingSelector(
+    sourceKey: String,
+    recordType: ActivityRecordType,
+    assignedProfile: String?,
+    profiles: List<LocalProfile>,
+    enabled: Boolean,
+    onSelect: (String?) -> Unit,
+) {
+    var expanded by remember(sourceKey, recordType) { mutableStateOf(false) }
+    Box {
+        OutlinedButton(onClick = { expanded = true }, enabled = enabled) {
+            Text(assignedProfile ?: stringResource(R.string.activity_unassigned))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.activity_unassigned)) },
+                onClick = {
+                    expanded = false
+                    onSelect(null)
+                },
+            )
+            profiles.forEach { profile ->
+                DropdownMenuItem(
+                    text = { Text(profile.name) },
+                    onClick = {
+                        expanded = false
+                        onSelect(profile.name)
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun activitySourceTitle(source: ActivitySource): String {
+    if (source.identity.kind == ActivitySourceKind.UNKNOWN) return stringResource(R.string.activity_source_unknown)
+    if (source.identity.kind == ActivitySourceKind.LEGACY_ON_DEVICE) return stringResource(R.string.activity_source_legacy)
+    source.installedLabel?.takeIf(String::isNotBlank)?.let { return it }
+    activitySourceDeviceName(source)?.let { return it }
+    return source.identity.packageName.ifBlank { stringResource(R.string.activity_source_unknown) }
+}
+
+@Composable
+private fun activitySourceDeviceDetail(source: ActivitySource): String? {
+    if (source.identity.kind == ActivitySourceKind.UNKNOWN) return null
+    if (source.mixedDeviceMetadata) return stringResource(R.string.activity_source_mixed_device)
+    val device = activitySourceDeviceName(source)
+    return when {
+        device != null && source.installedLabel != null -> stringResource(R.string.activity_source_device, device)
+        (device == null || source.deviceMetadataIncomplete) && source.identity.kind == ActivitySourceKind.APP_ORIGIN ->
+            stringResource(R.string.activity_source_no_device)
+        else -> null
+    }
+}
+
+private fun activitySourceDeviceName(source: ActivitySource): String? = listOfNotNull(
+    source.identity.manufacturer?.trim()?.takeIf(String::isNotEmpty),
+    source.identity.model?.trim()?.takeIf(String::isNotEmpty),
+).distinct().joinToString(" ").takeIf(String::isNotEmpty)
+
+@Composable
+private fun activityRecordTypeLabel(recordType: ActivityRecordType): String = stringResource(
+    when (recordType) {
+        ActivityRecordType.STEPS -> R.string.activity_record_steps
+        ActivityRecordType.EXERCISE_SESSION -> R.string.activity_record_exercise
+    },
+)
 
 @Composable
 private fun DiagnosticsLogDialog(

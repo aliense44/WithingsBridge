@@ -2,7 +2,7 @@
 
 ## Data location
 
-Measurements, profile names, optional date of birth/biological sex, WPP-ID mappings, export choices, the optional activity-profile mapping and diagnostics are stored locally by the app. Date of birth and biological sex are never sent to a server or Health Connect, and are never included in export, diagnostics, logs or automatic backups. The application does not add analytics, advertising SDKs, a developer-operated server or cloud synchronization. Android backup is disabled and, additionally, data-extraction and legacy backup rules exclude all app data (preferences, database, private files). User-selected exports go to Health Connect only after the required Android permissions and per-profile consent are granted.
+Measurements, profile names, optional date of birth/biological sex, WPP-ID mappings, export choices, the optional activity source mappings and diagnostics are stored locally by the app. Date of birth and biological sex are never sent to a server or Health Connect, and are never included in export, diagnostics, logs or automatic backups. The application does not add analytics, advertising SDKs, a developer-operated server or cloud synchronization. Android backup is disabled and, additionally, data-extraction and legacy backup rules exclude all app data (preferences, database, private files). User-selected exports go to Health Connect only after the required Android permissions and per-profile consent are granted.
 
 Diagnostics contain event stages, exception class names, timestamps, aggregate counts and non-secret BLE metadata. They must never contain KL, a KL substring, decrypted secret bytes, Withings passwords/tokens, raw WPP frames, raw BLE advertisement bytes, private databases or personal measurement values.
 
@@ -28,7 +28,7 @@ Changing or removing KL affects only the locally stored encrypted credential. It
 
 Date of birth and biological sex are used only for local reference calculations and are not required for the app, BLE reads, measurement storage or history. Existing or new profiles may omit them; reference rows that need missing data stay withheld. Values are never inferred from names, WPP IDs, measurements, language or country. Biological sex has exactly two stored choices, Male and Female.
 
-The activity-profile mapping is stored in app-private preferences and is not a Room measurement or export field. Changing or clearing it never rewrites scale measurements or previously exported Health Connect records. Health Connect activity summaries are descriptive UI context only; they do not feed BMI, Gallagher, FMI/FFMI or VFI thresholds and are not written back to Health Connect. Health Connect is shared device storage, so unassigned activity is not attributed to a person by guessing.
+Activity source mappings are stored in app-private preferences and are not Room measurement or export fields. They contain source keys and profile names, never UDI, serial numbers, advertising IDs or account IDs. Changing or clearing them never rewrites scale measurements, WPP mappings or previously exported Health Connect records. Health Connect activity summaries are descriptive UI context only; they do not feed BMI, Gallagher, FMI/FFMI or VFI thresholds and are not written back to Health Connect. Health Connect is shared device storage, so unassigned or mixed sources are not attributed to a person by guessing, and mappings never include profile names or activity values in diagnostics.
 
 ## Backups and export
 

@@ -34,7 +34,7 @@ The WPP commands, challenge digest, characteristics and measurement parser are r
 
 ## Persistence
 
-Room database `withings_bridge.db` is at schema version 8 in 2.3.1, with the existing additive 7→8 migration for optional local demographics. Earlier migrations are kept and schema export is enabled (`app/schemas`). No 8→9 migration was added and no destructive migration or database deletion is configured. The optional activity-profile mapping lives in app-private SharedPreferences, so it does not alter Room or measurement/export rows. Local setup completion and BLE preferences are also stored separately. KL is encrypted in SharedPreferences and the AES key is held by Android Keystore; it is not stored in Room.
+Room database `withings_bridge.db` is at schema version 8 in 2.3.1, with the existing additive 7→8 migration for optional local demographics. Earlier migrations are kept and schema export is enabled (`app/schemas`). No 8→9 migration was added and no destructive migration or database deletion is configured. The optional activity source mappings live in app-private SharedPreferences, so they do not alter Room or measurement/export rows. Local setup completion and BLE preferences are also stored separately. KL is encrypted in SharedPreferences and the AES key is held by Android Keystore; it is not stored in Room.
 
 ## Reference models and profile completion
 
@@ -46,7 +46,7 @@ Demographics are optional at the storage layer but required for the demographic 
 
 `HealthActivityBridge` is separate from `HealthConnectBridge` and never writes or uses export permissions. It reads steps through Health Connect aggregation (avoiding manual summation of overlapping intervals) and exercise sessions for count/duration, with exact duplicate sessions removed. The UI offers 7/30/90-day windows; 90 days requires history permission. The packaged client has no `ActivityIntensityRecord`, so moderate/vigorous minutes are not available.
 
-The activity-profile mapping is one explicit whole-device mapping to at most one active local profile, stored in `HealthActivityPreferences`. Unmapped or stale values remain unassigned. Source-app-specific attribution is not exposed because the current UI cannot reliably distinguish people within a shared Health Connect store; the app never infers ownership from scale measurements, names or step counts. Activity summaries never modify body-composition thresholds, measurements or exports.
+`HealthActivityPreferences` stores explicit mappings keyed by stable source key and record type, never by display name alone. Discovery reads permitted `StepsRecord`/`ExerciseSessionRecord` metadata and groups by `DataOrigin.packageName`; optional device metadata is displayed but does not split a source when the read API cannot filter one physical device inside that app origin. The packaged client/compile SDK expose no device-data-source listing API, so no synthetic package name is hardcoded or claimed. Package labels are used only when Android package visibility already allows them; no broad package query was added, and missing labels fall back to reported device metadata or the package name. New sources are unassigned, a source/type can map to only one profile, and a profile has at most one steps source. Archived profiles make mappings unresolved; disappeared sources stay inactive. The legacy whole-device preference is never applied globally. Activity summaries never modify body-composition thresholds, measurements or exports.
 
 ## Health Connect and profiles
 

@@ -60,7 +60,7 @@ No reference bar is invented for lean mass, muscle mass, water mass, bone mass, 
 
 Activity is optional, read-only context and never a reference range or threshold modifier. Steps use Health Connect aggregation so overlapping writers are de-duplicated; exercise sessions are counted after exact duplicate intervals are removed. The summary can show total steps, average steps per day, active days, exercise-session count and workout minutes for 7, 30 or 90 days. Moderate/vigorous minutes are not shown because the packaged Health Connect client does not provide `ActivityIntensityRecord`.
 
-Activity never changes BMI, Gallagher body-fat/fat-mass markers, FMI/FFMI or VFI thresholds. It is described as observational, not causal, and steps do not measure exercise intensity or strength training. Health Connect is one shared device store, so the user may map device-level activity to at most one local profile; otherwise it stays unassigned. The app never infers an activity owner from weight, names or step count.
+Activity never changes BMI, Gallagher body-fat/fat-mass markers, FMI/FFMI or VFI thresholds. It is described as observational, not causal, and steps do not measure exercise intensity or strength training. Health Connect is one shared device store, so the user maps exact discovered source and record types to active local profiles; otherwise activity stays unassigned. A profile has at most one steps source, while exercise sources are deduplicated by exact interval. Sources that mix people or cannot be separated by Health Connect metadata require a manual decision and are never inferred from weight, names or step count.
 
 ## Sources verified for the displayed models
 
