@@ -101,7 +101,7 @@ Profiles and Settings (export, language, data and diagnostics) are secondary scr
 
 ### Local database, history and details
 
-Measurements are stored in a local Room database with stable deduplication. History offers filters and opens a detail screen that separates values reported by the scale from values the app calculated, shows the profile assignment (and how it was made), the Health Connect export status and the WPP source. History can be exported as CSV from Settings.
+Measurements are stored in a local Room database with stable deduplication. History offers filters and opens a detail screen that separates values reported by the scale from values the app calculated, shows the profile assignment (and how it was made), the Health Connect export status and the WPP source. Measurement history can be exported from Settings as privacy-filtered CSV or versioned JSON, for one selected profile or all profiles.
 
 All physical values are presented with two decimal places; stored values are not rounded. Measurement details also show a reference-range card: adult BMI uses the sex-independent CDC categories, body fat/fat mass can show provisional Gallagher research markers, BMR can show a separate predicted REE, and visceral fat uses the Withings manufacturer scale. Parameters without a sourced, defensible model explicitly show that no reference range is available. See [docs/REFERENCE_RANGES.md](docs/REFERENCE_RANGES.md).
 

@@ -32,7 +32,7 @@ Activity source mappings are stored in app-private preferences and are not Room 
 
 ## Backups and export
 
-The app disables Android automatic backup. Users may export their own non-secret data from in-app controls when available. Any future backup format must exclude KL, Android Keystore material, authentication secrets and raw BLE/WPP captures. Measurement export to Health Connect is governed by explicit profile consent and record eligibility.
+The app disables Android automatic backup. User-initiated CSV and JSON files contain a fixed allow-list of measurement results, timestamp accuracy and the assigned profile name. They exclude KL, Android Keystore material, authentication secrets, internal IDs, WPP/source-user identifiers, raw BLE/WPP captures, diagnostics and Health Connect sync/export status. BMI is included only when the app can calculate it from the profile height valid at the measurement time and is marked as calculated. Date of birth, biological sex and profile height are not included. Measurement export to Health Connect remains governed by explicit profile consent and record eligibility.
 
 ## Reporting a vulnerability
 
