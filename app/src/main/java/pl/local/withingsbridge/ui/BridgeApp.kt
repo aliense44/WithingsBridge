@@ -86,6 +86,7 @@ import pl.local.withingsbridge.ble.AutoBleSnapshot
 import pl.local.withingsbridge.BuildConfig
 import pl.local.withingsbridge.data.LocalProfile
 import pl.local.withingsbridge.data.MeasurementEntity
+import pl.local.withingsbridge.data.MeasurementExportFormat
 import pl.local.withingsbridge.data.MeasurementHistoryGroup
 import pl.local.withingsbridge.data.MeasurementHistoryGrouper
 import pl.local.withingsbridge.health.AutomaticExportSettings
@@ -239,8 +240,12 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
         viewModel.refreshHealthStatus()
         viewModel.refreshActivityPermissionState()
     }
-    val measurementsCsvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
-        if (uri != null) viewModel.exportMeasurementsCsv(uri)
+    var requestedMeasurementExportProfile by rememberSaveable { mutableStateOf<String?>(null) }
+    val measurementsCsvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(MeasurementExportFormat.CSV.mimeType)) { uri ->
+        if (uri != null) viewModel.exportMeasurementData(uri, MeasurementExportFormat.CSV, requestedMeasurementExportProfile)
+    }
+    val measurementsJsonLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(MeasurementExportFormat.JSON.mimeType)) { uri ->
+        if (uri != null) viewModel.exportMeasurementData(uri, MeasurementExportFormat.JSON, requestedMeasurementExportProfile)
     }
 
     val requestSync = {
@@ -413,6 +418,7 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                             activitySourceMessage = activitySourceMessage,
                             activityPermissionState = activityPermissionState,
                             activityProfiles = profiles,
+                            exportProfiles = allProfiles,
                             batteryOptimizationIgnored = batteryOptimizationIgnored,
                             pendingCount = pending,
                             exportedCount = exported,
@@ -426,7 +432,13 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                             onRemoveKey = viewModel::removeKl,
                             onManualSync = requestSync,
                             measurementCount = count,
-                            onExportLocalData = { measurementsCsvLauncher.launch("withings-bridge-pomiary.csv") },
+                            onExportLocalData = { format, profileName ->
+                                requestedMeasurementExportProfile = profileName
+                                when (format) {
+                                    MeasurementExportFormat.CSV -> measurementsCsvLauncher.launch("withings-bridge-pomiary.csv")
+                                    MeasurementExportFormat.JSON -> measurementsJsonLauncher.launch("withings-bridge-pomiary.json")
+                                }
+                            },
                             onDeleteLocalHistory = viewModel::deleteLocalHistory,
                             onHealthPermission = { healthPermissionLauncher.launch(viewModel.healthPermissions) },
                             onHealthReadPermission = { healthReadPermissionLauncher.launch(viewModel.healthReadPermissions) },
@@ -773,6 +785,7 @@ private fun SettingsPage(
     activitySourceMessage: String?,
     activityPermissionState: ActivityPermissionState,
     activityProfiles: List<LocalProfile>,
+    exportProfiles: List<LocalProfile>,
     batteryOptimizationIgnored: Boolean,
     pendingCount: Int,
     exportedCount: Int,
@@ -782,7 +795,7 @@ private fun SettingsPage(
     onRemoveKey: () -> Unit,
     onManualSync: () -> Unit,
     measurementCount: Int,
-    onExportLocalData: () -> Unit,
+    onExportLocalData: (MeasurementExportFormat, String?) -> Unit,
     onDeleteLocalHistory: () -> Unit,
     onHealthPermission: () -> Unit,
     onHealthReadPermission: () -> Unit,
@@ -815,6 +828,10 @@ private fun SettingsPage(
     var diagnosticsText by remember { mutableStateOf<String?>(null) }
     var loadingDiagnostics by remember { mutableStateOf(false) }
     var editingKl by rememberSaveable { mutableStateOf(!hasKl) }
+    var showMeasurementExportDialog by rememberSaveable { mutableStateOf(false) }
+    var exportFormatName by rememberSaveable { mutableStateOf(MeasurementExportFormat.CSV.name) }
+    var exportProfileName by rememberSaveable { mutableStateOf("") }
+    var exportProfileMenuExpanded by remember { mutableStateOf(false) }
     LaunchedEffect(hasKl) { editingKl = !hasKl }
     LaunchedEffect(showDiagnostics) {
         if (showDiagnostics && diagnosticsText == null && !loadingDiagnostics) {
@@ -1059,7 +1076,7 @@ private fun SettingsPage(
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.set_data_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(stringResource(R.string.set_data_body, measurementCount), style = MaterialTheme.typography.bodySmall)
-                OutlinedButton(onClick = onExportLocalData, enabled = measurementCount > 0, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_data_export_csv)) }
+                OutlinedButton(onClick = { showMeasurementExportDialog = true }, enabled = measurementCount > 0, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_data_export_button)) }
                 OutlinedButton(onClick = { confirmDeleteHistory = true }, enabled = measurementCount > 0, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_data_delete)) }
                 Text(stringResource(R.string.set_data_delete_note), style = MaterialTheme.typography.bodySmall)
             }
@@ -1077,6 +1094,76 @@ private fun SettingsPage(
         Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
         Spacer(Modifier.height(8.dp))
     }
+    if (showMeasurementExportDialog) {
+        val selectedExportProfile = exportProfiles.firstOrNull { it.name == exportProfileName }
+        val selectedFormat = MeasurementExportFormat.valueOf(exportFormatName)
+        AlertDialog(
+            onDismissRequest = { showMeasurementExportDialog = false },
+            title = { Text(stringResource(R.string.set_data_export_dialog_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(stringResource(R.string.set_data_export_format))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = selectedFormat == MeasurementExportFormat.CSV,
+                            onClick = { exportFormatName = MeasurementExportFormat.CSV.name },
+                            label = { Text(stringResource(R.string.set_data_export_csv_option)) },
+                        )
+                        FilterChip(
+                            selected = selectedFormat == MeasurementExportFormat.JSON,
+                            onClick = { exportFormatName = MeasurementExportFormat.JSON.name },
+                            label = { Text(stringResource(R.string.set_data_export_json_option)) },
+                        )
+                    }
+                    Text(stringResource(R.string.set_data_export_profile))
+                    Box {
+                        OutlinedButton(
+                            onClick = { exportProfileMenuExpanded = true },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(selectedExportProfile?.name ?: stringResource(R.string.set_data_export_all_profiles))
+                        }
+                        DropdownMenu(
+                            expanded = exportProfileMenuExpanded,
+                            onDismissRequest = { exportProfileMenuExpanded = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.set_data_export_all_profiles)) },
+                                onClick = {
+                                    exportProfileName = ""
+                                    exportProfileMenuExpanded = false
+                                },
+                            )
+                            exportProfiles.forEach { profile ->
+                                DropdownMenuItem(
+                                    text = { Text(profile.name) },
+                                    onClick = {
+                                        exportProfileName = profile.name
+                                        exportProfileMenuExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    Text(stringResource(R.string.set_data_export_hint), style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onExportLocalData(selectedFormat, exportProfileName.takeIf(String::isNotBlank))
+                    showMeasurementExportDialog = false
+                }) {
+                    Text(stringResource(R.string.set_data_export_create))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showMeasurementExportDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
     if (confirmClearDiagnostics) {
         AlertDialog(
             onDismissRequest = { confirmClearDiagnostics = false },

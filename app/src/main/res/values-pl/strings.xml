@@ -828,4 +828,16 @@
     <string name="metric_source_gallagher_name">Gallagher i wsp., Am J Clin Nutr 2000</string>
     <string name="metric_source_mifflin_name">Mifflin i wsp., Am J Clin Nutr 1990</string>
     <string name="metric_source_withings_name">Withings — wskaźnik tłuszczu trzewnego (dokumentacja producenta)</string>
+
+    <string name="set_data_export_button">Eksportuj wyniki pomiarów</string>
+    <string name="set_data_export_dialog_title">Eksport wyników pomiarów</string>
+    <string name="set_data_export_format">Format pliku</string>
+    <string name="set_data_export_profile">Profil</string>
+    <string name="set_data_export_all_profiles">Wszystkie profile</string>
+    <string name="set_data_export_csv_option">CSV</string>
+    <string name="set_data_export_json_option">JSON</string>
+    <string name="set_data_export_hint">Eksport obejmuje wyłącznie wyniki pomiarów, nazwę profilu i informację o przybliżonym czasie. Wszystkie profile obejmują też pomiary nieprzypisane. Identyfikatory techniczne, dane BLE/WPP, dane logowania i status synchronizacji Health Connect są wykluczone. BMI jest oznaczone jako obliczone na podstawie wzrostu profilu.</string>
+    <string name="set_data_export_create">Utwórz plik</string>
+    <string name="vm_measurement_export_done" formatted="true">Zapisano %1$d grup pomiarów w formacie %2$s.</string>
+    <string name="vm_measurement_export_failed" formatted="true">Eksport pomiarów nie powiódł się (%1$s).</string>
 </resources>

@@ -828,4 +828,16 @@
     <string name="metric_source_gallagher_name">Gallagher et al., Am J Clin Nutr 2000</string>
     <string name="metric_source_mifflin_name">Mifflin et al., Am J Clin Nutr 1990</string>
     <string name="metric_source_withings_name">Withings — visceral fat index (manufacturer documentation)</string>
+
+    <string name="set_data_export_button">Export measurement results</string>
+    <string name="set_data_export_dialog_title">Export measurement results</string>
+    <string name="set_data_export_format">File format</string>
+    <string name="set_data_export_profile">Profile</string>
+    <string name="set_data_export_all_profiles">All profiles</string>
+    <string name="set_data_export_csv_option">CSV</string>
+    <string name="set_data_export_json_option">JSON</string>
+    <string name="set_data_export_hint">Exports only measurement results, profile name and timestamp accuracy. All profiles includes unassigned measurements. Internal IDs, BLE/WPP data, credentials and Health Connect sync status are excluded. BMI is marked as calculated from profile height.</string>
+    <string name="set_data_export_create">Create file</string>
+    <string name="vm_measurement_export_done" formatted="true">Saved %1$d measurement groups as %2$s.</string>
+    <string name="vm_measurement_export_failed" formatted="true">Measurement export failed (%1$s).</string>
 </resources>
