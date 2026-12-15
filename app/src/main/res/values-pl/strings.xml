@@ -58,9 +58,14 @@
     <string name="badge_derived_height">obliczone z wzrostu</string>
     <string name="body_title">Skład ciała</string>
     <string name="body_caption">Pomiar całego ciała. Ta waga nie mierzy segmentów ciała, takich jak ręce, nogi czy tułów.</string>
-    <string name="body_silhouette_cd">Ilustracyjna sylwetka. Nie zawiera danych segmentalnych.</string>
+    <string name="body_silhouette_cd">Sylwetka ciała</string>
     <string name="body_trend_title">Trend składu ciała</string>
     <string name="body_no_data">Brak wartości składu ciała dla tego profilu.</string>
+    <string name="body_info_title">Informacje o składzie ciała</string>
+    <string name="body_info_cd">Informacje o składzie ciała</string>
+    <string name="body_delta_first">Pierwszy pomiar</string>
+    <string name="body_delta_unchanged">Bez zmian</string>
+    <string name="body_delta_vs_previous">vs poprzedni pomiar</string>
     <string name="body_selector_cd">Wybierz wartość całego ciała do wyświetlenia</string>
     <string name="body_bmi_note">BMI jest obliczane z wzrostu profilu, nie mierzone przez wagę.</string>
     <string name="trends_title">Trendy</string>
@@ -745,7 +750,7 @@
     <string name="prof_order_none">Bez przypięcia</string>
 
     <string name="today_steps_title">Kroki dzisiaj</string>
-    <string name="trends_steps_title">Aktywność / Kroki</string>
+    <string name="trends_steps_title">Kroki</string>
     <string name="steps_refresh">Odśwież</string>
     <string name="steps_loading">Wczytywanie kroków…</string>
     <string name="steps_status_no_source">Dla tego widoku nie przypisano źródła kroków. Przypisz je w Ustawieniach → Aktywność.</string>
@@ -761,8 +766,19 @@
     <string name="steps_average" formatted="true">Średnia dzienna w dniach z danymi: %1$s</string>
     <string name="steps_active_days" formatted="true">Dni z potwierdzoną aktywnością: %1$d</string>
     <string name="steps_confirmed_days" formatted="true">Dni z danymi: %1$d</string>
+    <string name="steps_chart_tooltip" formatted="true">Data: %1$s\nKroki: %2$s</string>
+    <string name="steps_info_title">O krokach</string>
+    <string name="steps_info_cd">Informacje o krokach</string>
+    <string name="steps_info_day">Jeden słupek oznacza jeden dzień kalendarzowy, nie godzinę. Wysokość słupka i oś pionowa pokazują liczbę kroków danego dnia.</string>
+    <string name="steps_info_gestures">Dotknij słupka, aby zobaczyć dokładną datę i liczbę kroków. Uszczypnij, aby powiększyć, po powiększeniu przeciągnij poziomo albo użyj + i −. Przeciągnięcie pionowe przewija stronę.</string>
+    <string name="steps_stat_total">Suma</string>
+    <string name="steps_stat_average">Średnia dzienna</string>
+    <string name="steps_stat_active">Dni aktywne</string>
+    <string name="steps_neutral_source" formatted="true">Źródło aktywności %1$d</string>
+    <string name="steps_zoom_in_cd">Powiększ wykres kroków</string>
+    <string name="steps_zoom_out_cd">Pomniejsz wykres kroków</string>
     <string name="steps_moving_average" formatted="true">Ostatnia 7-dniowa średnia krocząca (7 dni kalendarzowych, tylko dni z danymi): %1$s</string>
-    <string name="steps_chart_cd" formatted="true">Wykres kroków dla %1$s. Łącznie %2$s; dni z potwierdzoną aktywnością: %3$d.</string>
+    <string name="steps_chart_cd" formatted="true">Wykres kroków. Łącznie %1$s; dni z potwierdzoną aktywnością: %2$d.</string>
     <string name="steps_chart_legend">Słupek: potwierdzone dzienne kroki (krótka kreska to potwierdzone zero); linia: 7-dniowa średnia krocząca. Brak słupka lub linii oznacza brak danych, a brak danych nie jest zerem.</string>
     <string name="steps_observational_note">Kroki są tylko kontekstem obserwacyjnym i nie dowodzą zmian masy ani składu ciała.</string>
 

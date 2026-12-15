@@ -58,9 +58,14 @@
     <string name="badge_derived_height">derived from height</string>
     <string name="body_title">Body composition</string>
     <string name="body_caption">Whole-body measurement. This scale does not measure body segments such as arms, legs or torso.</string>
-    <string name="body_silhouette_cd">Illustrative body outline. It carries no segment data.</string>
+    <string name="body_silhouette_cd">Body silhouette</string>
     <string name="body_trend_title">Body composition trend</string>
     <string name="body_no_data">No body-composition values received for this profile.</string>
+    <string name="body_info_title">Body composition information</string>
+    <string name="body_info_cd">Body composition information</string>
+    <string name="body_delta_first">First measurement</string>
+    <string name="body_delta_unchanged">No change</string>
+    <string name="body_delta_vs_previous">vs previous measurement</string>
     <string name="body_selector_cd">Choose the whole-body value to display</string>
     <string name="body_bmi_note">BMI is calculated from the profile height, not measured by the scale.</string>
     <string name="trends_title">Trends</string>
@@ -745,7 +750,7 @@
     <string name="prof_order_none">No pin</string>
 
     <string name="today_steps_title">Steps today</string>
-    <string name="trends_steps_title">Activity / Steps</string>
+    <string name="trends_steps_title">Steps</string>
     <string name="steps_refresh">Refresh</string>
     <string name="steps_loading">Loading steps…</string>
     <string name="steps_status_no_source">No steps source is assigned to this view. Assign one in Settings → Activity.</string>
@@ -761,8 +766,19 @@
     <string name="steps_average" formatted="true">Daily average on days with data: %1$s</string>
     <string name="steps_active_days" formatted="true">Days with confirmed activity: %1$d</string>
     <string name="steps_confirmed_days" formatted="true">Days with data: %1$d</string>
+    <string name="steps_chart_tooltip" formatted="true">Date: %1$s\nSteps: %2$s</string>
+    <string name="steps_info_title">About steps</string>
+    <string name="steps_info_cd">Steps information</string>
+    <string name="steps_info_day">One bar is one calendar day, not an hour. Bar height and the vertical axis show that day's step count.</string>
+    <string name="steps_info_gestures">Tap a bar for its exact date and step count. Pinch to zoom, drag horizontally after zooming, or use + and −. A vertical drag scrolls the page.</string>
+    <string name="steps_stat_total">Total</string>
+    <string name="steps_stat_average">Daily average</string>
+    <string name="steps_stat_active">Active days</string>
+    <string name="steps_neutral_source" formatted="true">Activity source %1$d</string>
+    <string name="steps_zoom_in_cd">Zoom steps chart in</string>
+    <string name="steps_zoom_out_cd">Zoom steps chart out</string>
     <string name="steps_moving_average" formatted="true">Latest 7-day moving average (7 calendar days, confirmed days only): %1$s</string>
-    <string name="steps_chart_cd" formatted="true">Steps chart for %1$s. Total %2$s; confirmed active days %3$d.</string>
+    <string name="steps_chart_cd" formatted="true">Steps chart. Total %1$s; confirmed active days %2$d.</string>
     <string name="steps_chart_legend">Bar: confirmed daily steps (a short line is a confirmed zero); line: 7-day moving average. No bar or line means no data, and missing data is not zero.</string>
     <string name="steps_observational_note">Steps are observational context only and do not prove changes in weight or body composition.</string>
 

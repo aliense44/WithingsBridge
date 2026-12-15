@@ -1,25 +1,25 @@
 package pl.local.withingsbridge.ui
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -33,7 +33,6 @@ import pl.local.withingsbridge.health.ActivityStepsPolicy
 
 internal fun formatStepCount(value: Long): String = NumberFormat.getIntegerInstance().format(value)
 
-@Composable
 private fun stepsStatusText(state: ActivityStepsUiState): Int = when (state.status) {
     ActivityStepsStatus.IDLE, ActivityStepsStatus.LOADING -> R.string.steps_loading
     ActivityStepsStatus.NO_SOURCE -> R.string.steps_status_no_source
@@ -72,9 +71,6 @@ private fun StepSourceTodayRow(state: ActivityStepSourceState) {
             color = if (state.readFailed || state.todaySteps == null) MaterialTheme.colorScheme.onSurfaceVariant else BridgePalette.cyan,
             fontWeight = FontWeight.SemiBold,
         )
-        state.source.profileName?.let { profile ->
-            Text(profile, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
         state.readAtMillis?.let { millis ->
             Text(
                 stringResource(R.string.steps_refreshed_at, formatDateTimeLocal(millis)),
@@ -108,78 +104,58 @@ internal fun TodayStepsCard(state: ActivityStepsUiState, onRefresh: () -> Unit) 
 }
 
 @Composable
-private fun StepBarChart(days: List<ActivityStepDay>, sourceLabel: String) {
-    val stats = remember(days) { stepDayStats(days) }
-    val maxValue = remember(days) {
-        maxOf(
-            days.maxOfOrNull { it.steps ?: 0L }?.toDouble() ?: 0.0,
-            stats.movingAverage7.maxOfOrNull { it.average ?: 0.0 } ?: 0.0,
-        ).coerceAtLeast(1.0)
-    }
-    val description = stringResource(
-        R.string.steps_chart_cd,
-        sourceLabel,
-        formatStepCount(stats.total),
-        stats.activeDays,
+private fun StepStatTile(label: Int, value: String, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(16.dp)
+    val fill = Brush.linearGradient(
+        listOf(
+            BridgePalette.surfaceRaised.copy(alpha = 0.76f),
+            BridgePalette.surface.copy(alpha = 0.56f),
+            BridgePalette.backgroundLift.copy(alpha = 0.76f),
+        ),
     )
-    Canvas(
-        Modifier.fillMaxWidth().height(150.dp).padding(vertical = 4.dp).semantics { contentDescription = description },
+    val edge = Brush.linearGradient(
+        listOf(BridgePalette.cyan.copy(alpha = 0.35f), BridgePalette.outline.copy(alpha = 0.5f)),
+    )
+    Column(
+        modifier.fillMaxWidth().background(fill, shape).border(1.dp, edge, shape).padding(horizontal = 9.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        if (days.isEmpty()) return@Canvas
-        val bottom = size.height - 2.dp.toPx()
-        val top = 4.dp.toPx()
-        val slot = size.width / days.size.coerceAtLeast(1)
-        val barWidth = (slot * 0.64f).coerceAtLeast(1f)
-        days.forEachIndexed { index, day ->
-            val x = slot * index + (slot - barWidth) / 2f
-            val steps = day.steps
-            if (steps != null) {
-                if (steps > 0L) {
-                    val height = ((steps.toDouble() / maxValue) * (bottom - top)).toFloat().coerceAtLeast(1f)
-                    drawRoundRect(
-                        BridgePalette.cyan.copy(alpha = 0.72f),
-                        Offset(x, bottom - height),
-                        Size(barWidth, height),
-                        CornerRadius(1.5.dp.toPx()),
-                    )
-                } else {
-                    drawLine(
-                        BridgePalette.cyan.copy(alpha = 0.6f),
-                        Offset(x, bottom - 1.dp.toPx()),
-                        Offset(x + barWidth, bottom - 1.dp.toPx()),
-                        strokeWidth = 2.dp.toPx(),
-                    )
-                }
-            }
-        }
-        val linePath = Path()
-        var started = false
-        stats.movingAverage7.forEachIndexed { index, point ->
-            val average = point.average
-            if (average == null) {
-                started = false
-                return@forEachIndexed
-            }
-            val x = slot * index + slot / 2f
-            val y = bottom - ((average / maxValue) * (bottom - top)).toFloat()
-            if (!started) {
-                linePath.moveTo(x, y)
-                started = true
-            } else {
-                linePath.lineTo(x, y)
-            }
-        }
-        drawPath(linePath, BridgePalette.green, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+        Text(
+            stringResource(label),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(value, style = MaterialTheme.typography.titleMedium, color = BridgePalette.text)
     }
 }
 
 @Composable
-private fun StepSourceTrendBlock(state: ActivityStepSourceState) {
-    val stats = remember(state.days) { stepDayStats(state.days) }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(state.source.label, style = MaterialTheme.typography.titleSmall)
-        state.source.profileName?.let { profile ->
-            Text(profile, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun StepStatsSummary(stats: ActivityStepStats) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        StepStatTile(
+            label = R.string.steps_stat_total,
+            value = formatStepCount(stats.total),
+            modifier = Modifier.weight(1f),
+        )
+        StepStatTile(
+            label = R.string.steps_stat_average,
+            value = stats.averagePerConfirmedDay?.let { formatDecimal(it, 0) } ?: stringResource(R.string.steps_no_value),
+            modifier = Modifier.weight(1f),
+        )
+        StepStatTile(
+            label = R.string.steps_stat_active,
+            value = stats.activeDays.toString(),
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun StepSourceTrendBlock(state: ActivityStepSourceState, neutralLabel: String?) {
+    val stats = stepDayStats(state.days)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        neutralLabel?.let {
+            Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (state.readFailed) {
             Text(
@@ -197,42 +173,12 @@ private fun StepSourceTrendBlock(state: ActivityStepSourceState) {
             )
             return@Column
         }
-        StepBarChart(state.days, state.source.label)
-        Text(
-            stringResource(R.string.steps_total, formatStepCount(stats.total)),
-            style = MaterialTheme.typography.bodySmall,
-        )
-        stats.averagePerConfirmedDay?.let { average ->
-            Text(
-                stringResource(R.string.steps_average, formatDecimal(average, 0)),
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
-        Text(
-            stringResource(R.string.steps_active_days, stats.activeDays),
-            style = MaterialTheme.typography.bodySmall,
-        )
-        Text(
-            stringResource(R.string.steps_confirmed_days, stats.confirmedDays),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        stats.movingAverage7.lastOrNull { it.average != null }?.average?.let { average ->
-            Text(
-                stringResource(R.string.steps_moving_average, formatDecimal(average, 0)),
-                style = MaterialTheme.typography.bodySmall,
-                color = BridgePalette.green,
-            )
-        }
-        Text(
-            stringResource(R.string.steps_chart_legend),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        StepStatsSummary(stats)
+        ActivityStepChart(state.days, stats)
     }
 }
 
-/** Separate steps section for Trends. The chart is drawn per source; no values from different writers are merged. */
+/** Separate steps section for Trends. Sources stay separate; no app/device label is exposed in this view. */
 @Composable
 internal fun TrendsStepsCard(
     state: ActivityStepsUiState,
@@ -240,13 +186,21 @@ internal fun TrendsStepsCard(
     onDays: (Int) -> Unit,
     onRefresh: () -> Unit,
 ) {
-    BridgeCard {
+    var showInfo by rememberSaveable { mutableStateOf(false) }
+    BridgeCard(featured = true, contentPadding = 14.dp) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 stringResource(R.string.trends_steps_title),
                 modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleLarge,
             )
+            val infoDescription = stringResource(R.string.steps_info_cd)
+            TextButton(
+                onClick = { showInfo = true },
+                modifier = Modifier.padding(horizontal = 2.dp).semantics { contentDescription = infoDescription },
+            ) {
+                Text("i", style = MaterialTheme.typography.titleMedium, color = BridgePalette.cyan)
+            }
             TextButton(onClick = onRefresh, enabled = state.status != ActivityStepsStatus.LOADING) {
                 Text(stringResource(R.string.steps_refresh))
             }
@@ -263,14 +217,31 @@ internal fun TrendsStepsCard(
         StepsMessage(state)
         state.sources.forEachIndexed { index, source ->
             if (index > 0) androidx.compose.material3.HorizontalDivider(color = BridgePalette.outline.copy(alpha = 0.35f))
-            StepSourceTrendBlock(source)
+            val neutralLabel = if (state.sources.size > 1) {
+                stringResource(R.string.steps_neutral_source, index + 1)
+            } else {
+                null
+            }
+            StepSourceTrendBlock(source, neutralLabel)
         }
-        if (state.status == ActivityStepsStatus.CONTENT && state.sources.isNotEmpty()) {
-            Text(
-                stringResource(R.string.steps_observational_note),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+    }
+    if (showInfo) {
+        AlertDialog(
+            onDismissRequest = { showInfo = false },
+            title = { Text(stringResource(R.string.steps_info_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(stringResource(R.string.steps_info_day), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.steps_info_gestures), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.steps_chart_legend), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.steps_observational_note), style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showInfo = false }) {
+                    Text(stringResource(R.string.metric_info_close))
+                }
+            },
+        )
     }
 }

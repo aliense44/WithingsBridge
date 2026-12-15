@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -129,6 +130,7 @@ internal fun BridgeTheme(content: @Composable () -> Unit) {
 internal fun BridgeCard(
     modifier: Modifier = Modifier,
     featured: Boolean = false,
+    contentPadding: Dp = 18.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(if (featured) 28.dp else BridgeSpacing.card)
@@ -140,7 +142,7 @@ internal fun BridgeCard(
         shadowElevation = 0.dp,
     ) {
         Column(
-            Modifier.fillMaxWidth().then(if (featured) Modifier.background(bridgeGradient) else Modifier).padding(18.dp),
+            Modifier.fillMaxWidth().then(if (featured) Modifier.background(bridgeGradient) else Modifier).padding(contentPadding),
             verticalArrangement = Arrangement.spacedBy(BridgeSpacing.compact),
             content = content,
         )
