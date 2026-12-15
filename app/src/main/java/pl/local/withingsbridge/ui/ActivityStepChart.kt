@@ -179,6 +179,7 @@ private fun StepChartPanel(
                         var axis: TrendDragAxis? = null
                         var multiTouch = false
                         var selectionCandidate = true
+                        var panStartViewport: StepChartViewport? = null
                         while (true) {
                             val event = awaitPointerEvent()
                             if (event.changes.any { it.isConsumed }) return@awaitEachGesture
@@ -217,10 +218,9 @@ private fun StepChartPanel(
                                 return@awaitEachGesture
                             }
                             selectionCandidate = false
-                            val current = viewportState.value
-                            if (!StepChartMath.isFull(current, days)) {
-                                val next = StepChartMath.pan(current, days, change.positionChange().x / width)
-                                viewportState.value = next
+                            val startViewport = panStartViewport ?: viewportState.value.also { panStartViewport = it }
+                            if (!StepChartMath.isFull(startViewport, days)) {
+                                viewportState.value = StepChartMath.pan(startViewport, days, total.x / width)
                                 change.consume()
                             }
                         }

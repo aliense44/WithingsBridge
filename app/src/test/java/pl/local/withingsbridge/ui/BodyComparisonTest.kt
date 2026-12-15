@@ -52,18 +52,13 @@ class BodyComparisonTest {
     }
 
     @Test
-    fun everyBodyCardReadsItsOwnAnalysisMetricAndBodySelection() {
+    fun everyBodyCardReadsItsOwnAnalysisMetric() {
         assertEquals(AnalysisMetric.BODY_FAT, BodyCardMetric.FAT.analysisMetric)
         assertEquals(AnalysisMetric.LEAN_MASS, BodyCardMetric.LEAN.analysisMetric)
         assertEquals(AnalysisMetric.MUSCLE_MASS, BodyCardMetric.MUSCLE.analysisMetric)
         assertEquals(AnalysisMetric.WATER_MASS, BodyCardMetric.WATER.analysisMetric)
         assertEquals(AnalysisMetric.BONE_MASS, BodyCardMetric.BONE.analysisMetric)
-        assertEquals(BodyMetric.FAT, BodyCardMetric.FAT.bodyMetric)
-        assertEquals(BodyMetric.LEAN, BodyCardMetric.LEAN.bodyMetric)
-        assertNull(BodyCardMetric.MUSCLE.bodyMetric)
-        assertEquals(BodyMetric.WATER, BodyCardMetric.WATER.bodyMetric)
-        assertEquals(BodyMetric.BONE, BodyCardMetric.BONE.bodyMetric)
-        assertNull(BodyCardMetric.BMI.bodyMetric)
+        assertEquals(AnalysisMetric.BMI, BodyCardMetric.BMI.analysisMetric)
     }
 
     @Test

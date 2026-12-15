@@ -482,7 +482,7 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                                 onTrends = { tabName = Tab.TRENDS.name },
                                 onOpenBody = { tabName = Tab.BODY.name; openGroupKey = null },
                             )
-                            Tab.BODY -> BodyPage(measurements, orderedProfiles, selection, onSelectProfile, heightHistory, onOpenTrends = { tabName = Tab.TRENDS.name })
+                            Tab.BODY -> BodyPage(measurements, orderedProfiles, selection, onSelectProfile, heightHistory)
                             Tab.HISTORY -> {
                                 val groups = remember(measurements) { MeasurementHistoryGrouper.group(measurements) }
                                 val openGroup = HistoryLogic.find(groups, openGroupKey)

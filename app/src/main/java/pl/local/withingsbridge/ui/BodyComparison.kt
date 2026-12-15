@@ -16,14 +16,13 @@ internal enum class BodyDeltaUnit { PERCENTAGE_POINTS, KILOGRAMS, NONE }
 internal enum class BodyCardMetric(
     val analysisMetric: AnalysisMetric,
     val deltaUnit: BodyDeltaUnit,
-    val bodyMetric: BodyMetric?,
 ) {
-    FAT(AnalysisMetric.BODY_FAT, BodyDeltaUnit.PERCENTAGE_POINTS, BodyMetric.FAT),
-    LEAN(AnalysisMetric.LEAN_MASS, BodyDeltaUnit.KILOGRAMS, BodyMetric.LEAN),
-    MUSCLE(AnalysisMetric.MUSCLE_MASS, BodyDeltaUnit.KILOGRAMS, null),
-    WATER(AnalysisMetric.WATER_MASS, BodyDeltaUnit.KILOGRAMS, BodyMetric.WATER),
-    BONE(AnalysisMetric.BONE_MASS, BodyDeltaUnit.KILOGRAMS, BodyMetric.BONE),
-    BMI(AnalysisMetric.BMI, BodyDeltaUnit.NONE, null),
+    FAT(AnalysisMetric.BODY_FAT, BodyDeltaUnit.PERCENTAGE_POINTS),
+    LEAN(AnalysisMetric.LEAN_MASS, BodyDeltaUnit.KILOGRAMS),
+    MUSCLE(AnalysisMetric.MUSCLE_MASS, BodyDeltaUnit.KILOGRAMS),
+    WATER(AnalysisMetric.WATER_MASS, BodyDeltaUnit.KILOGRAMS),
+    BONE(AnalysisMetric.BONE_MASS, BodyDeltaUnit.KILOGRAMS),
+    BMI(AnalysisMetric.BMI, BodyDeltaUnit.NONE),
 }
 
 internal data class BodyComparison(
