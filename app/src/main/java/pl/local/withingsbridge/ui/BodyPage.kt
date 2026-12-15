@@ -300,8 +300,9 @@ private fun BodyCompositionContent(
     onSelect: (BodyMetric) -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val availableWidthDp = maxWidth.value
         val sideLayout = silhouette != null &&
-            BodyLayoutPolicy.useSideColumns(cards.size, maxWidth.value, isLargeText)
+            BodyLayoutPolicy.useSideColumns(cards.size, availableWidthDp, isLargeText)
         if (sideLayout) {
             val left = cards.filterIndexed { index, _ -> index % 2 == 0 }
             val right = cards.filterIndexed { index, _ -> index % 2 == 1 }
@@ -336,7 +337,7 @@ private fun BodyCompositionContent(
                     comparisons = comparisons,
                     selected = selected,
                     onSelect = onSelect,
-                    columns = BodyLayoutPolicy.fallbackGridColumns(maxWidth.value, isLargeText),
+                    columns = BodyLayoutPolicy.fallbackGridColumns(availableWidthDp, isLargeText),
                 )
             }
         }
