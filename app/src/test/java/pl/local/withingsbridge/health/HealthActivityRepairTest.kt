@@ -54,29 +54,84 @@ class HealthActivityRepairTest {
     }
 
     @Test
-    fun platformMethodsAreGatedSeparatelyAtApi34AndExtension22() {
-        assertFalse(PlatformDeviceSourceGuard.supports(PlatformDeviceSourceMethod.CURRENT_DEVICE, 33, 22))
-        assertFalse(PlatformDeviceSourceGuard.supports(PlatformDeviceSourceMethod.CURRENT_DEVICE, 34, 21))
-        assertFalse(PlatformDeviceSourceGuard.supports(PlatformDeviceSourceMethod.CURRENT_DEVICE, 34, null))
-        assertTrue(PlatformDeviceSourceGuard.supports(PlatformDeviceSourceMethod.CURRENT_DEVICE, 34, 22))
-        assertFalse(PlatformDeviceSourceGuard.supports(PlatformDeviceSourceMethod.ALL_DEVICES, 34, 21))
-        assertTrue(PlatformDeviceSourceGuard.supports(PlatformDeviceSourceMethod.ALL_DEVICES, 34, 22))
-        assertTrue(PlatformDeviceSourceMethod.CURRENT_DEVICE.requiredExtension == 22)
-        assertTrue(PlatformDeviceSourceMethod.ALL_DEVICES.requiredExtension == 22)
+    fun currentDeviceGuardUsesApi37OrUExtension22OnApi34To36() =
+        assertPlatformMethodMatrix(PlatformDeviceSourceMethod.CURRENT_DEVICE)
+
+    @Test
+    fun allDevicesGuardUsesApi37OrUExtension22OnApi34To36() =
+        assertPlatformMethodMatrix(PlatformDeviceSourceMethod.ALL_DEVICES)
+
+    @Test
+    fun uExtensionLookupUsesUpsideDownCakeIdentifierNotRunningApi() {
+        var requestedExtension: Int? = null
+        val uExtension = PlatformDeviceSourceGuard.queryUExtensionLevel { extension ->
+            requestedExtension = extension
+            when (extension) {
+                34 -> 22
+                35 -> 2
+                36 -> 1
+                else -> null
+            }
+        }
+        assertEquals(34, requestedExtension)
+        assertEquals(22, uExtension)
+        assertTrue(PlatformDeviceSourceGuard.supports(PlatformDeviceSourceMethod.CURRENT_DEVICE, 35, uExtension))
+        assertTrue(PlatformDeviceSourceGuard.supports(PlatformDeviceSourceMethod.ALL_DEVICES, 36, uExtension))
+    }
+
+    @Test
+    fun unrelatedVOrBExtensionDoesNotSatisfyUExtensionThreshold() {
+        val uExtension = PlatformDeviceSourceGuard.queryUExtensionLevel { extension ->
+            when (extension) {
+                34 -> 21
+                35 -> 22
+                36 -> 22
+                else -> null
+            }
+        }
+        assertEquals(21, uExtension)
+        assertFalse(PlatformDeviceSourceGuard.supports(PlatformDeviceSourceMethod.CURRENT_DEVICE, 35, uExtension))
+        assertFalse(PlatformDeviceSourceGuard.supports(PlatformDeviceSourceMethod.ALL_DEVICES, 36, uExtension))
+    }
+
+    @Test
+    fun unavailableUExtensionLookupFallsBackOnApi34To36() {
+        val unavailable = PlatformDeviceSourceGuard.queryUExtensionLevel {
+            throw IllegalStateException("SdkExtensions unavailable")
+        }
+        assertNull(unavailable)
+        assertNull(PlatformDeviceSourceGuard.queryUExtensionLevel { null })
+        for (apiLevel in 34..36) {
+            assertFalse(PlatformDeviceSourceGuard.supports(PlatformDeviceSourceMethod.CURRENT_DEVICE, apiLevel, unavailable))
+            assertFalse(PlatformDeviceSourceGuard.supports(PlatformDeviceSourceMethod.ALL_DEVICES, apiLevel, unavailable))
+        }
+        assertTrue(PlatformDeviceSourceGuard.supports(PlatformDeviceSourceMethod.CURRENT_DEVICE, 37, unavailable))
+        assertTrue(PlatformDeviceSourceGuard.supports(PlatformDeviceSourceMethod.ALL_DEVICES, 37, unavailable))
     }
 
     @Test
     fun unsupportedPlatformCallIsNotEvaluated() {
         var evaluated = false
-        val result = PlatformDeviceSourceGuard.invokeIfSupported(
-            PlatformDeviceSourceMethod.ALL_DEVICES,
-            apiLevel = 34,
-            extensionLevel = 21,
-        ) {
-            evaluated = true
-            "should-not-run"
-        }
-        assertNull(result)
+        assertNull(
+            PlatformDeviceSourceGuard.invokeIfSupported(
+                PlatformDeviceSourceMethod.ALL_DEVICES,
+                apiLevel = 33,
+                extensionLevel = 22,
+            ) {
+                evaluated = true
+                "should-not-run"
+            },
+        )
+        assertNull(
+            PlatformDeviceSourceGuard.invokeIfSupported(
+                PlatformDeviceSourceMethod.CURRENT_DEVICE,
+                apiLevel = 36,
+                extensionLevel = null,
+            ) {
+                evaluated = true
+                "should-not-run"
+            },
+        )
         assertFalse(evaluated)
     }
 
@@ -289,5 +344,24 @@ class HealthActivityRepairTest {
         )
         assertEquals(setOf("generated.watch", "generated.current"), snapshot.metadataByPackage().keys)
         assertTrue(PlatformDeviceSourceSnapshot().metadataByPackage().isEmpty())
+    }
+
+    private fun assertPlatformMethodMatrix(method: PlatformDeviceSourceMethod) {
+        assertEquals(37, method.platformApiLevel)
+        assertEquals(34, method.extensionBaseApiLevel)
+        assertEquals(22, method.requiredExtension)
+        assertFalse(PlatformDeviceSourceGuard.supports(method, 33, 22))
+        assertFalse(PlatformDeviceSourceGuard.supports(method, 33, 99))
+        assertFalse(PlatformDeviceSourceGuard.supports(method, 34, 21))
+        assertFalse(PlatformDeviceSourceGuard.supports(method, 34, null))
+        assertTrue(PlatformDeviceSourceGuard.supports(method, 34, 22))
+        assertFalse(PlatformDeviceSourceGuard.supports(method, 35, 21))
+        assertTrue(PlatformDeviceSourceGuard.supports(method, 35, 22))
+        assertFalse(PlatformDeviceSourceGuard.supports(method, 36, 21))
+        assertTrue(PlatformDeviceSourceGuard.supports(method, 36, 22))
+        assertTrue(PlatformDeviceSourceGuard.supports(method, 37, 21))
+        assertTrue(PlatformDeviceSourceGuard.supports(method, 37, null))
+        assertTrue(PlatformDeviceSourceGuard.supports(method, 37, 22))
+        assertTrue(PlatformDeviceSourceGuard.supports(method, 38, null))
     }
 }

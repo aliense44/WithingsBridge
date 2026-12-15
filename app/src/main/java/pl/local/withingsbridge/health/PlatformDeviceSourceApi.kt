@@ -31,18 +31,34 @@ internal data class PlatformDeviceSourceSnapshot(
 
 /**
  * The two platform methods are gated independently even though the current official contract gives both the same
- * minimum. Keeping separate requirements prevents one method's future availability from being inferred for the other.
+ * alternative availability paths: API level 37 or newer, or Android 14/API 34 with U Extensions 22 or newer.
+ * Keeping separate requirements prevents one method's future availability from being inferred for the other.
  */
-internal enum class PlatformDeviceSourceMethod(val requiredApiLevel: Int, val requiredExtension: Int) {
-    CURRENT_DEVICE(requiredApiLevel = 34, requiredExtension = 22),
-    ALL_DEVICES(requiredApiLevel = 34, requiredExtension = 22),
+internal enum class PlatformDeviceSourceMethod(
+    val platformApiLevel: Int,
+    val extensionBaseApiLevel: Int,
+    val requiredExtension: Int,
+) {
+    CURRENT_DEVICE(platformApiLevel = 37, extensionBaseApiLevel = 34, requiredExtension = 22),
+    ALL_DEVICES(platformApiLevel = 37, extensionBaseApiLevel = 34, requiredExtension = 22),
 }
 
 internal object PlatformDeviceSourceGuard {
+    /** Build.VERSION_CODES.UPSIDE_DOWN_CAKE, the identifier used for U Extensions. */
+    const val U_EXTENSION_BASE_API = 34
+
     fun supports(method: PlatformDeviceSourceMethod, apiLevel: Int, extensionLevel: Int?): Boolean =
-        apiLevel >= method.requiredApiLevel &&
-            extensionLevel != null &&
-            extensionLevel >= method.requiredExtension
+        apiLevel >= method.platformApiLevel ||
+            (apiLevel >= method.extensionBaseApiLevel &&
+                extensionLevel != null &&
+                extensionLevel >= method.requiredExtension)
+
+    /**
+     * Queries the U Extension specifically. The supplied lookup receives the extension identifier, never the
+     * running device API level. Any lookup failure leaves the extension unknown so the caller can use fallback.
+     */
+    fun queryUExtensionLevel(lookup: (Int) -> Int?): Int? =
+        runCatching { lookup(U_EXTENSION_BASE_API) }.getOrNull()
 
     /** The call block is not evaluated on an unsupported runtime, before any framework class or method is touched. */
     inline fun <T> invokeIfSupported(
@@ -62,7 +78,7 @@ internal object PlatformDeviceSourceGuard {
 internal object PlatformDeviceSourceApi {
     suspend fun read(context: Context): PlatformDeviceSourceSnapshot? {
         val apiLevel = Build.VERSION.SDK_INT
-        val extensionLevel = extensionLevel(apiLevel)
+        val extensionLevel = PlatformDeviceSourceGuard.queryUExtensionLevel(::reflectedExtensionVersion)
         if (!PlatformDeviceSourceGuard.supports(PlatformDeviceSourceMethod.CURRENT_DEVICE, apiLevel, extensionLevel) &&
             !PlatformDeviceSourceGuard.supports(PlatformDeviceSourceMethod.ALL_DEVICES, apiLevel, extensionLevel)
         ) {
@@ -157,11 +173,14 @@ internal object PlatformDeviceSourceApi {
             ?.invoke(value)
     }.getOrNull()
 
-    /** Reflection avoids directly linking android.os.ext.SdkExtensions on an unsupported Android version. */
-    private fun extensionLevel(apiLevel: Int): Int? = runCatching {
+    /**
+     * Reflection avoids directly linking android.os.ext.SdkExtensions on an unsupported Android version. The
+     * caller supplies the U Extension identifier; the running device API level is never used as that identifier.
+     */
+    private fun reflectedExtensionVersion(extension: Int): Int? = runCatching {
         val extensions = Class.forName(SDK_EXTENSIONS_CLASS)
         val method = extensions.getMethod("getExtensionVersion", Int::class.javaPrimitiveType)
-        method.invoke(null, apiLevel) as? Int
+        method.invoke(null, extension) as? Int
     }.getOrNull()
 
     private const val HEALTH_CONNECT_SERVICE = "healthconnect"
