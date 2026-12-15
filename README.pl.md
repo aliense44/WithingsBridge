@@ -11,6 +11,8 @@ Withings Bridge odczytuje zapisane pomiary przez Bluetooth Low Energy, przechowu
 
 **Aktualna wersja:** 2.2.3 (versionCode 13).
 
+**Pierwsza instalacja?** Skorzystaj z [kompletnego przewodnika instalacji](docs/INSTALACJA_PL.md).
+
 > To niezależny projekt, nieoficjalny produkt Withings; firma go nie sponsoruje, nie zatwierdza ani nie wspiera. Nazwa „Withings” służy wyłącznie do wskazania zgodnego sprzętu. Logo aplikacji należy do Withings Bridge.
 
 ## Czym jest i jaki problem rozwiązuje
