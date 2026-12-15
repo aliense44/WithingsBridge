@@ -160,6 +160,8 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
     val activitySourceLoading by viewModel.activitySourceLoading.collectAsStateWithLifecycle()
     val activitySourceMessage by viewModel.activitySourceMessage.collectAsStateWithLifecycle()
     val activityPermissionState by viewModel.activityPermissionState.collectAsStateWithLifecycle()
+    val todaySteps by viewModel.todaySteps.collectAsStateWithLifecycle()
+    val trendSteps by viewModel.trendSteps.collectAsStateWithLifecycle()
     val hasKl = klStatus.usable
     val syncState by viewModel.syncState.collectAsStateWithLifecycle()
     var tabName by rememberSaveable { mutableStateOf(Tab.TODAY.name) }
@@ -470,6 +472,10 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                                 klStatus = klStatus,
                                 lastSyncAtMillis = lastSyncAt,
                                 pendingExport = pending,
+                                stepsState = todaySteps,
+                                onRefreshSteps = {
+                                    viewModel.refreshTodaySteps((selection as? ProfileSelection.Named)?.name)
+                                },
                                 onSync = requestSync,
                                 onCancel = viewModel::cancelSync,
                                 onHistory = { tabName = Tab.HISTORY.name; openGroupKey = null },
@@ -496,7 +502,17 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                                     HistoryPage(measurements, profiles) { openGroupKey = it.key }
                                 }
                             }
-                            Tab.TRENDS -> TrendsPage(measurements, orderedProfiles, selection, onSelectProfile, heightHistory)
+                            Tab.TRENDS -> TrendsPage(
+                                measurements = measurements,
+                                profiles = orderedProfiles,
+                                selection = selection,
+                                onSelectProfile = onSelectProfile,
+                                heightHistory = heightHistory,
+                                stepsState = trendSteps,
+                                onRefreshSteps = { days ->
+                                    viewModel.refreshTrendSteps((selection as? ProfileSelection.Named)?.name, days)
+                                },
+                            )
                             Tab.DEVICE -> DevicePage(
                                 syncState = syncState,
                                 klStatus = klStatus,

@@ -722,15 +722,15 @@
     <string name="activity_status_no_unassigned">No unassigned activity sources are available for this view.</string>
     <string name="activity_status_refresh_sources">Refresh activity sources before reading. No activity values were read.</string>
     <string name="activity_status_profile_unavailable">The selected profile is unavailable or archived. Nothing was read.</string>
-    <string name="indicator_legend_gallagher">Gallagher research: provisional BMI-equivalent body-fat markers, not a WBS13 clinical range. Population-specific and not an ethnicity inference.</string>
+    <string name="indicator_legend_gallagher">Gallagher research BMI equivalents: blue below 18.5, green 18.5–24.9, orange 25–29.9 and red 30 or above. A white-population model, not a WBS13 clinical range.</string>
     <string name="indicator_weight_interval_numeric" formatted="true">BMI-derived interval: %1$s–%2$s kg</string>
     <string name="indicator_weight_note">Derived from CDC adult BMI categories and the historical height at this weigh-in. Not an ideal weight or a weight-loss target.</string>
     <string name="indicator_vfi_note">Withings Visceral Fat Index: 0–5 normal, 5.1–20 high. A proprietary device score, not a clinical body-fat percentage.</string>
     <string name="indicator_legend_title">Indicator legend</string>
     <string name="indicator_legend_personal">Personal history: min, median and max of strictly earlier weigh-ins; the triangle and line mark the selected value. Neutral comparison, not a health assessment.</string>
     <string name="indicator_legend_bmi">CDC adult BMI: clinical screening categories below 18.5, 18.5–24.9, 25–29.9 and 30 or above. Not a diagnosis.</string>
-    <string name="indicator_legend_weight">BMI-derived weight interval: blue band calculated from CDC adult BMI and historical height. Not an ideal weight or weight-loss target.</string>
-    <string name="indicator_legend_vfi">Withings-specific visceral fat index: purple 0–5 normal, orange above 5 to 20 high. Manufacturer score, not a clinical percentage.</string>
+    <string name="indicator_legend_weight">BMI-derived weight: blue below BMI 18.5, green 18.5–24.9, orange 25–29.9 and red 30 or above, using historical height. Not an ideal weight or target.</string>
+    <string name="indicator_legend_vfi">Withings visceral fat index: green 0–5 normal and red 5.1–20 high. Manufacturer score, not a clinical percentage.</string>
     <string name="indicator_legend_no_reference">No coloured bar means no reliable WBS13 reference range is established for that metric.</string>
     <string name="detail_bia_note">BIA body-composition values can be affected by hydration. They are not a diagnosis.</string>
     <string name="prof_default_title">Default profile</string>
@@ -739,4 +739,63 @@
     <string name="prof_order_title">First profile in the chooser</string>
     <string name="prof_order_hint">Pins one profile first in the profile chooser. It does not change the default profile.</string>
     <string name="prof_order_none">No pin</string>
+
+    <string name="today_steps_title">Steps today</string>
+    <string name="trends_steps_title">Activity / Steps</string>
+    <string name="steps_refresh">Refresh</string>
+    <string name="steps_loading">Loading steps…</string>
+    <string name="steps_status_no_source">No steps source is assigned to this view. Assign one in Settings → Activity.</string>
+    <string name="steps_status_no_permission">Read steps permission is missing. Grant it in Health Connect settings; the app does not ask automatically.</string>
+    <string name="steps_status_permission_failed">Could not read the Health Connect permission state. Nothing was read; try again.</string>
+    <string name="steps_status_history_permission">A 90-day read needs Health Connect history access. Nothing was read for this window.</string>
+    <string name="steps_status_history_unavailable">This Health Connect version does not support the history access needed for 90 days. Choose 7 or 30 days.</string>
+    <string name="steps_status_error">Could not read steps.</string>
+    <string name="steps_source_error">Could not read this source</string>
+    <string name="steps_no_value">No confirmed data</string>
+    <string name="steps_refreshed_at" formatted="true">Refreshed: %1$s</string>
+    <string name="steps_total" formatted="true">Total: %1$s</string>
+    <string name="steps_average" formatted="true">Daily average on days with data: %1$s</string>
+    <string name="steps_active_days" formatted="true">Days with confirmed activity: %1$d</string>
+    <string name="steps_confirmed_days" formatted="true">Days with data: %1$d</string>
+    <string name="steps_moving_average" formatted="true">Latest 7-day moving average: %1$s</string>
+    <string name="steps_chart_cd" formatted="true">Steps chart for %1$s. Total %2$s; confirmed active days %3$d.</string>
+    <string name="steps_chart_legend">Bar: confirmed daily steps (a short line is a confirmed zero); line: 7-day moving average. No bar or line means no data.</string>
+    <string name="steps_observational_note">Steps are observational context only and do not prove changes in weight or body composition.</string>
+
+    <string name="indicator_bmi_zone_below">&lt;18.5</string>
+    <string name="indicator_bmi_zone_normal">18.5–24.9</string>
+    <string name="indicator_bmi_zone_above">25–29.9</string>
+    <string name="indicator_bmi_zone_high">30 or above</string>
+    <string name="indicator_bmi_status" formatted="true">CDC BMI category: %1$s</string>
+    <string name="indicator_weight_status" formatted="true">BMI equivalent: %1$s</string>
+    <string name="indicator_vfi_status_normal">Manufacturer range: 0–5 normal</string>
+    <string name="indicator_vfi_status_high">Manufacturer range: 5.1–20 high</string>
+    <string name="indicator_gallagher_status" formatted="true">Gallagher BMI equivalent: %1$s</string>
+    <string name="indicator_reference_none_short">No reliable WBS13 range</string>
+    <string name="metric_info_cd" formatted="true">Information about %1$s</string>
+    <string name="metric_info_title" formatted="true">%1$s — information</string>
+    <string name="metric_info_close">Close</string>
+    <string name="metric_info_source_heading">Data source</string>
+    <string name="metric_info_method_heading">How it is calculated</string>
+    <string name="metric_info_personal_heading">Personal history</string>
+    <string name="metric_info_reference_heading">Reference bar</string>
+    <string name="metric_info_ree_heading">Separate resting-energy estimate</string>
+    <string name="metric_info_limits_heading">Limitations</string>
+    <string name="metric_info_personal_values" formatted="true">Min %1$s · median %2$s · max %3$s · current %4$s</string>
+    <string name="metric_info_marker">The white marker is the current result. Segment boundaries are the model thresholds.</string>
+    <string name="metric_info_bmi_thresholds">CDC adult thresholds: below 18.5, 18.5–24.9, 25–29.9 and 30 or above.</string>
+    <string name="metric_info_weight_thresholds" formatted="true">Thresholds at this historical height: %1$s (BMI 18.5), %2$s (BMI 25) and %3$s (BMI 30).</string>
+    <string name="metric_info_no_norm">No reliable WBS13 reference range is established for this parameter. The neutral personal-history bar only compares earlier values; it is not a health zone.</string>
+    <string name="metric_info_weight_method">The weight comes from the scale. The four weight bands convert the CDC adult BMI thresholds 18.5, 25 and 30 to kilograms with the height valid at this weigh-in: weight = BMI × height². Current height is not used for an earlier weigh-in, and no ideal weight or target is calculated.</string>
+    <string name="metric_info_bmi_method">BMI is calculated from the weight and the historical height valid at this weigh-in. The coloured bar applies the CDC adult BMI screening categories; it is not a diagnosis.</string>
+    <string name="metric_info_body_fat_method">Body fat is the value reported by the scale when available. The Gallagher reference expresses the same research model as BMI-equivalent boundaries; the app does not convert body fat to BMI or change the measured result.</string>
+    <string name="metric_info_fat_mass_method">Fat mass is the value reported by the scale. The kilogram thresholds apply the same Gallagher body-fat percentages to the weight from exactly this same weigh-in; they are not an independent fat-mass norm.</string>
+    <string name="metric_info_bmr_method">BMR is the value reported by the scale. When age, sex, height and weight are available, the app also shows a separate Mifflin-St Jeor resting-energy estimate; it is not a normal BMR range.</string>
+    <string name="metric_info_vfi_method">The visceral fat index is the proprietary Withings device score. The app keeps the manufacturer thresholds and does not convert the score to a clinical visceral-fat percentage.</string>
+    <string name="metric_info_scale_method">The value is shown as reported by the scale. The app does not calculate a replacement value or invent a reference range for it.</string>
+    <string name="metric_info_bmr_limits">Measured or device-estimated BMR and Mifflin-St Jeor REE are different quantities. Neither is presented here as a normal range, and the app does not use them to change BMI, body fat or calorie targets.</string>
+    <string name="metric_source_cdc_name">CDC Adult BMI Categories</string>
+    <string name="metric_source_gallagher_name">Gallagher et al., Am J Clin Nutr 2000</string>
+    <string name="metric_source_mifflin_name">Mifflin et al., Am J Clin Nutr 1990</string>
+    <string name="metric_source_withings_name">Withings — visceral fat index (manufacturer documentation)</string>
 </resources>

@@ -12,6 +12,8 @@ import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.Period
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -309,6 +311,61 @@ internal class HealthActivityBridge(private val context: Context) {
             dataOriginPackages = origins,
             includedRecordTypes = includedTypes,
         )
+    }
+
+    /**
+     * Reads one explicitly selected source for the local calendar day. A missing aggregate value or an empty data
+     * origin set is returned as null, so "no record" is never converted into confirmed zero steps.
+     */
+    suspend fun readStepTotal(
+        packageName: String,
+        startMillis: Long,
+        endMillis: Long,
+    ): Long? {
+        check(sdkStatus == HealthConnectClient.SDK_AVAILABLE) { "Health Connect is not available on this device." }
+        if (packageName.isBlank() || endMillis <= startMillis) return null
+        val response = client.aggregate(
+            AggregateRequest(
+                metrics = setOf(StepsRecord.COUNT_TOTAL),
+                timeRangeFilter = TimeRangeFilter.between(
+                    Instant.ofEpochMilli(startMillis),
+                    Instant.ofEpochMilli(endMillis),
+                ),
+                dataOriginFilter = setOf(DataOrigin(packageName)),
+            ),
+        )
+        if (response.dataOrigins.isEmpty()) return null
+        return response[StepsRecord.COUNT_TOTAL]?.coerceAtLeast(0L)
+    }
+
+    /**
+     * Reads daily totals for one explicit source over local calendar dates. Daily buckets follow the local calendar
+     * and therefore handle daylight-saving transitions; days absent from the response stay null after [fillDays].
+     */
+    suspend fun readStepDays(
+        packageName: String,
+        startDate: LocalDate,
+        endDateExclusive: LocalDate,
+    ): List<ActivityStepDay> {
+        check(sdkStatus == HealthConnectClient.SDK_AVAILABLE) { "Health Connect is not available on this device." }
+        if (packageName.isBlank() || !startDate.isBefore(endDateExclusive)) return emptyList()
+        val response = client.aggregateGroupByPeriod(
+            AggregateGroupByPeriodRequest(
+                metrics = setOf(StepsRecord.COUNT_TOTAL),
+                timeRangeFilter = TimeRangeFilter.between(
+                    LocalDateTime.of(startDate, java.time.LocalTime.MIDNIGHT),
+                    LocalDateTime.of(endDateExclusive, java.time.LocalTime.MIDNIGHT),
+                ),
+                timeRangeSlicer = Period.ofDays(1),
+                dataOriginFilter = setOf(DataOrigin(packageName)),
+            ),
+        )
+        return response.map { group ->
+            ActivityStepDay(
+                date = group.startTime.toLocalDate(),
+                steps = group.result[StepsRecord.COUNT_TOTAL]?.coerceAtLeast(0L),
+            )
+        }
     }
 
     private fun installedLabel(packageName: String): String? {

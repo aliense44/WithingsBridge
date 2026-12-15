@@ -11,7 +11,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -22,6 +27,8 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -29,10 +36,6 @@ import pl.local.withingsbridge.R
 
 private val personalBlue = Color(0xFF4A9DFF)
 private val personalPurple = Color(0xFF9B8CFF)
-private val manufacturerPurple = Color(0xFFB29BFF)
-private val manufacturerOrange = Color(0xFFFFA45C)
-private val derivedBlue = Color(0xFF4A9DFF)
-private val researchMagenta = Color(0xFFE07BFF)
 
 internal fun DetailMetric.iconRes(): Int = when (this) {
     DetailMetric.WEIGHT -> R.drawable.ic_metric_weight
@@ -62,6 +65,9 @@ private fun MetricIcon(metric: DetailMetric) {
 
 @Composable
 internal fun SelectedMetricEvidenceRow(row: DetailRow, indicators: DualMetricIndicators) {
+    var showInfo by remember(row.metric) { mutableStateOf(false) }
+    val metricName = stringResource(row.metric.labelRes)
+    val infoDescription = stringResource(R.string.metric_info_cd, metricName)
     Column(
         Modifier.fillMaxWidth().padding(vertical = 5.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp),
@@ -73,7 +79,16 @@ internal fun SelectedMetricEvidenceRow(row: DetailRow, indicators: DualMetricInd
         ) {
             MetricIcon(row.metric)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(stringResource(row.metric.labelRes), style = MaterialTheme.typography.bodyLarge)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(metricName, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                    TextButton(
+                        onClick = { showInfo = true },
+                        modifier = Modifier.size(48.dp).semantics { contentDescription = infoDescription },
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                    ) {
+                        Text("i", style = MaterialTheme.typography.titleMedium, color = BridgePalette.cyan)
+                    }
+                }
                 Text(
                     stringResource(if (row.source == ValueSource.CALCULATED) R.string.detail_source_calculated else R.string.detail_source_scale),
                     style = MaterialTheme.typography.labelSmall,
@@ -101,21 +116,21 @@ internal fun SelectedMetricEvidenceRow(row: DetailRow, indicators: DualMetricInd
             )
         indicators.reference?.let { ReferenceEvidenceBlock(it) }
             ?: Text(
-                stringResource(referenceUnavailableText(indicators.referenceUnavailable)),
+                stringResource(
+                    if (indicators.referenceUnavailable == ReferenceUnavailable.NO_REFERENCE) {
+                        R.string.indicator_reference_none_short
+                    } else {
+                        referenceUnavailableText(indicators.referenceUnavailable)
+                    },
+                ),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        indicators.predictive?.let { predictive ->
-            Text(
-                stringResource(R.string.indicator_predicted_ree, formatDecimal(predictive.predictedReeKcal)),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        if (showInfo) MetricInfoDialog(row = row, indicators = indicators, onDismiss = { showInfo = false })
     }
 }
 
-private fun referenceUnavailableText(reason: ReferenceUnavailable?): Int = when (reason) {
+internal fun referenceUnavailableText(unavailable: ReferenceUnavailable?): Int = when (unavailable) {
     ReferenceUnavailable.NO_PROFILE -> R.string.indicator_reference_no_profile
     ReferenceUnavailable.NO_DATE_OF_BIRTH -> R.string.indicator_reference_no_dob
     ReferenceUnavailable.NO_SEX -> R.string.indicator_reference_no_sex
@@ -123,8 +138,8 @@ private fun referenceUnavailableText(reason: ReferenceUnavailable?): Int = when 
     ReferenceUnavailable.OVER_SEVENTY_NINE -> R.string.indicator_reference_over_seventy_nine
     ReferenceUnavailable.NO_HEIGHT -> R.string.indicator_reference_no_height
     ReferenceUnavailable.NO_WEIGHT -> R.string.indicator_reference_no_weight
+    ReferenceUnavailable.INVALID_VALUE -> R.string.indicator_no_reliable
     ReferenceUnavailable.NO_REFERENCE, null -> R.string.indicator_reference_none
-    ReferenceUnavailable.INVALID_VALUE -> R.string.indicator_no_reliable_short
 }
 
 @Composable
@@ -187,73 +202,53 @@ private fun PersonalHistoryBar(indicator: PersonalHistoryIndicator) {
 
 @Composable
 private fun ReferenceEvidenceBlock(indicator: ReferenceIndicator) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                stringResource(
-                    when (indicator.evidenceClass) {
-                        EvidenceClass.CLINICAL -> R.string.indicator_reference_bmi
-                        EvidenceClass.CLINICAL_DERIVED -> R.string.indicator_reference_weight
-                        EvidenceClass.MANUFACTURER -> R.string.indicator_reference_vfi
-                        EvidenceClass.RESEARCH -> R.string.indicator_reference_gallagher
-                    },
-                ),
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.labelSmall,
-                color = evidenceTint(indicator.evidenceClass),
-            )
-            indicator.category?.let {
-                Text(stringResource(it.labelRes), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
-            }
-        }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         ReferenceEvidenceBar(indicator)
-        indicator.normalLow?.let { low ->
-            val high = indicator.normalHigh
-            if (high != null && indicator.metric == DetailMetric.WEIGHT) {
-                Text(
-                    stringResource(
-                        R.string.indicator_weight_interval_numeric,
-                        formatDecimal(low),
-                        formatDecimal(high),
-                    ),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        if (indicator.evidenceClass == EvidenceClass.RESEARCH && indicator.researchMarkers.size == 3) {
-            Text(
-                stringResource(
-                    R.string.indicator_gallagher_markers,
-                    formatDecimal(indicator.researchMarkers[0]),
-                    formatDecimal(indicator.researchMarkers[1]),
-                    formatDecimal(indicator.researchMarkers[2]),
-                ),
-                style = MaterialTheme.typography.labelSmall,
-                color = researchMagenta,
-            )
-        }
         Text(
-            stringResource(
-                when {
-                    indicator.evidenceClass == EvidenceClass.CLINICAL -> R.string.reference_bmi_adult_note
-                    indicator.evidenceClass == EvidenceClass.CLINICAL_DERIVED -> R.string.indicator_weight_note
-                    indicator.evidenceClass == EvidenceClass.RESEARCH && indicator.metric == DetailMetric.FAT_MASS -> R.string.indicator_gallagher_fat_mass_note
-                    indicator.evidenceClass == EvidenceClass.RESEARCH -> R.string.indicator_gallagher_note
-                    else -> R.string.indicator_vfi_note
-                },
-            ),
+            shortReferenceStatus(indicator),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = FontWeight.SemiBold,
         )
     }
 }
 
-private fun evidenceTint(evidence: EvidenceClass): Color = when (evidence) {
-    EvidenceClass.CLINICAL -> BridgePalette.green
-    EvidenceClass.CLINICAL_DERIVED -> derivedBlue
-    EvidenceClass.MANUFACTURER -> manufacturerPurple
-    EvidenceClass.RESEARCH -> researchMagenta
+private fun ResearchBmiZone.zoneRes(): Int = when (this) {
+    ResearchBmiZone.BELOW_18_5 -> R.string.indicator_bmi_zone_below
+    ResearchBmiZone.FROM_18_5_TO_24_9 -> R.string.indicator_bmi_zone_normal
+    ResearchBmiZone.FROM_25_TO_29_9 -> R.string.indicator_bmi_zone_above
+    ResearchBmiZone.AT_LEAST_30 -> R.string.indicator_bmi_zone_high
+}
+
+private fun ReferenceCategory.zoneRes(): Int = when (this) {
+    ReferenceCategory.LOW -> R.string.indicator_bmi_zone_below
+    ReferenceCategory.BELOW -> R.string.indicator_bmi_zone_below
+    ReferenceCategory.NORMAL -> R.string.indicator_bmi_zone_normal
+    ReferenceCategory.ABOVE -> R.string.indicator_bmi_zone_above
+    ReferenceCategory.HIGH -> R.string.indicator_bmi_zone_high
+}
+
+@Composable
+internal fun shortReferenceStatus(indicator: ReferenceIndicator): String = when (indicator.evidenceClass) {
+    EvidenceClass.CLINICAL -> stringResource(
+        R.string.indicator_bmi_status,
+        stringResource((indicator.category ?: ReferenceRanges.bmiCategory(indicator.value)).zoneRes()),
+    )
+    EvidenceClass.CLINICAL_DERIVED -> stringResource(
+        R.string.indicator_weight_status,
+        stringResource((indicator.category ?: ReferenceCategory.NORMAL).zoneRes()),
+    )
+    EvidenceClass.MANUFACTURER -> stringResource(
+        if (indicator.category == ReferenceCategory.HIGH) R.string.indicator_vfi_status_high else R.string.indicator_vfi_status_normal,
+    )
+    EvidenceClass.RESEARCH -> {
+        val zone = MetricEvidenceLogic.researchBmiZone(indicator.value, indicator.researchMarkers)
+        if (zone == null) {
+            stringResource(R.string.indicator_reference_none_short)
+        } else {
+            stringResource(R.string.indicator_gallagher_status, stringResource(zone.zoneRes()))
+        }
+    }
 }
 
 @Composable
@@ -274,47 +269,40 @@ private fun ReferenceEvidenceBar(indicator: ReferenceIndicator) {
         fun segment(start: Float, end: Float, color: Color) {
             if (end > start) drawRect(color, Offset(start, top), Size(end - start, barHeight))
         }
+        fun fourBands(low: Double, referenceHigh: Double, highStart: Double) {
+            segment(left, x(low), ReferenceCategory.LOW.color())
+            segment(x(low), x(referenceHigh), ReferenceCategory.NORMAL.color())
+            segment(x(referenceHigh), x(highStart), ReferenceCategory.ABOVE.color())
+            segment(x(highStart), right, ReferenceCategory.HIGH.color())
+        }
         when (indicator.evidenceClass) {
-            EvidenceClass.CLINICAL -> {
+            EvidenceClass.CLINICAL, EvidenceClass.CLINICAL_DERIVED -> {
                 val normalLow = indicator.normalLow ?: return@Canvas
                 val normalHigh = indicator.normalHigh ?: return@Canvas
-                segment(left, x(normalLow), ReferenceCategory.LOW.color())
-                segment(x(normalLow), x(normalHigh), ReferenceCategory.NORMAL.color())
-                segment(x(normalHigh), x(30.0), ReferenceCategory.ABOVE.color())
-                segment(x(30.0), right, ReferenceCategory.HIGH.color())
-            }
-            EvidenceClass.CLINICAL_DERIVED -> {
-                val normalLow = indicator.normalLow ?: return@Canvas
-                val normalHigh = indicator.normalHigh ?: return@Canvas
-                segment(x(normalLow), x(normalHigh), derivedBlue.copy(alpha = 0.55f))
+                val highStart = indicator.highStart ?: ReferenceRanges.BMI_HIGH_START
+                fourBands(normalLow, normalHigh, highStart)
             }
             EvidenceClass.MANUFACTURER -> {
                 val normalHigh = indicator.normalHigh ?: return@Canvas
-                segment(left, x(normalHigh), manufacturerPurple.copy(alpha = 0.60f))
-                segment(x(normalHigh), right, manufacturerOrange.copy(alpha = 0.55f))
+                segment(left, x(normalHigh), ReferenceCategory.NORMAL.color())
+                segment(x(normalHigh), right, ReferenceCategory.HIGH.color())
             }
             EvidenceClass.RESEARCH -> {
-                // Research markers are thresholds, not healthy/abnormal categories.
-                indicator.researchMarkers.forEach { marker ->
-                    val markerX = x(marker)
-                    drawLine(researchMagenta, Offset(markerX, top - 2.dp.toPx()), Offset(markerX, top + barHeight + 2.dp.toPx()), strokeWidth = 1.5.dp.toPx())
-                }
+                if (indicator.researchMarkers.size != 3) return@Canvas
+                segment(left, x(indicator.researchMarkers[0]), ReferenceCategory.LOW.color())
+                segment(x(indicator.researchMarkers[0]), x(indicator.researchMarkers[1]), ReferenceCategory.NORMAL.color())
+                segment(x(indicator.researchMarkers[1]), x(indicator.researchMarkers[2]), ReferenceCategory.ABOVE.color())
+                segment(x(indicator.researchMarkers[2]), right, ReferenceCategory.HIGH.color())
             }
         }
         val markerX = x(indicator.value)
-        val markerColor = when (indicator.evidenceClass) {
-            EvidenceClass.CLINICAL -> indicator.category?.color() ?: BridgePalette.text
-            EvidenceClass.CLINICAL_DERIVED -> derivedBlue
-            EvidenceClass.MANUFACTURER -> manufacturerPurple
-            EvidenceClass.RESEARCH -> researchMagenta
-        }
         val triangle = Path().apply {
             moveTo(markerX - 4.dp.toPx(), top - 5.dp.toPx())
             lineTo(markerX + 4.dp.toPx(), top - 5.dp.toPx())
             lineTo(markerX, top - 1.dp.toPx())
             close()
         }
-        drawPath(triangle, markerColor)
+        drawPath(triangle, BridgePalette.text)
         drawLine(BridgePalette.text, Offset(markerX, top), Offset(markerX, top + barHeight), strokeWidth = 2.dp.toPx())
     }
 }
@@ -332,27 +320,26 @@ internal fun IndicatorLegend(indicators: List<DualMetricIndicators>) {
                 text = stringResource(R.string.indicator_legend_personal),
             )
         }
+        val fourReferenceColors = listOf(
+            ReferenceCategory.LOW.color(),
+            ReferenceCategory.NORMAL.color(),
+            ReferenceCategory.ABOVE.color(),
+            ReferenceCategory.HIGH.color(),
+        )
         if (references.any { it.evidenceClass == EvidenceClass.CLINICAL }) {
-            LegendLine(colors = emptyList(), text = stringResource(R.string.indicator_legend_bmi))
-            listOf(ReferenceCategory.LOW, ReferenceCategory.NORMAL, ReferenceCategory.ABOVE, ReferenceCategory.HIGH).forEach { category ->
-                Row(
-                    Modifier.padding(start = 24.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    LegendSwatch(category.color())
-                    Text(stringResource(category.labelRes), style = MaterialTheme.typography.labelSmall)
-                }
-            }
+            LegendLine(colors = fourReferenceColors, text = stringResource(R.string.indicator_legend_bmi))
         }
         if (references.any { it.evidenceClass == EvidenceClass.CLINICAL_DERIVED }) {
-            LegendLine(colors = listOf(derivedBlue), text = stringResource(R.string.indicator_legend_weight))
+            LegendLine(colors = fourReferenceColors, text = stringResource(R.string.indicator_legend_weight))
         }
         if (references.any { it.evidenceClass == EvidenceClass.MANUFACTURER }) {
-            LegendLine(colors = listOf(manufacturerPurple, manufacturerOrange), text = stringResource(R.string.indicator_legend_vfi))
+            LegendLine(
+                colors = listOf(ReferenceCategory.NORMAL.color(), ReferenceCategory.HIGH.color()),
+                text = stringResource(R.string.indicator_legend_vfi),
+            )
         }
         if (references.any { it.evidenceClass == EvidenceClass.RESEARCH }) {
-            LegendLine(colors = listOf(researchMagenta), text = stringResource(R.string.indicator_legend_gallagher))
+            LegendLine(colors = fourReferenceColors, text = stringResource(R.string.indicator_legend_gallagher))
         }
         if (indicators.any { it.referenceUnavailable == ReferenceUnavailable.NO_REFERENCE }) {
             LegendLine(colors = emptyList(), text = stringResource(R.string.indicator_legend_no_reference))

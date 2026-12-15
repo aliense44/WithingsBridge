@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import pl.local.withingsbridge.data.BiologicalSex
 import pl.local.withingsbridge.data.LocalProfile
 
 class MetricEvidenceTest {
@@ -95,7 +96,94 @@ class MetricEvidenceTest {
         assertEquals(EvidenceClass.CLINICAL_DERIVED, reference.evidenceClass)
         assertEquals(18.5 * 1.8 * 1.8, reference.normalLow!!, 1e-9)
         assertEquals(25.0 * 1.8 * 1.8, reference.normalHigh!!, 1e-9)
-        assertNull(reference.category)
+        assertEquals(30.0 * 1.8 * 1.8, reference.highStart!!, 1e-9)
+        assertEquals(ReferenceCategory.NORMAL, reference.category)
+    }
+
+    @Test
+    fun cdcBmiBoundariesBelongToTheNextBandAndWeightUsesTheSuppliedHistoricalHeight() {
+        val at185 = MetricEvidenceLogic.forRow(
+            row = row(DetailMetric.BMI, 18.5),
+            priorRows = emptyList(),
+            profile = profile,
+            measuredAtMillis = java.time.Instant.parse("2024-06-01T12:00:00Z").toEpochMilli(),
+            heightCm = 160,
+        ).reference!!
+        val at25 = MetricEvidenceLogic.forRow(
+            row = row(DetailMetric.BMI, 25.0),
+            priorRows = emptyList(),
+            profile = profile,
+            measuredAtMillis = java.time.Instant.parse("2024-06-01T12:00:00Z").toEpochMilli(),
+            heightCm = 160,
+        ).reference!!
+        val at30 = MetricEvidenceLogic.forRow(
+            row = row(DetailMetric.BMI, 30.0),
+            priorRows = emptyList(),
+            profile = profile,
+            measuredAtMillis = java.time.Instant.parse("2024-06-01T12:00:00Z").toEpochMilli(),
+            heightCm = 160,
+        ).reference!!
+        assertEquals(ReferenceCategory.NORMAL, at185.category)
+        assertEquals(ReferenceCategory.ABOVE, at25.category)
+        assertEquals(ReferenceCategory.HIGH, at30.category)
+        assertEquals(30.0, at30.highStart!!, 1e-9)
+
+        val weightAt160 = MetricEvidenceLogic.forRow(
+            row = row(DetailMetric.WEIGHT, 50.0),
+            priorRows = emptyList(),
+            profile = profile,
+            measuredAtMillis = java.time.Instant.parse("2024-06-01T12:00:00Z").toEpochMilli(),
+            heightCm = 160,
+        ).reference!!
+        assertEquals(18.5 * 1.6 * 1.6, weightAt160.normalLow!!, 1e-9)
+        assertEquals(25.0 * 1.6 * 1.6, weightAt160.normalHigh!!, 1e-9)
+        assertEquals(30.0 * 1.6 * 1.6, weightAt160.highStart!!, 1e-9)
+        assertEquals(ReferenceCategory.NORMAL, weightAt160.category)
+    }
+
+    @Test
+    fun gallagherResearchZonesUseExactBoundariesAndDynamicSexAndAgeTables() {
+        val markers = listOf(8.0, 21.0, 26.0)
+        assertEquals(ResearchBmiZone.BELOW_18_5, MetricEvidenceLogic.researchBmiZone(7.99, markers))
+        assertEquals(ResearchBmiZone.FROM_18_5_TO_24_9, MetricEvidenceLogic.researchBmiZone(8.0, markers))
+        assertEquals(ResearchBmiZone.FROM_18_5_TO_24_9, MetricEvidenceLogic.researchBmiZone(20.99, markers))
+        assertEquals(ResearchBmiZone.FROM_25_TO_29_9, MetricEvidenceLogic.researchBmiZone(21.0, markers))
+        assertEquals(ResearchBmiZone.FROM_25_TO_29_9, MetricEvidenceLogic.researchBmiZone(25.99, markers))
+        assertEquals(ResearchBmiZone.AT_LEAST_30, MetricEvidenceLogic.researchBmiZone(26.0, markers))
+        assertEquals(ResearchBmiZone.AT_LEAST_30, MetricEvidenceLogic.researchBmiZone(40.0, markers))
+        assertNull(MetricEvidenceLogic.researchBmiZone(20.0, listOf(8.0, Double.NaN, 26.0)))
+        assertNull(MetricEvidenceLogic.researchBmiZone(20.0, listOf(21.0, 8.0, 26.0)))
+
+        assertEquals(
+            listOf(8.0, 21.0, 26.0),
+            ReferenceModels.gallagher(BiologicalSex.MALE, 30)!!.let { listOf(it.bmi18_5, it.bmi25, it.bmi30) },
+        )
+        assertEquals(
+            listOf(21.0, 33.0, 39.0),
+            ReferenceModels.gallagher(BiologicalSex.FEMALE, 30)!!.let { listOf(it.bmi18_5, it.bmi25, it.bmi30) },
+        )
+        assertEquals(
+            listOf(11.0, 23.0, 29.0),
+            ReferenceModels.gallagher(BiologicalSex.MALE, 50)!!.let { listOf(it.bmi18_5, it.bmi25, it.bmi30) },
+        )
+        assertEquals(
+            listOf(25.0, 38.0, 43.0),
+            ReferenceModels.gallagher(BiologicalSex.FEMALE, 70)!!.let { listOf(it.bmi18_5, it.bmi25, it.bmi30) },
+        )
+    }
+
+    @Test
+    fun percentFatAndConvertedMassUseIdenticalBmiEquivalentZones() {
+        val percentMarkers = listOf(23.0, 35.0, 41.0)
+        val massMarkers = percentMarkers.map { percent -> 70.0 * percent / 100.0 }
+        listOf(22.0, 23.0, 34.9, 35.0, 40.9, 41.0, 45.0).forEach { percent ->
+            val mass = 70.0 * percent / 100.0
+            assertEquals(
+                "zone differs at $percent%",
+                MetricEvidenceLogic.researchBmiZone(percent, percentMarkers),
+                MetricEvidenceLogic.researchBmiZone(mass, massMarkers),
+            )
+        }
     }
 
     @Test
@@ -109,6 +197,16 @@ class MetricEvidenceTest {
         ).reference!!
         assertEquals(EvidenceClass.MANUFACTURER, reference.evidenceClass)
         assertEquals(ReferenceCategory.HIGH, reference.category)
+        val atBoundary = MetricEvidenceLogic.forRow(
+            row = row(DetailMetric.VISCERAL_FAT, 5.0),
+            priorRows = emptyList(),
+            profile = null,
+            measuredAtMillis = 1_700_000_000_000,
+            heightCm = null,
+        ).reference!!
+        assertEquals(ReferenceCategory.NORMAL, atBoundary.category)
+        assertEquals(0.0, atBoundary.normalLow!!, 0.0)
+        assertEquals(5.0, atBoundary.normalHigh!!, 0.0)
         val bodyFat = MetricEvidenceLogic.forRow(
             row = row(DetailMetric.BODY_FAT, 22.0),
             priorRows = emptyList(),
@@ -154,6 +252,30 @@ class MetricEvidenceTest {
             measuredAtMillis = java.time.Instant.parse("2024-06-01T12:00:00Z").toEpochMilli(),
             heightCm = 180,
         ).referenceUnavailable)
+    }
+
+    @Test
+    fun metricsWithoutAReliableWbs13RangeHaveNoArtificialReference() {
+        listOf(
+            DetailMetric.LEAN,
+            DetailMetric.MUSCLE,
+            DetailMetric.WATER,
+            DetailMetric.BONE,
+            DetailMetric.HEART_RATE,
+            DetailMetric.VASCULAR_AGE,
+            DetailMetric.METABOLIC_AGE,
+        ).forEach { metric ->
+            val indicators = MetricEvidenceLogic.forRow(
+                row = row(metric, 20.0),
+                priorRows = emptyList(),
+                profile = profile,
+                measuredAtMillis = java.time.Instant.parse("2024-06-01T12:00:00Z").toEpochMilli(),
+                heightCm = 180,
+                selectedWeightKg = 70.0,
+            )
+            assertNull("unexpected reference for $metric", indicators.reference)
+            assertEquals(ReferenceUnavailable.NO_REFERENCE, indicators.referenceUnavailable)
+        }
     }
 
     @Test

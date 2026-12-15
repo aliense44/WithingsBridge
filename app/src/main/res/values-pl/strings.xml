@@ -722,15 +722,15 @@
     <string name="activity_status_no_unassigned">W tym widoku nie ma dostępnych źródeł aktywności bez przypisania.</string>
     <string name="activity_status_refresh_sources">Odśwież źródła aktywności przed odczytem. Nie odczytano żadnych wartości aktywności.</string>
     <string name="activity_status_profile_unavailable">Wybrany profil jest niedostępny lub zarchiwizowany. Niczego nie odczytano.</string>
-    <string name="indicator_legend_gallagher">Badania Gallagher: orientacyjne znaczniki tłuszczu z BMI, nie kliniczny zakres WBS13. Model populacyjny, bez wnioskowania o pochodzeniu etnicznym.</string>
+    <string name="indicator_legend_gallagher">Równoważniki BMI z badań Gallaghera: niebieski poniżej 18,5, zielony 18,5–24,9, pomarańczowy 25–29,9 i czerwony 30 lub więcej. Model populacji białej, nie kliniczny zakres WBS13.</string>
     <string name="indicator_weight_interval_numeric" formatted="true">Interwał z BMI: %1$s–%2$s kg</string>
     <string name="indicator_weight_note">Obliczone z kategorii BMI dla dorosłych CDC i historycznego wzrostu w chwili tego ważenia. To nie jest masa idealna ani cel odchudzania.</string>
     <string name="indicator_vfi_note">Withings Visceral Fat Index: 0–5 norma, 5,1–20 wysoki. Zastrzeżony wskaźnik urządzenia, nie kliniczny procent tłuszczu.</string>
     <string name="indicator_legend_title">Legenda wskaźników</string>
     <string name="indicator_legend_personal">Historia osobista: min, mediana i maks z wyłącznie wcześniejszych ważeń; trójkąt i linia oznaczają wybrane ważenie. Neutralne porównanie, nie ocena zdrowia.</string>
     <string name="indicator_legend_bmi">BMI dorosłych CDC: kategorie przesiewowe poniżej 18,5; 18,5–24,9; 25–29,9 i 30 lub więcej. To nie diagnoza.</string>
-    <string name="indicator_legend_weight">Interwał masy z BMI: niebieski pas obliczony z kategorii BMI dorosłych CDC i historycznego wzrostu. To nie masa idealna ani cel odchudzania.</string>
-    <string name="indicator_legend_vfi">Zastrzeżony wskaźnik tłuszczu trzewnego Withings: fioletowy 0–5 norma, pomarańczowy powyżej 5 do 20 wysoki. Wskaźnik producenta, nie kliniczny procent.</string>
+    <string name="indicator_legend_weight">Masa z BMI: niebieski poniżej BMI 18,5, zielony 18,5–24,9, pomarańczowy 25–29,9 i czerwony 30 lub więcej, przy historycznym wzroście. To nie masa idealna ani cel.</string>
+    <string name="indicator_legend_vfi">Wskaźnik tłuszczu trzewnego Withings: zielony 0–5 norma i czerwony 5,1–20 wysoki. Wskaźnik producenta, nie kliniczny procent.</string>
     <string name="indicator_legend_no_reference">Brak kolorowego paska oznacza, że dla tego parametru nie ustalono wiarygodnego zakresu odniesienia dla WBS13.</string>
     <string name="detail_bia_note">Wyniki składu ciała BIA mogą zależeć od nawodnienia. Nie są diagnozą.</string>
     <string name="prof_default_title">Profil domyślny</string>
@@ -739,4 +739,63 @@
     <string name="prof_order_title">Pierwszy profil na liście</string>
     <string name="prof_order_hint">Przypina profil na początek wyboru profili. Nie zmienia profilu domyślnego.</string>
     <string name="prof_order_none">Bez przypięcia</string>
+
+    <string name="today_steps_title">Kroki dzisiaj</string>
+    <string name="trends_steps_title">Aktywność / Kroki</string>
+    <string name="steps_refresh">Odśwież</string>
+    <string name="steps_loading">Wczytywanie kroków…</string>
+    <string name="steps_status_no_source">Dla tego widoku nie przypisano źródła kroków. Przypisz je w Ustawieniach → Aktywność.</string>
+    <string name="steps_status_no_permission">Brakuje uprawnienia do odczytu kroków. Przyznaj je w ustawieniach Health Connect; aplikacja nie prosi automatycznie.</string>
+    <string name="steps_status_permission_failed">Nie udało się odczytać stanu uprawnień Health Connect. Niczego nie odczytano; spróbuj ponownie.</string>
+    <string name="steps_status_history_permission">Odczyt 90 dni wymaga dostępu do historii Health Connect. Dla tego okna nic nie odczytano.</string>
+    <string name="steps_status_history_unavailable">Ta wersja Health Connect nie obsługuje dostępu do historii potrzebnego dla 90 dni. Wybierz 7 lub 30 dni.</string>
+    <string name="steps_status_error">Nie udało się odczytać kroków.</string>
+    <string name="steps_source_error">Nie udało się odczytać tego źródła</string>
+    <string name="steps_no_value">Brak potwierdzonych danych</string>
+    <string name="steps_refreshed_at" formatted="true">Odświeżono: %1$s</string>
+    <string name="steps_total" formatted="true">Łącznie: %1$s</string>
+    <string name="steps_average" formatted="true">Średnia dzienna w dniach z danymi: %1$s</string>
+    <string name="steps_active_days" formatted="true">Dni z potwierdzoną aktywnością: %1$d</string>
+    <string name="steps_confirmed_days" formatted="true">Dni z danymi: %1$d</string>
+    <string name="steps_moving_average" formatted="true">Ostatnia 7-dniowa średnia krocząca: %1$s</string>
+    <string name="steps_chart_cd" formatted="true">Wykres kroków dla %1$s. Łącznie %2$s; dni z potwierdzoną aktywnością: %3$d.</string>
+    <string name="steps_chart_legend">Słupek: potwierdzone dzienne kroki (krótka kreska to potwierdzone zero); linia: 7-dniowa średnia krocząca. Brak słupka lub linii oznacza brak danych.</string>
+    <string name="steps_observational_note">Kroki są tylko kontekstem obserwacyjnym i nie dowodzą zmian masy ani składu ciała.</string>
+
+    <string name="indicator_bmi_zone_below">&lt;18,5</string>
+    <string name="indicator_bmi_zone_normal">18,5–24,9</string>
+    <string name="indicator_bmi_zone_above">25–29,9</string>
+    <string name="indicator_bmi_zone_high">30 lub więcej</string>
+    <string name="indicator_bmi_status" formatted="true">Kategoria BMI CDC: %1$s</string>
+    <string name="indicator_weight_status" formatted="true">Równoważnik BMI: %1$s</string>
+    <string name="indicator_vfi_status_normal">Zakres producenta: 0–5 norma</string>
+    <string name="indicator_vfi_status_high">Zakres producenta: 5,1–20 wysoki</string>
+    <string name="indicator_gallagher_status" formatted="true">Równoważnik BMI wg Gallaghera: %1$s</string>
+    <string name="indicator_reference_none_short">Brak wiarygodnego zakresu WBS13</string>
+    <string name="metric_info_cd" formatted="true">Informacje o parametrze %1$s</string>
+    <string name="metric_info_title" formatted="true">%1$s — informacje</string>
+    <string name="metric_info_close">Zamknij</string>
+    <string name="metric_info_source_heading">Źródło danych</string>
+    <string name="metric_info_method_heading">Jak obliczono</string>
+    <string name="metric_info_personal_heading">Historia osobista</string>
+    <string name="metric_info_reference_heading">Pasek odniesienia</string>
+    <string name="metric_info_ree_heading">Osobne oszacowanie spoczynkowego wydatku energii</string>
+    <string name="metric_info_limits_heading">Ograniczenia</string>
+    <string name="metric_info_personal_values" formatted="true">Min %1$s · mediana %2$s · maks %3$s · bieżący %4$s</string>
+    <string name="metric_info_marker">Biały znacznik pokazuje bieżący wynik. Granice segmentów odpowiadają progom modelu.</string>
+    <string name="metric_info_bmi_thresholds">Progi dorosłych CDC: poniżej 18,5; 18,5–24,9; 25–29,9 i 30 lub więcej.</string>
+    <string name="metric_info_weight_thresholds" formatted="true">Progi przy tym historycznym wzroście: %1$s (BMI 18,5), %2$s (BMI 25) i %3$s (BMI 30).</string>
+    <string name="metric_info_no_norm">Dla tego parametru nie ustalono wiarygodnego zakresu odniesienia WBS13. Neutralny pasek historii osobistej porównuje tylko wcześniejsze wartości; nie jest strefą zdrowia.</string>
+    <string name="metric_info_weight_method">Masa pochodzi z wagi. Cztery strefy masy przeliczają progi BMI dorosłych CDC 18,5; 25 i 30 na kilogramy przy użyciu wzrostu obowiązującego w chwili tego ważenia: masa = BMI × wzrost². Nie użyto obecnego wzrostu dla wcześniejszego ważenia i nie wyznaczono masy idealnej ani celu.</string>
+    <string name="metric_info_bmi_method">BMI jest obliczane z masy i historycznego wzrostu obowiązującego w chwili tego ważenia. Kolorowy pasek stosuje kategorie przesiewowe BMI dorosłych CDC; to nie jest diagnoza.</string>
+    <string name="metric_info_body_fat_method">Tłuszcz ciała to wartość zgłoszona przez wagę, jeśli była dostępna. Referencja Gallaghera wyraża ten sam model badawczy jako granice równoważne BMI; aplikacja nie przelicza tłuszczu na BMI ani nie zmienia zmierzonego wyniku.</string>
+    <string name="metric_info_fat_mass_method">Masa tłuszczowa to wartość zgłoszona przez wagę. Progi w kilogramach stosują te same procenty Gallaghera do masy z dokładnie tego samego ważenia; nie są niezależną normą masy tłuszczowej.</string>
+    <string name="metric_info_bmr_method">BMR to wartość zgłoszona przez wagę. Gdy dostępne są wiek, płeć, wzrost i masa, aplikacja pokazuje osobno oszacowanie REE Mifflin-St Jeor; nie jest to zakres prawidłowego BMR.</string>
+    <string name="metric_info_vfi_method">Wskaźnik tłuszczu trzewnego to zastrzeżony wynik urządzenia Withings. Aplikacja zachowuje progi producenta i nie przelicza wyniku na kliniczny procent tłuszczu trzewnego.</string>
+    <string name="metric_info_scale_method">Wartość jest pokazana tak, jak zgłosiła ją waga. Aplikacja nie oblicza dla niej zamiennika ani nie tworzy zakresu odniesienia.</string>
+    <string name="metric_info_bmr_limits">Zmierzony lub oszacowany przez urządzenie BMR oraz REE Mifflin-St Jeor to różne wielkości. Żadna z nich nie jest tu przedstawiana jako zakres prawidłowy, a aplikacja nie używa ich do zmiany BMI, tłuszczu ani celów kalorycznych.</string>
+    <string name="metric_source_cdc_name">CDC — kategorie BMI dla dorosłych</string>
+    <string name="metric_source_gallagher_name">Gallagher i wsp., Am J Clin Nutr 2000</string>
+    <string name="metric_source_mifflin_name">Mifflin i wsp., Am J Clin Nutr 1990</string>
+    <string name="metric_source_withings_name">Withings — wskaźnik tłuszczu trzewnego (dokumentacja producenta)</string>
 </resources>

@@ -21,7 +21,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -100,6 +102,8 @@ internal fun TrendsPage(
     selection: ProfileSelection,
     onSelectProfile: (ProfileSelection) -> Unit,
     heightHistory: List<ProfileHeightChange> = emptyList(),
+    stepsState: ActivityStepsUiState,
+    onRefreshSteps: (Int) -> Unit,
 ) {
     val records = remember(measurements, selection) { ProfileSelectionLogic.filter(measurements, selection) }
     val selectedProfile = (selection as? ProfileSelection.Named)?.let { sel -> profiles.firstOrNull { it.name == sel.name } }
@@ -109,6 +113,9 @@ internal fun TrendsPage(
     val available = remember(records, heightAt) { MeasurementAnalysis.availableMetrics(records, heightAt) }
     var metricName by rememberSaveable { mutableStateOf(AnalysisMetric.WEIGHT.name) }
     var rangeName by rememberSaveable { mutableStateOf(AnalysisRange.DAYS_30.name) }
+    var stepsDays by rememberSaveable { mutableIntStateOf(30) }
+    val profileKey = ProfileSelectionLogic.keyOf(selection)
+    LaunchedEffect(profileKey, stepsDays) { onRefreshSteps(stepsDays) }
     val metric = available.firstOrNull { it.name == metricName } ?: available.firstOrNull()
     val range = AnalysisRange.entries.firstOrNull { it.name == rangeName } ?: AnalysisRange.DAYS_30
     // Ticks once a minute so range windows do not freeze at the moment the screen was first composed.
@@ -134,6 +141,12 @@ internal fun TrendsPage(
     ) {
         Text(stringResource(R.string.trends_title), style = MaterialTheme.typography.headlineMedium)
         ProfileSelector(profiles, selection, onSelectProfile)
+        TrendsStepsCard(
+            state = stepsState,
+            days = stepsDays,
+            onDays = { stepsDays = it },
+            onRefresh = { onRefreshSteps(stepsDays) },
+        )
         if (records.isEmpty() || metric == null) {
             BridgeCard(featured = true) {
                 Text(stringResource(R.string.trend_no_data), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -241,14 +254,6 @@ private fun SelectedWeighInCard(
                 if (index > 0) androidx.compose.material3.HorizontalDivider(color = BridgePalette.outline.copy(alpha = 0.35f))
                 SelectedMetricEvidenceRow(row, indicators.getValue(row.metric))
             }
-            if (indicators.values.any { it.personal != null }) {
-                Text(
-                    stringResource(R.string.indicator_personal_note),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            IndicatorLegend(indicators.values.toList())
         }
     }
 }

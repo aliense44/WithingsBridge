@@ -10,9 +10,12 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.coroutines.cancellation.CancellationException
 import pl.local.withingsbridge.BuildConfig
 import pl.local.withingsbridge.R
@@ -41,6 +44,7 @@ import pl.local.withingsbridge.health.ActivityPermissionState
 import pl.local.withingsbridge.health.activityPermissionNotice
 import pl.local.withingsbridge.health.unreadActivityPermissionState
 import pl.local.withingsbridge.health.ActivitySource
+import pl.local.withingsbridge.health.ActivityStepsPolicy
 import pl.local.withingsbridge.health.ActivityRecordType
 import pl.local.withingsbridge.health.ActivityScanDiagnostics
 import pl.local.withingsbridge.health.ActivityScanEnvironment
@@ -135,6 +139,16 @@ class BridgeViewModel private constructor(
     internal val activitySourceLoading = _activitySourceLoading.asStateFlow()
     private val _activitySourceMessage = MutableStateFlow<String?>(null)
     internal val activitySourceMessage = _activitySourceMessage.asStateFlow()
+    private val _todaySteps = MutableStateFlow(ActivityStepsUiState())
+    internal val todaySteps = _todaySteps.asStateFlow()
+    private val _trendSteps = MutableStateFlow(ActivityStepsUiState())
+    internal val trendSteps = _trendSteps.asStateFlow()
+    private var todayStepsJob: Job? = null
+    private var trendStepsJob: Job? = null
+    // One lightweight aggregate discovery per process is enough to recover persisted STEPS mappings after restart.
+    private var stepSourceDiscoveryAttempted = false
+    private var stepDiscoveredSources = emptyList<ActivitySource>()
+    private val stepSourceDiscoveryMutex = Mutex()
 
     private val _status = MutableStateFlow(getApplication<Application>().ls(R.string.status_ready))
     val status = _status.asStateFlow()
@@ -683,6 +697,184 @@ class BridgeViewModel private constructor(
                 diagnostics.add("Health Connect activity: read failed; exception=${e.javaClass.simpleName}.")
             } finally {
                 _activityLoading.value = false
+            }
+        }
+    }
+
+    /** Prefer an explicit Settings scan; otherwise reuse the private STEPS-only discovery without changing Settings. */
+    private fun availableStepSources(): List<ActivitySource> {
+        val configured = _activitySources.value.filter { ActivityRecordType.STEPS in it.recordTypes }
+        return configured.ifEmpty { stepDiscoveredSources.filter { ActivityRecordType.STEPS in it.recordTypes } }
+    }
+
+    /**
+     * Discovers STEPS sources from aggregates when the session has no source metadata yet, so a persisted mapping
+     * remains usable after restart without reading all step records. Failures stay local to this optional context.
+     */
+    private suspend fun ensureStepSourcesDiscovered() = stepSourceDiscoveryMutex.withLock {
+        if (stepSourceDiscoveryAttempted || availableStepSources().isNotEmpty()) return@withLock
+        val scan = healthActivity.discoverSources(setOf(ActivityRecordType.STEPS))
+        val outcome = applyActivityScan(previous = stepDiscoveredSources, scan = scan)
+        stepDiscoveredSources = outcome.sources.filter { ActivityRecordType.STEPS in it.recordTypes }
+        scan.failures.forEach { failure ->
+            ActivityScanDiagnostics.lines(failure).forEach(diagnostics::add)
+        }
+        if (ActivityRecordType.STEPS in scan.successfullyScannedTypes && stepDiscoveredSources.isNotEmpty()) {
+            stepSourceDiscoveryAttempted = true
+        }
+    }
+
+    /**
+     * Reads today's steps for exactly the selected profile's explicit STEPS source, or shows each unassigned source
+     * separately. One aggregate request per source keeps writers isolated; no value is inferred from a name or device.
+     */
+    fun refreshTodaySteps(selectedProfileName: String?) {
+        if (healthActivity.sdkStatus != HealthConnectClient.SDK_AVAILABLE) {
+            _todaySteps.value = ActivityStepsUiState(status = ActivityStepsStatus.UNAVAILABLE)
+            return
+        }
+        todayStepsJob?.cancel()
+        todayStepsJob = viewModelScope.launch {
+            _todaySteps.value = ActivityStepsUiState(status = ActivityStepsStatus.LOADING)
+            try {
+                val permissionState = activityPermissionStateForDiagnostics()
+                _activityPermissionState.value = permissionState
+                if (permissionState.grantedReadFailed) {
+                    _todaySteps.value = ActivityStepsUiState(status = ActivityStepsStatus.PERMISSION_READ_FAILED)
+                    return@launch
+                }
+                if (!permissionState.stepsGranted) {
+                    _todaySteps.value = ActivityStepsUiState(status = ActivityStepsStatus.NO_PERMISSION)
+                    return@launch
+                }
+                ensureStepSourcesDiscovered()
+                val selected = ActivityStepsPolicy.selectSources(
+                    sources = availableStepSources(),
+                    mappings = _activityMappings.value,
+                    profiles = activeProfiles.value,
+                    profileName = selectedProfileName,
+                )
+                if (selected.isEmpty()) {
+                    _todaySteps.value = ActivityStepsUiState(status = ActivityStepsStatus.NO_SOURCE)
+                    return@launch
+                }
+                val nowMillis = System.currentTimeMillis()
+                val zone = java.time.ZoneId.systemDefault()
+                val today = ActivityStepsPolicy.localToday(nowMillis, zone)
+                val startMillis = ActivityStepsPolicy.localDayStartMillis(today, zone)
+                val endMillis = ActivityStepsPolicy.localDayEndMillis(today, zone)
+                val results = selected.map { source ->
+                    try {
+                        ActivityStepSourceState(
+                            source = source,
+                            todaySteps = healthActivity.readStepTotal(source.packageName, startMillis, endMillis),
+                            readAtMillis = nowMillis,
+                        )
+                    } catch (cancellation: CancellationException) {
+                        throw cancellation
+                    } catch (error: Exception) {
+                        diagnostics.add("Health Connect steps: today read failed for one selected source; exception=${error.javaClass.simpleName}.")
+                        ActivityStepSourceState(
+                            source = source,
+                            readFailed = true,
+                            readAtMillis = nowMillis,
+                        )
+                    }
+                }
+                _todaySteps.value = ActivityStepsUiState(
+                    status = if (results.all { it.readFailed }) ActivityStepsStatus.ERROR else ActivityStepsStatus.CONTENT,
+                    sources = results,
+                    readAtMillis = nowMillis,
+                )
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                _todaySteps.value = ActivityStepsUiState(
+                    status = ActivityStepsStatus.ERROR,
+                    message = error.javaClass.simpleName,
+                )
+                diagnostics.add("Health Connect steps: today read failed; exception=${error.javaClass.simpleName}.")
+            }
+        }
+    }
+
+    /** Reads daily totals for the steps chart. The 90-day window keeps the existing history-permission rule. */
+    fun refreshTrendSteps(selectedProfileName: String?, days: Int) {
+        val window = ActivityWindow.fromDays(days.coerceIn(1, 90))
+        if (healthActivity.sdkStatus != HealthConnectClient.SDK_AVAILABLE) {
+            _trendSteps.value = ActivityStepsUiState(status = ActivityStepsStatus.UNAVAILABLE)
+            return
+        }
+        trendStepsJob?.cancel()
+        trendStepsJob = viewModelScope.launch {
+            _trendSteps.value = ActivityStepsUiState(status = ActivityStepsStatus.LOADING)
+            try {
+                val permissionState = activityPermissionStateForDiagnostics()
+                _activityPermissionState.value = permissionState
+                if (permissionState.grantedReadFailed) {
+                    _trendSteps.value = ActivityStepsUiState(status = ActivityStepsStatus.PERMISSION_READ_FAILED)
+                    return@launch
+                }
+                if (!permissionState.stepsGranted) {
+                    _trendSteps.value = ActivityStepsUiState(status = ActivityStepsStatus.NO_PERMISSION)
+                    return@launch
+                }
+                ensureStepSourcesDiscovered()
+                val selected = ActivityStepsPolicy.selectSources(
+                    sources = availableStepSources(),
+                    mappings = _activityMappings.value,
+                    profiles = activeProfiles.value,
+                    profileName = selectedProfileName,
+                )
+                if (selected.isEmpty()) {
+                    _trendSteps.value = ActivityStepsUiState(status = ActivityStepsStatus.NO_SOURCE)
+                    return@launch
+                }
+                if (window.needsHistoryPermission && !permissionState.historyFeatureAvailable) {
+                    _trendSteps.value = ActivityStepsUiState(status = ActivityStepsStatus.HISTORY_UNAVAILABLE)
+                    return@launch
+                }
+                if (window.needsHistoryPermission && !permissionState.historyGranted) {
+                    _trendSteps.value = ActivityStepsUiState(status = ActivityStepsStatus.HISTORY_PERMISSION)
+                    return@launch
+                }
+                val nowMillis = System.currentTimeMillis()
+                val zone = java.time.ZoneId.systemDefault()
+                val today = ActivityStepsPolicy.localToday(nowMillis, zone)
+                val (startDate, endDateExclusive) = ActivityStepsPolicy.lastDaysRange(today, days.coerceIn(1, 90))
+                val results = selected.map { source ->
+                    try {
+                        val read = healthActivity.readStepDays(source.packageName, startDate, endDateExclusive)
+                        ActivityStepSourceState(
+                            source = source,
+                            days = ActivityStepsPolicy.fillDays(read, startDate, endDateExclusive),
+                            readAtMillis = nowMillis,
+                        )
+                    } catch (cancellation: CancellationException) {
+                        throw cancellation
+                    } catch (error: Exception) {
+                        diagnostics.add("Health Connect steps: daily read failed for one selected source; exception=${error.javaClass.simpleName}.")
+                        ActivityStepSourceState(
+                            source = source,
+                            days = ActivityStepsPolicy.fillDays(emptyList(), startDate, endDateExclusive),
+                            readFailed = true,
+                            readAtMillis = nowMillis,
+                        )
+                    }
+                }
+                _trendSteps.value = ActivityStepsUiState(
+                    status = if (results.all { it.readFailed }) ActivityStepsStatus.ERROR else ActivityStepsStatus.CONTENT,
+                    sources = results,
+                    readAtMillis = nowMillis,
+                )
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                _trendSteps.value = ActivityStepsUiState(
+                    status = ActivityStepsStatus.ERROR,
+                    message = error.javaClass.simpleName,
+                )
+                diagnostics.add("Health Connect steps: daily read failed; exception=${error.javaClass.simpleName}.")
             }
         }
     }

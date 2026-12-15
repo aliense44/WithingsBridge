@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +43,8 @@ internal fun TodayPage(
     klStatus: KlStoreStatus,
     lastSyncAtMillis: Long?,
     pendingExport: Int,
+    stepsState: ActivityStepsUiState,
+    onRefreshSteps: () -> Unit,
     onSync: () -> Unit,
     onCancel: () -> Unit,
     onHistory: () -> Unit,
@@ -66,6 +69,9 @@ internal fun TodayPage(
     val busy = syncState.isBusy
     val control = syncButtonState(busy, klStatus)
     val openBodyDescription = stringResource(R.string.today_weight_open_body_cd)
+    val selectionKey = ProfileSelectionLogic.keyOf(selection)
+    // First entry and an explicit profile change refresh once; recomposition alone never performs a Health Connect read.
+    LaunchedEffect(selectionKey) { onRefreshSteps() }
 
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = BridgeSpacing.page, vertical = 8.dp),
@@ -99,6 +105,8 @@ internal fun TodayPage(
         }
 
         SyncSummaryCard(syncState, klStatus, lastSyncAtMillis, control, onSync, onCancel)
+
+        TodayStepsCard(stepsState, onRefreshSteps)
 
         if (latestGroup != null) {
             val tiles = buildList<@Composable (Modifier) -> Unit> {

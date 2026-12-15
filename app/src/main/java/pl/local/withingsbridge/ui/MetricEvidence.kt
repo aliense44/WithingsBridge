@@ -8,6 +8,9 @@ import kotlin.math.abs
 /** The evidence class is shown with every reference indicator so a device scale is never presented as a clinical norm. */
 internal enum class EvidenceClass { CLINICAL, CLINICAL_DERIVED, MANUFACTURER, RESEARCH }
 
+/** Four visual bands shared by BMI, BMI-derived weight and the Gallagher BMI equivalents. */
+internal enum class ResearchBmiZone { BELOW_18_5, FROM_18_5_TO_24_9, FROM_25_TO_29_9, AT_LEAST_30 }
+
 internal data class PersonalHistoryIndicator(
     val minimum: Double,
     val median: Double,
@@ -23,6 +26,8 @@ internal data class ReferenceIndicator(
     val scaleHigh: Double,
     val normalLow: Double?,
     val normalHigh: Double?,
+    /** Upper end of the next BMI-derived band, used only when the four-band model applies. */
+    val highStart: Double? = null,
     val category: ReferenceCategory?,
     val evidenceClass: EvidenceClass,
     /** Research BMI-equivalent marker values; these are not manufacturer or clinical categories. */
@@ -157,6 +162,7 @@ internal object MetricEvidenceLogic {
                 scaleHigh = ReferenceRanges.BMI_SCALE_HIGH,
                 normalLow = ReferenceRanges.BMI_NORMAL_LOW,
                 normalHigh = ReferenceRanges.BMI_NORMAL_HIGH,
+                highStart = ReferenceRanges.BMI_HIGH_START,
                 category = ReferenceRanges.bmiCategory(row.value),
                 evidenceClass = EvidenceClass.CLINICAL,
             ) to null
@@ -166,6 +172,7 @@ internal object MetricEvidenceLogic {
             ?: return null to ReferenceUnavailable.NO_HEIGHT
         val normalLow = ReferenceRanges.BMI_NORMAL_LOW * heightMeters * heightMeters
         val normalHigh = ReferenceRanges.BMI_NORMAL_HIGH * heightMeters * heightMeters
+        val highStart = ReferenceRanges.BMI_HIGH_START * heightMeters * heightMeters
         val scaleLow = ReferenceRanges.BMI_SCALE_LOW * heightMeters * heightMeters
         val scaleHigh = ReferenceRanges.BMI_SCALE_HIGH * heightMeters * heightMeters
         return ReferenceIndicator(
@@ -175,7 +182,8 @@ internal object MetricEvidenceLogic {
             scaleHigh = scaleHigh,
             normalLow = normalLow,
             normalHigh = normalHigh,
-            category = null,
+            highStart = highStart,
+            category = ReferenceRanges.bmiCategory(row.value / (heightMeters * heightMeters)),
             evidenceClass = EvidenceClass.CLINICAL_DERIVED,
         ) to null
     }
@@ -249,6 +257,19 @@ internal object MetricEvidenceLogic {
             ageYears = age,
         ) ?: return null
         return PredictiveIndicator(predicted)
+    }
+
+    /** Exact boundary values enter the next band, matching the CDC and Gallagher table semantics. */
+    fun researchBmiZone(value: Double, markers: List<Double>): ResearchBmiZone? {
+        if (!value.isFinite() || markers.size != 3) return null
+        val thresholds = markers.map { it }
+        if (thresholds.any { !it.isFinite() } || thresholds.zipWithNext().any { (a, b) -> a >= b }) return null
+        return when {
+            value < thresholds[0] -> ResearchBmiZone.BELOW_18_5
+            value < thresholds[1] -> ResearchBmiZone.FROM_18_5_TO_24_9
+            value < thresholds[2] -> ResearchBmiZone.FROM_25_TO_29_9
+            else -> ResearchBmiZone.AT_LEAST_30
+        }
     }
 
     fun fraction(value: Double, minimum: Double, maximum: Double): Float {
