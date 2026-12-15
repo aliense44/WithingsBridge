@@ -34,7 +34,7 @@ The WPP commands, challenge digest, characteristics and measurement parser are r
 
 ## Persistence
 
-Room database `withings_bridge.db` is at schema version 8 in 2.3.1, with the existing additive 7→8 migration for optional local demographics. Earlier migrations are kept and schema export is enabled (`app/schemas`). No 8→9 migration was added and no destructive migration or database deletion is configured. The optional activity source mappings live in app-private SharedPreferences, so they do not alter Room or measurement/export rows. Local setup completion and BLE preferences are also stored separately. KL is encrypted in SharedPreferences and the AES key is held by Android Keystore; it is not stored in Room.
+Room database `withings_bridge.db` is at schema version 8 in 2.3.2, with the existing additive 7→8 migration for optional local demographics. Earlier migrations are kept and schema export is enabled (`app/schemas`). No 8→9 migration was added and no destructive migration or database deletion is configured. The optional activity source mappings live in app-private SharedPreferences, so they do not alter Room or measurement/export rows. Local setup completion and BLE preferences are also stored separately. KL is encrypted in SharedPreferences and the AES key is held by Android Keystore; it is not stored in Room.
 
 ## Reference models and profile completion
 

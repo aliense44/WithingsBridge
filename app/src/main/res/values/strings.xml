@@ -59,6 +59,7 @@
     <string name="body_title">Body composition</string>
     <string name="body_caption">Whole-body measurement. This scale does not measure body segments such as arms, legs or torso.</string>
     <string name="body_silhouette_cd">Illustrative body outline. It carries no segment data.</string>
+    <string name="body_trend_title">Body composition trend</string>
     <string name="body_no_data">No body-composition values received for this profile.</string>
     <string name="body_selector_cd">Choose the whole-body value to display</string>
     <string name="body_bmi_note">BMI is calculated from the profile height, not measured by the scale.</string>
@@ -625,8 +626,11 @@
     <string name="indicator_no_reliable">No reliable indicator is available for this value.</string>
 
     <string name="prof_demographics_optional">Complete profile for personalised references: date of birth is needed for age-aware models, biological sex for sex-dependent models, and height is reused from dated history. These values stay on this device and are never exported or backed up.</string>
+    <string name="prof_dob_placeholder">Select a date</string>
+    <string name="prof_dob_clear">Clear date</string>
+    <string name="prof_dob_invalid">This stored date is not a valid past date. Select a date to replace it.</string>
     <string name="prof_dob_label">Date of birth (optional)</string>
-    <string name="prof_dob_hint">YYYY-MM-DD; used for age at each historical weigh-in.</string>
+    <string name="prof_dob_hint">dd.MM.yyyy; used for age at each historical weigh-in.</string>
     <string name="prof_sex_label">Biological sex (optional)</string>
     <string name="prof_sex_female">Female</string>
     <string name="prof_sex_male">Male</string>

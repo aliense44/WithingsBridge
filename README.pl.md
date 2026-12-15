@@ -9,7 +9,7 @@ Niezależny projekt open source do lokalnej synchronizacji zgodnych wag Withings
 
 Withings Bridge odczytuje zapisane pomiary przez Bluetooth Low Energy, przechowuje historię lokalnie i może eksportować zatwierdzone przez użytkownika rekordy do Health Connect. Synchronizacja nie używa chmury Withings.
 
-**Aktualna wersja:** 2.3.1 (versionCode 15).
+**Aktualna wersja:** 2.3.2 (versionCode 16).
 
 > To niezależny projekt, nieoficjalny produkt Withings; firma go nie sponsoruje, nie zatwierdza ani nie wspiera. Nazwa „Withings” służy wyłącznie do wskazania zgodnego sprzętu. Logo aplikacji należy do Withings Bridge.
 
@@ -30,6 +30,19 @@ Docelowy sprzęt to Withings Body Smart (WBS13) i telefon klasy Samsung Galaxy S
 Zgodność zależy od oprogramowania wagi, stosu Bluetooth Androida, stanu parowania i dostępności lokalnego sekretu powiązania (KL). Jeśli testujesz inną konfigurację, zgłoś issue ze zredagowaną diagnostyką. Nigdy nie dołączaj prawdziwego KL, danych logowania, bazy ani surowych zapisów pomiarów.
 
 WBS13 mierzy wyłącznie całe ciało. Nie dostarcza danych segmentalnych dla rąk, nóg i tułowia, a aplikacja ich nie pokazuje ani nie sugeruje.
+
+## Wersja 2.3.2
+
+Wersja 2.3.2 (versionCode 16) przeprojektowuje zakładkę Ciało z użyciem dostarczonych holograficznych sylwetek, upraszcza prezentację kroków w zakładce Dziś i zastępuje ręczne wpisywanie daty urodzenia kalendarzem Androida. Identyfikator pakietu i konfiguracja podpisywania pozostają bez zmian. Schemat Room pozostaje w wersji 8; nie dodano migracji ani nie zmieniono zapisanych danych.
+
+- Zakładka Ciało używa dostarczonych przezroczystych ilustracji mężczyzny i kobiety w kompozycji ciemnogranatowej z akcentami cyjanu i turkusu. Sylwetka jest wybierana wyłącznie na podstawie jawnie zapisanej płci biologicznej wybranego profilu: jawna wartość Mężczyzna pokazuje sylwetkę męską, jawna wartość Kobieta pokazuje sylwetkę kobiecą, a brak wartości, wartość nieznana, nieokreślona lub wybór Nieprzypisane nie pokazuje sylwetki ani nie rezerwuje pustego miejsca na ilustrację. Aplikacja nigdy nie wnioskuje płci z nazwy profilu, pomiarów, języka ani wyglądu konta, a zmiana wybranego profilu natychmiast aktualizuje ilustrację.
+- Ekran Ciało pokazuje wyłącznie wartości całego ciała, które już istnieją dla wybranego profilu i wybranego ważenia. Nie dodaje regionalnych procentów dla rąk, tułowia ani nóg, nie wymyśla pomiarów segmentalnych ani nie tworzy wieku metabolicznego lub innych niedostępnych wartości. Sylwetki są ilustracjami, a nie czujnikami, a dotychczasowe ograniczenie WBS13 do całego ciała pozostaje wyraźnie opisane.
+- Karta kroków w zakładce Dziś nadal korzysta z kontekstu kroków Health Connect i zachowuje każde zmapowane lub nieprzypisane źródło osobno; wartości nie są sumowane, gdy źródła mogą się nakładać. To wydanie usuwa nazwy aplikacji i urządzeń tylko z karty Dziś. Brak danych, błędy i potwierdzone zero kroków pozostają rozróżnialne, filtrowanie profilu jest bez zmian, a szczegóły źródeł pozostają dostępne w Ustawieniach.
+- Historyczne wykresy aktywności w Trendach zachowują dotychczasowe zakresy 7/30/90 dni i 7-dniową średnią kroczącą. Istniejące `AggregateRequest`, `StepsRecord.COUNT_TOTAL`, `DataOrigin`, mapowania źródeł na profile, uprawnienia STEPS, obsługa lokalnego dnia i odczyty historyczne pozostają bez zmian. Kroki pochodzą z danych Health Connect bez własnej korekty ani wymyślonego algorytmu liczenia.
+- Pole daty urodzenia w profilu jest teraz polem tylko do odczytu, które otwiera standardowy `DatePickerDialog` Androida; nie zachowuje się już jak zwykłe pole tekstowe. Przy edycji bieżąca wartość jest wstępnie wybrana, przyszłe daty są zablokowane, anulowanie pozostawia poprzednią wartość, a opcjonalną datę można wyczyścić. Data jest wyświetlana jako `dd.MM.yyyy` zarówno po polsku, jak i po angielsku. Rok, miesiąc i dzień zwrócone przez kalendarz są zamieniane bezpośrednio na datę lokalną, więc konwersja UTC/lokalny czas nie przesuwa wybranego dnia.
+- Wewnętrzne daty pozostają zapisami ISO i wartościami Room, a istniejące formaty API nie zmieniają się. Kalendarz zmienia tylko prezentację i sposób wprowadzania; nie dodano migracji Room ani nie przepisano zapisanych dat.
+- Dotychczasowe wizualizacje referencyjne i okna informacyjne w Trendach pozostają bez zmian: zakresy BMI, masy pochodzącej z BMI i równoważników BMI Gallagher zachowują opisane kolory, wyjaśnienia, pochodzenie danych i ograniczenia. Ostrzeżenia o charakterze badawczym oraz informacja, że zakresy nie są zwalidowane dla BIA WBS13, pozostają zachowane.
+- Ogólny styl wizualny nadal korzysta ze wspólnych tokenów projektu i komponentów Compose. Zakładka Ciało wprowadza nową kompozycję; pozostałe zakładki używają wspólnych powierzchni, obramowań, typografii i stylu nawigacji bez pełnego przeprojektowania. Przypięty nagłówek, dolna nawigacja, insety, przewijanie i dostępne obszary dotyku pozostają zachowane.
 
 ## Wersja 2.3.1
 
@@ -66,7 +79,7 @@ Wersja 2.3.0 (versionCode 14) dodaje czytelniejszą prezentację pomiarów, usta
 | Zakładka | Zastosowanie |
 | --- | --- |
 | Dziś | Ostatnia masa ciała ze zmianą względem poprzedniego pomiaru, ostatnia udana synchronizacja i krótki trend. Dotknięcie karty masy ciała otwiera zakładkę Ciało dla tego samego profilu i nie uruchamia synchronizacji. |
-| Ciało | Wartości całego ciała (masa, tłuszcz, masa beztłuszczowa, woda, kości) dla wybranego profilu oraz sylwetka bez danych segmentalnych. |
+| Ciało | Wartości składu całego ciała dla wybranego profilu oraz dostarczona holograficzna sylwetka tylko wtedy, gdy profil ma jawnie zapisaną płeć biologiczną mężczyzny lub kobiety; ilustracja nie zawiera danych segmentalnych. |
 | Historia | Wszystkie zapisane pomiary od najnowszych, z filtrami i ekranem szczegółów, na którym można usunąć pojedynczy odczyt po potwierdzeniu. |
 | Trendy | Interaktywne wartości w czasie dla wybranego profilu i wskaźnika, z zoomem, przesuwaniem, wyborem punktu i pełnymi szczegółami ważenia. |
 | Waga | Model i status, „Synchronizuj teraz” z postępem, automatyczna synchronizacja, skróty do Health Connect i profili, pomoc przy parowaniu i diagnostyka. |

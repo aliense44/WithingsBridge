@@ -482,7 +482,7 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                                 onTrends = { tabName = Tab.TRENDS.name },
                                 onOpenBody = { tabName = Tab.BODY.name; openGroupKey = null },
                             )
-                            Tab.BODY -> BodyPage(measurements, orderedProfiles, selection, onSelectProfile, heightHistory)
+                            Tab.BODY -> BodyPage(measurements, orderedProfiles, selection, onSelectProfile, heightHistory, onOpenTrends = { tabName = Tab.TRENDS.name })
                             Tab.HISTORY -> {
                                 val groups = remember(measurements) { MeasurementHistoryGrouper.group(measurements) }
                                 val openGroup = HistoryLogic.find(groups, openGroupKey)
@@ -619,13 +619,10 @@ internal fun WppProfileMappingCard(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    OutlinedTextField(
+                    ProfileDateOfBirthField(
                         value = editedDatesOfBirth[profile.name].orEmpty(),
-                        onValueChange = { editedDatesOfBirth = editedDatesOfBirth + (profile.name to it.take(10)) },
-                        label = { Text(stringResource(R.string.prof_dob_label)) },
-                        supportingText = { Text(stringResource(R.string.prof_dob_hint)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
+                        onValueChange = { editedDatesOfBirth = editedDatesOfBirth + (profile.name to it) },
+                        onClear = { editedDatesOfBirth = editedDatesOfBirth + (profile.name to "") },
                     )
                     Text(stringResource(R.string.prof_sex_label), style = MaterialTheme.typography.bodySmall)
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

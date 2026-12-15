@@ -61,7 +61,7 @@ private fun stepDayStats(days: List<ActivityStepDay>): ActivityStepStats = Activ
 @Composable
 private fun StepSourceTodayRow(state: ActivityStepSourceState) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(state.source.label, style = MaterialTheme.typography.titleSmall)
+        // Today intentionally omits source package/device labels; values remain separate per source.
         Text(
             when {
                 state.readFailed -> stringResource(R.string.steps_source_error)

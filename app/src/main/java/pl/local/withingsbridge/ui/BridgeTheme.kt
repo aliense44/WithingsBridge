@@ -286,7 +286,7 @@ internal fun SecondaryButton(label: String, onClick: () -> Unit, modifier: Modif
     }
 }
 
-internal enum class BridgeIconKind { HOME, HISTORY, ANALYSIS, PROFILE, MORE, SETTINGS, BODY, SCALE, TRASH }
+internal enum class BridgeIconKind { HOME, HISTORY, ANALYSIS, PROFILE, MORE, SETTINGS, BODY, SCALE, TRASH, CALENDAR }
 
 @Composable
 internal fun BridgeIcon(kind: BridgeIconKind, modifier: Modifier = Modifier, tint: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
@@ -349,6 +349,12 @@ internal fun BridgeIcon(kind: BridgeIconKind, modifier: Modifier = Modifier, tin
                     val y = .5f + kotlin.math.sin(a).toFloat() * .40f
                     drawLine(tint, Offset(size.width * x, size.height * y), Offset(size.width * (.5f + kotlin.math.cos(a).toFloat() * .32f), size.height * (.5f + kotlin.math.sin(a).toFloat() * .32f)), stroke.width, cap = StrokeCap.Round)
                 }
+            }
+            BridgeIconKind.CALENDAR -> {
+                drawRoundRect(tint, Offset(size.width * .16f, size.height * .20f), androidx.compose.ui.geometry.Size(size.width * .68f, size.height * .64f), androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()), style = stroke)
+                line(.16f to .38f, .84f to .38f)
+                line(.32f to .12f, .32f to .28f); line(.68f to .12f, .68f to .28f)
+                listOf(.34f to .54f, .52f to .54f, .34f to .70f, .52f to .70f).forEach { drawCircle(tint, size.minDimension * .035f, Offset(size.width * it.first, size.height * it.second)) }
             }
         }
     }

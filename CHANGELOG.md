@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.3.2
+
+- Version 2.3.2 (versionCode 16). Package id, namespace and signing configuration are unchanged. Room schema remains 8; no migration or destructive fallback was added, and stored dates/API formats were not changed.
+- Redesigned Body with the supplied transparent male and female holographic illustrations and a dark navy/cyan/teal composition. The illustration is selected solely from the selected profile's explicitly stored biological sex; missing, unknown or Unassigned sex shows no silhouette and does not reserve an empty figure area. No sex is inferred from a name, measurement, language or account appearance.
+- Body continues to show only real whole-body values from the selected profile and weigh-in. It does not add regional arm/trunk/leg percentages, invent segmental measurements or fabricate unavailable metabolic age or other values. Existing calculations, provenance, history and trend navigation are preserved.
+- Today's step card now omits application and device names. Per-source values remain separate and are never summed when sources may overlap; missing data, errors and confirmed zero steps stay distinguishable, and profile filtering remains unchanged. Source details remain available in Settings. Health Connect aggregation, `DataOrigin` filtering, mappings, permissions, local-day handling and historical reads are unchanged.
+- Added tests for explicit male/female silhouette selection, missing/unknown/Unassigned no-selection, profile switching and name-independent selection, plus date picker conversion, European date formatting and the release version/code.
+- Replaced the profile date-of-birth free-text field with a read-only field backed by the standard Android `DatePickerDialog`. Values display as `dd.MM.yyyy` in both languages, current dates are preselected, future dates are disabled, cancel preserves the previous value and optional dates can be cleared. Picker year/month/day fields are converted directly into a local date, avoiding UTC timezone shifts; internal ISO storage is unchanged.
+- Updated English/Polish resources, README files, architecture/reference documentation and this changelog. Existing 2.3.1 and 2.3.0 history remains intact.
+- Verification for this change: Android Gradle unit tests and builds were not executed because the available environment has no JDK, Gradle or Android SDK; no physical-device test was performed for 2.3.2. The added tests were not run here.
+
 ## 2.3.1
 
 - Version 2.3.1 (versionCode 15) refinement on the unreleased branch. Version name/code, application id, package and signing configuration are unchanged. Room schema remains 8 with the existing additive 7→8 migration; no 8→9 migration and no destructive fallback were added.

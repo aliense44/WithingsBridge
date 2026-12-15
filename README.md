@@ -9,7 +9,7 @@ Independent open-source project for local synchronization of compatible Withings
 
 Withings Bridge reads stored measurements over Bluetooth Low Energy, keeps the history on the phone and can export user-approved records to Health Connect. It does not use a Withings cloud account for synchronization.
 
-**Current version:** 2.3.1 (versionCode 15).
+**Current version:** 2.3.2 (versionCode 16).
 
 > This is an independent project. It is not an official Withings product and is not sponsored, endorsed or supported by Withings. “Withings” is used only to identify compatible hardware. The included app logo is the Withings Bridge logo, not a Withings logo.
 
@@ -35,6 +35,19 @@ The target hardware is the Withings Body Smart (WBS13) and a Samsung Galaxy S23 
 Compatibility depends on the scale firmware, Android Bluetooth stack, pairing state and availability of its local association secret (KL). Open an issue with redacted diagnostics if a different setup is tested. Never attach a real KL, account credential, database or raw measurement capture.
 
 The WBS13 measures the whole body only. It provides no segmental data for arms, legs or trunk, and the app neither shows nor implies any.
+
+## Version 2.3.2
+
+Version 2.3.2 (versionCode 16) redesigns the Body tab with the supplied holographic silhouettes, simplifies the Today step presentation and replaces manual date-of-birth entry with the Android date picker. Package id and signing configuration are unchanged. The Room schema remains 8; no migration or stored-data change was made.
+
+- Body uses the supplied male and female transparent illustrations in a dark navy, cyan and teal composition. The silhouette is chosen only from the selected profile's explicitly stored biological sex: explicit Male shows the male asset, explicit Female shows the female asset, and missing, unknown, unspecified or Unassigned selection shows no silhouette without reserving an empty figure area. The app never infers sex from a profile name, measurements, language or account appearance, and changing the selected profile updates the illustration immediately.
+- The Body screen shows only whole-body values that already exist for the selected profile and selected weigh-in. It does not add regional arm, trunk or leg percentages, invent segmental measurements or fabricate metabolic age or other unavailable values. The silhouettes are visual illustrations, not sensors, and the existing WBS13 whole-body limitation remains explicit.
+- Today's step card continues to use Health Connect step context and keeps every mapped or unassigned source separate; values are never added together when sources may overlap. This release removes application and device names from the Today card only. Missing data, errors and confirmed zero steps remain distinguishable, profile filtering is unchanged, and source details remain available in Settings.
+- Historical activity charts in Trends retain the existing 7/30/90-day ranges and 7-day moving average. The existing `AggregateRequest`, `StepsRecord.COUNT_TOTAL`, `DataOrigin`, source-to-profile mappings, STEPS permissions, local-day handling and historical reads are unchanged. Steps use Health Connect-provided data without a custom correction or invented step-count algorithm.
+- The profile date-of-birth field is now a read-only calendar field that opens the standard Android `DatePickerDialog`; it no longer behaves like free text. The current value is preselected when editing, future dates are disabled, cancel leaves the previous value, and the optional value can be cleared. The date is displayed as `dd.MM.yyyy` in both English and Polish. The picker's returned year/month/day are converted directly into a local date, so no UTC/local conversion shifts the selected calendar day.
+- Internal dates remain ISO strings/Room values and existing API formats are unchanged. The date picker changes presentation and input only; no Room migration or stored-date rewrite was added.
+- Existing Trends reference visualizations and information dialogs remain unchanged: BMI, BMI-derived weight and Gallagher BMI-equivalent bands keep their documented colours, explanations, provenance and limitations. The existing research-derived warnings and the statement that these ranges are not validated for WBS13 BIA remain in place.
+- General visual styling continues to use the existing shared design tokens and reusable Compose components. The Body tab establishes the new composition; other tabs reuse common surfaces, borders, typography and navigation styling without being completely redesigned. The pinned header, bottom navigation, insets, scrolling and accessible touch targets are preserved.
 
 ## Version 2.3.1
 
@@ -71,7 +84,7 @@ Version 2.3.0 (versionCode 14) adds clearer measurement presentation, profile di
 | Tab | Purpose |
 | --- | --- |
 | Today | Latest body weight with the change since the previous measurement, last successful sync and a recent trend. Tapping the body-weight card opens Body for the same profile and does not start a sync. |
-| Body | Whole-body weight, fat, lean mass, water and bone values for the selected profile, with a body outline that carries no segment data. |
+| Body | Whole-body composition values for the selected profile, with a supplied holographic silhouette only when that profile stores explicit male or female biological sex; the illustration carries no segment data. |
 | History | Every stored measurement, newest first, with filters and a detail screen where a single reading can be deleted after confirmation. |
 | Trends | Interactive values over time for the selected profile and metric, with zoom, pan, point selection and full weigh-in details. |
 | Scale | Model and status, "Sync now" with sync progress, automatic sync, Health Connect and profile shortcuts, pairing help and diagnostics. |

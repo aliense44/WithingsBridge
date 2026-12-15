@@ -12,7 +12,7 @@ Withings Bridge shows a reference indicator only where the displayed model is ex
 
 ## Reference indicator
 
-The reference side in 2.3.1 is metric-specific and deliberately conservative:
+The current reference side is metric-specific and deliberately conservative:
 
 | Metric | Displayed reference | Evidence class | Required local data and limits |
 | --- | --- | --- | --- |

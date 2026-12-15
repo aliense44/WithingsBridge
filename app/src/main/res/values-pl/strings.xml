@@ -59,6 +59,7 @@
     <string name="body_title">Skład ciała</string>
     <string name="body_caption">Pomiar całego ciała. Ta waga nie mierzy segmentów ciała, takich jak ręce, nogi czy tułów.</string>
     <string name="body_silhouette_cd">Ilustracyjna sylwetka. Nie zawiera danych segmentalnych.</string>
+    <string name="body_trend_title">Trend składu ciała</string>
     <string name="body_no_data">Brak wartości składu ciała dla tego profilu.</string>
     <string name="body_selector_cd">Wybierz wartość całego ciała do wyświetlenia</string>
     <string name="body_bmi_note">BMI jest obliczane z wzrostu profilu, nie mierzone przez wagę.</string>
@@ -625,8 +626,11 @@
     <string name="indicator_no_reliable">Brak wiarygodnego wskaźnika dla tej wartości.</string>
 
     <string name="prof_demographics_optional">Uzupełnij profil, aby włączyć personalizowane referencje: data urodzenia jest potrzebna modelom zależnym od wieku, płeć biologiczna modelom zależnym od płci, a wzrost jest używany z datowanej historii. Dane pozostają na tym urządzeniu i nie są eksportowane ani objęte kopią zapasową.</string>
+    <string name="prof_dob_placeholder">Wybierz datę</string>
+    <string name="prof_dob_clear">Wyczyść datę</string>
+    <string name="prof_dob_invalid">Zapisana data nie jest prawidłową minioną datą. Wybierz datę, aby ją zastąpić.</string>
     <string name="prof_dob_label">Data urodzenia (opcjonalnie)</string>
-    <string name="prof_dob_hint">RRRR-MM-DD; służy do wieku w chwili każdego historycznego ważenia.</string>
+    <string name="prof_dob_hint">dd.MM.yyyy; służy do wieku w chwili każdego historycznego ważenia.</string>
     <string name="prof_sex_label">Płeć biologiczna (opcjonalnie)</string>
     <string name="prof_sex_female">Kobieta</string>
     <string name="prof_sex_male">Mężczyzna</string>
