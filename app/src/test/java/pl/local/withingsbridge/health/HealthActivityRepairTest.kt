@@ -64,7 +64,7 @@ class HealthActivityRepairTest {
     @Test
     fun uExtensionLookupUsesUpsideDownCakeIdentifierNotRunningApi() {
         var requestedExtension: Int? = null
-        val uExtension = PlatformDeviceSourceGuard.queryUExtensionLevel { extension ->
+        val uExtension = PlatformDeviceSourceGuard.queryUExtensionLevel(lookup = { extension ->
             requestedExtension = extension
             when (extension) {
                 34 -> 22
@@ -72,7 +72,7 @@ class HealthActivityRepairTest {
                 36 -> 1
                 else -> null
             }
-        }
+        })
         assertEquals(34, requestedExtension)
         assertEquals(22, uExtension)
         assertTrue(PlatformDeviceSourceGuard.supports(PlatformDeviceSourceMethod.CURRENT_DEVICE, 35, uExtension))
@@ -81,14 +81,14 @@ class HealthActivityRepairTest {
 
     @Test
     fun unrelatedVOrBExtensionDoesNotSatisfyUExtensionThreshold() {
-        val uExtension = PlatformDeviceSourceGuard.queryUExtensionLevel { extension ->
+        val uExtension = PlatformDeviceSourceGuard.queryUExtensionLevel(lookup = { extension ->
             when (extension) {
                 34 -> 21
                 35 -> 22
                 36 -> 22
                 else -> null
             }
-        }
+        })
         assertEquals(21, uExtension)
         assertFalse(PlatformDeviceSourceGuard.supports(PlatformDeviceSourceMethod.CURRENT_DEVICE, 35, uExtension))
         assertFalse(PlatformDeviceSourceGuard.supports(PlatformDeviceSourceMethod.ALL_DEVICES, 36, uExtension))
@@ -96,11 +96,11 @@ class HealthActivityRepairTest {
 
     @Test
     fun unavailableUExtensionLookupFallsBackOnApi34To36() {
-        val unavailable = PlatformDeviceSourceGuard.queryUExtensionLevel {
+        val unavailable = PlatformDeviceSourceGuard.queryUExtensionLevel(lookup = {
             throw IllegalStateException("SdkExtensions unavailable")
-        }
+        })
         assertNull(unavailable)
-        assertNull(PlatformDeviceSourceGuard.queryUExtensionLevel { null })
+        assertNull(PlatformDeviceSourceGuard.queryUExtensionLevel(lookup = { null }))
         for (apiLevel in 34..36) {
             assertFalse(PlatformDeviceSourceGuard.supports(PlatformDeviceSourceMethod.CURRENT_DEVICE, apiLevel, unavailable))
             assertFalse(PlatformDeviceSourceGuard.supports(PlatformDeviceSourceMethod.ALL_DEVICES, apiLevel, unavailable))
