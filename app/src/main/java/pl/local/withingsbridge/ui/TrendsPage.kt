@@ -224,7 +224,8 @@ private fun SelectedWeighInCard(
         if (rows.isEmpty()) {
             Text(stringResource(R.string.detail_no_values), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
-            val indicators = remember(rows, priorRows, profile, group.measuredAtMillis, selectedHeightCm) {
+            val selectedWeightKg = rows.firstOrNull { it.metric == DetailMetric.WEIGHT }?.value
+            val indicators = remember(rows, priorRows, profile, group.measuredAtMillis, selectedHeightCm, selectedWeightKg) {
                 rows.associate { row ->
                     row.metric to MetricEvidenceLogic.forRow(
                         row = row,
@@ -232,6 +233,7 @@ private fun SelectedWeighInCard(
                         profile = profile,
                         measuredAtMillis = group.measuredAtMillis,
                         heightCm = selectedHeightCm,
+                        selectedWeightKg = selectedWeightKg,
                     )
                 }
             }

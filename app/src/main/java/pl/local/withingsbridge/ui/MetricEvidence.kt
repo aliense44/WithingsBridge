@@ -6,7 +6,7 @@ import pl.local.withingsbridge.data.ProfileDemographics
 import kotlin.math.abs
 
 /** The evidence class is shown with every reference indicator so a device scale is never presented as a clinical norm. */
-internal enum class EvidenceClass { CLINICAL, CLINICAL_DERIVED, MANUFACTURER }
+internal enum class EvidenceClass { CLINICAL, CLINICAL_DERIVED, MANUFACTURER, RESEARCH }
 
 internal data class PersonalHistoryIndicator(
     val minimum: Double,
@@ -25,16 +25,31 @@ internal data class ReferenceIndicator(
     val normalHigh: Double?,
     val category: ReferenceCategory?,
     val evidenceClass: EvidenceClass,
+    /** Research BMI-equivalent marker values; these are not manufacturer or clinical categories. */
+    val researchMarkers: List<Double> = emptyList(),
 )
 
+internal data class PredictiveIndicator(val predictedReeKcal: Double)
+
 internal enum class PersonalUnavailable { NO_PROFILE, INSUFFICIENT_HISTORY, INVALID_VALUE }
-internal enum class ReferenceUnavailable { NO_PROFILE, NO_DATE_OF_BIRTH, UNDER_TWENTY, NO_HEIGHT, NO_REFERENCE, INVALID_VALUE }
+internal enum class ReferenceUnavailable {
+    NO_PROFILE,
+    NO_DATE_OF_BIRTH,
+    NO_SEX,
+    UNDER_TWENTY,
+    OVER_SEVENTY_NINE,
+    NO_HEIGHT,
+    NO_WEIGHT,
+    NO_REFERENCE,
+    INVALID_VALUE,
+}
 
 internal data class DualMetricIndicators(
     val personal: PersonalHistoryIndicator?,
     val personalUnavailable: PersonalUnavailable?,
     val reference: ReferenceIndicator?,
     val referenceUnavailable: ReferenceUnavailable?,
+    val predictive: PredictiveIndicator? = null,
 )
 
 /**
@@ -62,14 +77,16 @@ internal object MetricEvidenceLogic {
         profile: LocalProfile?,
         measuredAtMillis: Long,
         heightCm: Int?,
+        selectedWeightKg: Double? = null,
     ): DualMetricIndicators {
         val personal = if (!row.value.isFinite()) null else personal(row, priorRows, profile != null)
-        val reference = reference(row, profile, measuredAtMillis, heightCm)
+        val reference = reference(row, profile, measuredAtMillis, heightCm, selectedWeightKg)
         return DualMetricIndicators(
             personal = personal?.first,
             personalUnavailable = personal?.second,
             reference = reference.first,
             referenceUnavailable = reference.second,
+            predictive = predictive(row, profile, measuredAtMillis, heightCm, selectedWeightKg),
         )
     }
 
@@ -104,8 +121,12 @@ internal object MetricEvidenceLogic {
         profile: LocalProfile?,
         measuredAtMillis: Long,
         heightCm: Int?,
+        selectedWeightKg: Double?,
     ): Pair<ReferenceIndicator?, ReferenceUnavailable?> {
         if (!row.value.isFinite()) return null to ReferenceUnavailable.INVALID_VALUE
+        if (row.metric == DetailMetric.BODY_FAT || row.metric == DetailMetric.FAT_MASS) {
+            return bodyFatReference(row, profile, measuredAtMillis, selectedWeightKg)
+        }
         if (row.metric == DetailMetric.VISCERAL_FAT) {
             val value = row.value
             if (value !in 0.0..20.0) return null to ReferenceUnavailable.NO_REFERENCE
@@ -157,6 +178,77 @@ internal object MetricEvidenceLogic {
             category = null,
             evidenceClass = EvidenceClass.CLINICAL_DERIVED,
         ) to null
+    }
+
+    /**
+     * Gallagher is a provisional, population-specific research comparison. It is never labelled as
+     * a WBS13 clinical normal range, and no ethnicity is inferred from locale or profile data.
+     */
+    private fun bodyFatReference(
+        row: DetailRow,
+        profile: LocalProfile?,
+        measuredAtMillis: Long,
+        selectedWeightKg: Double?,
+    ): Pair<ReferenceIndicator?, ReferenceUnavailable?> {
+        if (profile == null) return null to ReferenceUnavailable.NO_PROFILE
+        val demographics = ProfileDemographics.from(profile)
+        if (demographics.dateOfBirth == null) return null to ReferenceUnavailable.NO_DATE_OF_BIRTH
+        val age = ProfileAge.completedYearsAt(demographics.dateOfBirth, measuredAtMillis)
+        if (age == null || age < 20) return null to ReferenceUnavailable.UNDER_TWENTY
+        if (age > 79) return null to ReferenceUnavailable.OVER_SEVENTY_NINE
+        if (demographics.biologicalSex == null) return null to ReferenceUnavailable.NO_SEX
+        val thresholds = ReferenceModels.gallagher(demographics.biologicalSex, age)
+            ?: return null to ReferenceUnavailable.NO_REFERENCE
+        val markerValues = listOf(thresholds.bmi18_5, thresholds.bmi25, thresholds.bmi30)
+        if (row.metric == DetailMetric.BODY_FAT) {
+            val scaleHigh = maxOf(50.0, markerValues.max() + 10.0)
+            return ReferenceIndicator(
+                metric = row.metric,
+                value = row.value,
+                scaleLow = 0.0,
+                scaleHigh = scaleHigh,
+                normalLow = null,
+                normalHigh = null,
+                category = null,
+                evidenceClass = EvidenceClass.RESEARCH,
+                researchMarkers = markerValues,
+            ) to null
+        }
+        if (selectedWeightKg == null || !selectedWeightKg.isFinite() || selectedWeightKg <= 0.0) {
+            return null to ReferenceUnavailable.NO_WEIGHT
+        }
+        val massMarkers = markerValues.map { percent -> selectedWeightKg * percent / 100.0 }
+        val scaleHigh = maxOf(massMarkers.max() * 1.25, row.value * 1.1, 1.0)
+        return ReferenceIndicator(
+            metric = row.metric,
+            value = row.value,
+            scaleLow = 0.0,
+            scaleHigh = scaleHigh,
+            normalLow = null,
+            normalHigh = null,
+            category = null,
+            evidenceClass = EvidenceClass.RESEARCH,
+            researchMarkers = massMarkers,
+        ) to null
+    }
+
+    private fun predictive(
+        row: DetailRow,
+        profile: LocalProfile?,
+        measuredAtMillis: Long,
+        heightCm: Int?,
+        selectedWeightKg: Double?,
+    ): PredictiveIndicator? {
+        if (row.metric != DetailMetric.BMR || profile == null) return null
+        val demographics = ProfileDemographics.from(profile)
+        val age = ProfileAge.completedYearsAt(demographics.dateOfBirth, measuredAtMillis) ?: return null
+        val predicted = ReferenceModels.mifflinPredictedReeKcal(
+            sex = demographics.biologicalSex,
+            weightKg = selectedWeightKg,
+            heightCm = heightCm?.toDouble(),
+            ageYears = age,
+        ) ?: return null
+        return PredictiveIndicator(predicted)
     }
 
     fun fraction(value: Double, minimum: Double, maximum: Double): Float {

@@ -624,7 +624,7 @@
     <string name="indicator_no_profile">Brak wybranego profilu lokalnego do porównania historii.</string>
     <string name="indicator_no_reliable">Brak wiarygodnego wskaźnika dla tej wartości.</string>
 
-    <string name="prof_demographics_optional">Data urodzenia i płeć biologiczna są opcjonalne, pozostają na tym urządzeniu i nie są eksportowane ani objęte kopią zapasową. Dodaj je, aby włączyć zakresy odniesienia zależne od wieku.</string>
+    <string name="prof_demographics_optional">Uzupełnij profil, aby włączyć personalizowane referencje: data urodzenia jest potrzebna modelom zależnym od wieku, płeć biologiczna modelom zależnym od płci, a wzrost jest używany z datowanej historii. Dane pozostają na tym urządzeniu i nie są eksportowane ani objęte kopią zapasową.</string>
     <string name="prof_dob_label">Data urodzenia (opcjonalnie)</string>
     <string name="prof_dob_hint">RRRR-MM-DD; służy do wieku w chwili każdego historycznego ważenia.</string>
     <string name="prof_sex_label">Płeć biologiczna (opcjonalnie)</string>
@@ -648,6 +648,32 @@
     <string name="indicator_reference_bmi">Odniesienie · kategorie BMI dla dorosłych CDC (przesiew kliniczny)</string>
     <string name="indicator_reference_weight">Odniesienie · interwał masy dorosłej pochodzący z BMI</string>
     <string name="indicator_reference_vfi">Odniesienie · wskaźnik tłuszczu trzewnego Withings (zakres producenta)</string>
+    <string name="indicator_reference_gallagher">Badania · referencja tłuszczu z BMI wg Gallaghera (orientacyjna)</string>
+    <string name="indicator_gallagher_note">Referencja tłuszczu z modelu badawczego Gallagher oparta na równoważnikach BMI. Model populacji białej, niezwalidowany dla BIA WBS13 i niebędący klinicznym zakresem prawidłowym. BIA i DXA mogą różnić się indywidualnie; znaczenie ma nawodnienie i warunki pomiaru.</string>
+    <string name="indicator_gallagher_fat_mass_note">To samo kryterium Gallaghera wyrażone w kilogramach przy masie z tego ważenia. To nie jest niezależny zakres masy tłuszczowej ani norma kliniczna WBS13.</string>
+    <string name="indicator_gallagher_markers" formatted="true">Znaczniki równoważne BMI: %1$s · %2$s · %3$s</string>
+    <string name="indicator_reference_no_sex">Porównanie tłuszczu z badań wymaga płci biologicznej w profilu lokalnym.</string>
+    <string name="indicator_reference_over_seventy_nine">Zakresy badawcze Gallaghera kończą się powyżej 79. roku życia; nie stosuję zakresu.</string>
+    <string name="indicator_reference_no_weight">Przeliczenie masy tłuszczowej wymaga masy ciała z tego samego ważenia.</string>
+    <string name="indicator_predicted_ree" formatted="true">Przewidywany REE Mifflin-St Jeor: %1$s kcal/dzień. Osobne oszacowanie, nie zmierzony BMR ani zakres zdrowia.</string>
+    <string name="activity_title">Kontekst aktywności (opcjonalny)</string>
+    <string name="activity_body">Odczytuj kroki i sesje ćwiczeń z Health Connect tylko na własne żądanie. To kontekst opisowy, nie referencja składu ciała, diagnoza ani cel. Nigdy nie zmienia progów BMI, tłuszczu, FMI/FFMI ani VFI.</string>
+    <string name="activity_permissions">Przyznaj uprawnienia do aktywności</string>
+    <string name="activity_load">Odczytaj wybrane okno aktywności</string>
+    <string name="activity_window_days" formatted="true">%1$d dni</string>
+    <string name="activity_mapping_title">Aktywność z tego telefonu/urządzenia należy do</string>
+    <string name="activity_mapping_hint">Health Connect to jeden wspólny magazyn całego urządzenia. Mapowanie dotyczy tylko tego opisowego widoku aktywności i nigdy nie przepisuje pomiarów wagi ani eksportów. Jeśli źródło nie rozróżnia osób, pozostaw brak przypisania.</string>
+    <string name="activity_unassigned">Brak przypisania / poziom urządzenia</string>
+    <string name="activity_mapped_to" formatted="true">Przypisano do %1$s</string>
+    <string name="activity_status_permission">Brakuje uprawnień do aktywności lub zostały cofnięte. Nic nie odczytano.</string>
+    <string name="activity_status_unavailable">Health Connect nie jest dostępny na tym urządzeniu.</string>
+    <string name="activity_status_loaded">Kontekst aktywności odczytany. To obserwacyjne podsumowanie, nie ocena przyczynowa ani medyczna.</string>
+    <string name="activity_status_error" formatted="true">Nie udało się odczytać kontekstu aktywności (%1$s).</string>
+    <string name="activity_steps" formatted="true">Kroki: %1$d łącznie · %2$d średnio/dzień · %3$d aktywnych dni</string>
+    <string name="activity_sessions" formatted="true">Sesje ćwiczeń: %1$d · %2$d minut treningu</string>
+    <string name="activity_moderate_unavailable">Minuty umiarkowanej/intensywnej aktywności są niedostępne, ponieważ ta wersja klienta Health Connect nie udostępnia ActivityIntensityRecord.</string>
+    <string name="activity_observational">Tylko kontekst obserwacyjny: kroki i treningi nie dowodzą zmian masy ani składu ciała i nie mierzą intensywności ani treningu siłowego.</string>
+    <string name="indicator_legend_gallagher">Badania Gallagher: orientacyjne znaczniki tłuszczu z BMI, nie kliniczny zakres WBS13. Model populacyjny, bez wnioskowania o pochodzeniu etnicznym.</string>
     <string name="indicator_weight_interval_numeric" formatted="true">Interwał z BMI: %1$s–%2$s kg</string>
     <string name="indicator_weight_note">Obliczone z kategorii BMI dla dorosłych CDC i historycznego wzrostu w chwili tego ważenia. To nie jest masa idealna ani cel odchudzania.</string>
     <string name="indicator_vfi_note">Withings Visceral Fat Index: 0–5 norma, 5,1–20 wysoki. Zastrzeżony wskaźnik urządzenia, nie kliniczny procent tłuszczu.</string>

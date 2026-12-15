@@ -101,11 +101,21 @@ backfill cannot touch an unrelated measurement.
 
 The manifest declares write and read permissions for weight, body fat, lean body mass, bone mass, body water mass,
 heart rate, basal metabolic rate and height. Read permissions are used only by the explicit read-back verification;
-they are not required for export.
+they are not required for export. Optional activity context uses a separate set: `READ_STEPS`, `READ_EXERCISE` and,
+only for a 90-day window, `READ_HEALTH_DATA_HISTORY`. It does not use or alter the scale export permissions.
 
 `HeightRecord` support was added together with `WRITE_HEIGHT` and `READ_HEIGHT`. A user who granted permissions
 before this version must grant the new height permission; until then, height is reported as skipped for a missing
 permission and the rest of the measurement can still export.
+
+## Activity context is separate
+
+The optional activity view does not export or modify anything. It reads Health Connect steps through aggregation and
+exercise sessions for a user-selected 7/30/90-day window, then shows descriptive totals. Steps are not summed from raw
+intervals by the app, and exact duplicate exercise intervals are counted once. The packaged client has no
+`ActivityIntensityRecord`, so moderate/vigorous minutes are not reported. Activity is observational context only; it
+never changes BMI, Gallagher, FMI/FFMI or VFI thresholds and is not attributed to a profile unless the user maps the
+shared device activity explicitly. See [reference ranges](REFERENCE_RANGES.md) and [privacy](PRIVACY.md).
 
 ## Export diagnostics
 

@@ -87,6 +87,8 @@ import pl.local.withingsbridge.data.MeasurementHistoryGroup
 import pl.local.withingsbridge.data.MeasurementHistoryGrouper
 import pl.local.withingsbridge.health.AutomaticExportSettings
 import pl.local.withingsbridge.health.RepeatedWeighInPolicy
+import pl.local.withingsbridge.health.ActivityWindowSummary
+import pl.local.withingsbridge.health.HealthActivityPolicy
 import pl.local.withingsbridge.security.KlInput
 import pl.local.withingsbridge.security.KlStoreStatus
 import java.time.Instant
@@ -136,6 +138,11 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
     val autoBle by viewModel.autoBle.collectAsStateWithLifecycle()
     val autoExportSettings by viewModel.autoExportSettings.collectAsStateWithLifecycle()
     val healthReadback by viewModel.healthReadback.collectAsStateWithLifecycle()
+    val activitySummary by viewModel.activitySummary.collectAsStateWithLifecycle()
+    val activityMessage by viewModel.activityMessage.collectAsStateWithLifecycle()
+    val activityLoading by viewModel.activityLoading.collectAsStateWithLifecycle()
+    val activityMappedProfile by viewModel.activityMappedProfile.collectAsStateWithLifecycle()
+    val activityMapped = HealthActivityPolicy.mappedProfile(activityMappedProfile, profiles)
     val hasKl = klStatus.usable
     val syncState by viewModel.syncState.collectAsStateWithLifecycle()
     var tabName by rememberSaveable { mutableStateOf(Tab.TODAY.name) }
@@ -207,6 +214,9 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
         viewModel.refreshHealthStatus()
     }
     val healthReadPermissionLauncher = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) {
+        viewModel.refreshHealthStatus()
+    }
+    val activityPermissionLauncher = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) {
         viewModel.refreshHealthStatus()
     }
     val measurementsCsvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
@@ -369,6 +379,11 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                             autoBle = autoBle,
                             autoExportSettings = autoExportSettings,
                             healthReadback = healthReadback,
+                            activitySummary = activitySummary,
+                            activityMessage = activityMessage,
+                            activityLoading = activityLoading,
+                            activityMappedProfile = activityMapped,
+                            activityProfiles = profiles,
                             batteryOptimizationIgnored = batteryOptimizationIgnored,
                             pendingCount = pending,
                             exportedCount = exported,
@@ -386,6 +401,9 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                             onDeleteLocalHistory = viewModel::deleteLocalHistory,
                             onHealthPermission = { healthPermissionLauncher.launch(viewModel.healthPermissions) },
                             onHealthReadPermission = { healthReadPermissionLauncher.launch(viewModel.healthReadPermissions) },
+                            onActivityPermission = { activityPermissionLauncher.launch(viewModel.activityPermissions) },
+                            onActivityLoad = viewModel::readActivitySummary,
+                            onActivityProfile = viewModel::setActivityProfile,
                             onExport = { viewModel.exportPending() },
                             onRetry = { viewModel.retryExports() },
                             onExportHistorical = viewModel::exportHistorical,
@@ -697,6 +715,11 @@ private fun SettingsPage(
     autoBle: AutoBleSnapshot,
     autoExportSettings: AutomaticExportSettings,
     healthReadback: Map<String, String>,
+    activitySummary: ActivityWindowSummary?,
+    activityMessage: String?,
+    activityLoading: Boolean,
+    activityMappedProfile: String?,
+    activityProfiles: List<LocalProfile>,
     batteryOptimizationIgnored: Boolean,
     pendingCount: Int,
     exportedCount: Int,
@@ -710,6 +733,9 @@ private fun SettingsPage(
     onDeleteLocalHistory: () -> Unit,
     onHealthPermission: () -> Unit,
     onHealthReadPermission: () -> Unit,
+    onActivityPermission: () -> Unit,
+    onActivityLoad: (Int) -> Unit,
+    onActivityProfile: (String?) -> Unit,
     onExport: () -> Unit,
     onRetry: () -> Unit,
     onExportHistorical: () -> Unit,
@@ -871,6 +897,16 @@ private fun SettingsPage(
                 Text(stringResource(R.string.set_export_historical_hint), style = MaterialTheme.typography.bodySmall)
             }
         }
+        ActivityContextCard(
+            summary = activitySummary,
+            message = activityMessage,
+            loading = activityLoading,
+            mappedProfile = activityMappedProfile,
+            profiles = activityProfiles,
+            onPermission = onActivityPermission,
+            onLoad = onActivityLoad,
+            onMap = onActivityProfile,
+        )
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.set_diag_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -1009,6 +1045,76 @@ private fun SettingsPage(
             },
             dismissButton = { TextButton(onClick = { confirmDeleteHistory = false }) { Text(stringResource(R.string.cancel)) } },
         )
+    }
+}
+
+@Composable
+private fun ActivityContextCard(
+    summary: ActivityWindowSummary?,
+    message: String?,
+    loading: Boolean,
+    mappedProfile: String?,
+    profiles: List<LocalProfile>,
+    onPermission: () -> Unit,
+    onLoad: (Int) -> Unit,
+    onMap: (String?) -> Unit,
+) {
+    var selectedDays by rememberSaveable { mutableStateOf(30) }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.activity_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.activity_body), style = MaterialTheme.typography.bodySmall)
+            Button(onClick = onPermission, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.activity_permissions)) }
+            Text(stringResource(R.string.activity_mapping_title), fontWeight = FontWeight.Medium)
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilterChip(
+                    selected = mappedProfile == null,
+                    onClick = { onMap(null) },
+                    label = { Text(stringResource(R.string.activity_unassigned)) },
+                )
+                profiles.forEach { profile ->
+                    FilterChip(
+                        selected = mappedProfile.equals(profile.name, ignoreCase = true),
+                        onClick = { onMap(profile.name) },
+                        label = { Text(profile.name) },
+                    )
+                }
+            }
+            Text(stringResource(R.string.activity_mapping_hint), style = MaterialTheme.typography.bodySmall)
+            mappedProfile?.let {
+                Text(stringResource(R.string.activity_mapped_to, it), style = MaterialTheme.typography.bodySmall)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(7, 30, 90).forEach { days ->
+                    FilterChip(
+                        selected = selectedDays == days,
+                        onClick = { selectedDays = days },
+                        label = { Text(stringResource(R.string.activity_window_days, days)) },
+                    )
+                }
+            }
+            OutlinedButton(
+                onClick = { onLoad(selectedDays) },
+                enabled = !loading,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(stringResource(R.string.activity_load)) }
+            message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            summary?.takeIf { it.windowDays == selectedDays }?.let { value ->
+                Text(
+                    stringResource(R.string.activity_steps, value.totalSteps, value.averageStepsPerDay, value.activeDays),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Text(
+                    stringResource(R.string.activity_sessions, value.exerciseSessions, value.workoutMinutes),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Text(stringResource(R.string.activity_moderate_unavailable), style = MaterialTheme.typography.bodySmall)
+            }
+            Text(stringResource(R.string.activity_observational), style = MaterialTheme.typography.bodySmall)
+        }
     }
 }
 

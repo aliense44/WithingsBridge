@@ -624,7 +624,7 @@
     <string name="indicator_no_profile">No local profile selected for a personal-history comparison.</string>
     <string name="indicator_no_reliable">No reliable indicator is available for this value.</string>
 
-    <string name="prof_demographics_optional">Date of birth and biological sex are optional, stay on this device, and are never exported or backed up. Add them to enable age-aware reference ranges.</string>
+    <string name="prof_demographics_optional">Complete profile for personalised references: date of birth is needed for age-aware models, biological sex for sex-dependent models, and height is reused from dated history. These values stay on this device and are never exported or backed up.</string>
     <string name="prof_dob_label">Date of birth (optional)</string>
     <string name="prof_dob_hint">YYYY-MM-DD; used for age at each historical weigh-in.</string>
     <string name="prof_sex_label">Biological sex (optional)</string>
@@ -648,6 +648,32 @@
     <string name="indicator_reference_bmi">Reference · CDC adult BMI categories (clinical screening)</string>
     <string name="indicator_reference_weight">Reference · BMI-derived adult weight interval</string>
     <string name="indicator_reference_vfi">Reference · Withings-specific visceral fat index (manufacturer range)</string>
+    <string name="indicator_reference_gallagher">Research · Gallagher BMI-equivalent body-fat reference (provisional)</string>
+    <string name="indicator_gallagher_note">Research-derived BMI-equivalent body-fat reference from Gallagher. White-subgroup population model, not validated for WBS13 BIA and not a clinical normal range. BIA and DXA can disagree at the individual level; hydration and measurement conditions matter.</string>
+    <string name="indicator_gallagher_fat_mass_note">The same Gallagher body-fat criterion expressed in kilograms using the weight from this same weigh-in. This is not an independent fat-mass range or a WBS13 clinical norm.</string>
+    <string name="indicator_gallagher_markers" formatted="true">BMI-equivalent markers: %1$s · %2$s · %3$s</string>
+    <string name="indicator_reference_no_sex">Body-fat research comparison needs biological sex from the local profile.</string>
+    <string name="indicator_reference_over_seventy_nine">The Gallagher research bands stop above age 79; no range is applied.</string>
+    <string name="indicator_reference_no_weight">A fat-mass conversion needs the weight from the same weigh-in.</string>
+    <string name="indicator_predicted_ree" formatted="true">Mifflin-St Jeor predicted REE: %1$s kcal/day. A separate estimate, not measured BMR or a health range.</string>
+    <string name="activity_title">Activity context (optional)</string>
+    <string name="activity_body">Read steps and exercise sessions from Health Connect only when you ask. This is descriptive context, not a body-composition reference, diagnosis or target. It never changes BMI, body-fat, FMI/FFMI or VFI thresholds.</string>
+    <string name="activity_permissions">Grant activity read permissions</string>
+    <string name="activity_load">Read selected activity window</string>
+    <string name="activity_window_days" formatted="true">%1$d days</string>
+    <string name="activity_mapping_title">Activity from this phone/device belongs to</string>
+    <string name="activity_mapping_hint">Health Connect is one shared store for the whole device. Mapping applies only to this descriptive activity view and never rewrites scale measurements or exports. If the source cannot distinguish people, leave it unassigned.</string>
+    <string name="activity_unassigned">Unassigned / device-level</string>
+    <string name="activity_mapped_to" formatted="true">Mapped to %1$s</string>
+    <string name="activity_status_permission">Activity permissions are missing or were revoked. Nothing was read.</string>
+    <string name="activity_status_unavailable">Health Connect is not available on this device.</string>
+    <string name="activity_status_loaded">Activity context loaded. This is an observational summary, not a causal or medical assessment.</string>
+    <string name="activity_status_error" formatted="true">Could not read activity context (%1$s).</string>
+    <string name="activity_steps" formatted="true">Steps: %1$d total · %2$d average/day · %3$d active days</string>
+    <string name="activity_sessions" formatted="true">Exercise sessions: %1$d · %2$d workout minutes</string>
+    <string name="activity_moderate_unavailable">Moderate/vigorous minutes are unavailable because this Health Connect client does not provide ActivityIntensityRecord.</string>
+    <string name="activity_observational">Observational context only: steps and workouts do not prove changes in weight or body composition, and they do not measure intensity or strength training.</string>
+    <string name="indicator_legend_gallagher">Gallagher research: provisional BMI-equivalent body-fat markers, not a WBS13 clinical range. Population-specific and not an ethnicity inference.</string>
     <string name="indicator_weight_interval_numeric" formatted="true">BMI-derived interval: %1$s–%2$s kg</string>
     <string name="indicator_weight_note">Derived from CDC adult BMI categories and the historical height at this weigh-in. Not an ideal weight or a weight-loss target.</string>
     <string name="indicator_vfi_note">Withings Visceral Fat Index: 0–5 normal, 5.1–20 high. A proprietary device score, not a clinical body-fat percentage.</string>

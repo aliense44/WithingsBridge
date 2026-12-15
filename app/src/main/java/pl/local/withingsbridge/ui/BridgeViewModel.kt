@@ -30,6 +30,11 @@ import pl.local.withingsbridge.data.MeasurementRepository
 import pl.local.withingsbridge.data.WppProfileMapping
 import pl.local.withingsbridge.data.LocalProfile
 import pl.local.withingsbridge.health.HealthConnectBridge
+import pl.local.withingsbridge.health.HealthActivityBridge
+import pl.local.withingsbridge.health.HealthActivityPreferences
+import pl.local.withingsbridge.health.HealthActivityPolicy
+import pl.local.withingsbridge.health.ActivityWindowSummary
+import pl.local.withingsbridge.health.ActivityWindow
 import pl.local.withingsbridge.health.HealthExportPolicy
 import pl.local.withingsbridge.health.AutomaticExportSettings
 import pl.local.withingsbridge.health.AutomaticExportSettingsStore
@@ -57,6 +62,8 @@ class BridgeViewModel private constructor(
     private val diagnostics = Diagnostics(application)
     private val repository = MeasurementRepository(BridgeDatabase.get(application))
     private val healthConnect = HealthConnectBridge(application)
+    private val healthActivity = HealthActivityBridge(application)
+    private val healthActivityPreferences = HealthActivityPreferences(application)
     private val autoExportSettingsStore = AutomaticExportSettingsStore(application)
     private val exportService = HealthExportService(application)
     // Keystore access can block; start from a neutral placeholder and refresh off the main thread in init.
@@ -75,6 +82,8 @@ class BridgeViewModel private constructor(
     val heightHistory = repository.heightHistory.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList<pl.local.withingsbridge.data.ProfileHeightChange>())
     val healthPermissions: Set<String> get() = healthConnect.permissions
     val healthReadPermissions: Set<String> get() = healthConnect.readPermissions
+    /** Separate optional read permissions; never mixed with scale export permissions. */
+    val activityPermissions: Set<String> get() = healthActivity.permissions
     val klStatus = _klStatus.asStateFlow()
     /** Typed, process-wide sync state shared with the automatic paths. */
     val syncState = SyncCoordinator.state
@@ -86,6 +95,14 @@ class BridgeViewModel private constructor(
     val autoExportSettings = _autoExportSettings.asStateFlow()
     private val _healthReadback = MutableStateFlow<Map<String, String>>(emptyMap())
     val healthReadback = _healthReadback.asStateFlow()
+    private val _activitySummary = MutableStateFlow<ActivityWindowSummary?>(null)
+    internal val activitySummary = _activitySummary.asStateFlow()
+    private val _activityMessage = MutableStateFlow<String?>(null)
+    internal val activityMessage = _activityMessage.asStateFlow()
+    private val _activityLoading = MutableStateFlow(false)
+    internal val activityLoading = _activityLoading.asStateFlow()
+    private val _activityMappedProfile = MutableStateFlow(healthActivityPreferences.deviceProfile())
+    internal val activityMappedProfile = _activityMappedProfile.asStateFlow()
 
     private val _status = MutableStateFlow(getApplication<Application>().ls(R.string.status_ready))
     val status = _status.asStateFlow()
@@ -413,6 +430,39 @@ class BridgeViewModel private constructor(
         }
     }
 
+
+    /** Explicit device-to-profile mapping for shared Health Connect activity. No measurements are rewritten. */
+    fun setActivityProfile(profileName: String?) {
+        healthActivityPreferences.setDeviceProfile(profileName)
+        _activityMappedProfile.value = healthActivityPreferences.deviceProfile()
+        diagnostics.add("Health Connect activity: device/profile mapping changed; measurements and exports untouched.")
+    }
+
+    /** Reads only the optional activity context. The result never feeds a body-composition threshold. */
+    fun readActivitySummary(days: Int) {
+        val window = ActivityWindow.fromDays(days)
+        if (healthActivity.sdkStatus != HealthConnectClient.SDK_AVAILABLE) {
+            _activityMessage.value = getApplication<Application>().ls(R.string.activity_status_unavailable)
+            return
+        }
+        viewModelScope.launch {
+            _activityLoading.value = true
+            try {
+                val granted = runCatching { healthActivity.grantedPermissions() }.getOrDefault(emptySet())
+                if (!granted.containsAll(HealthActivityPolicy.permissionsFor(window))) {
+                    _activityMessage.value = getApplication<Application>().ls(R.string.activity_status_permission)
+                    return@launch
+                }
+                _activitySummary.value = healthActivity.readSummary(window)
+                _activityMessage.value = getApplication<Application>().ls(R.string.activity_status_loaded)
+            } catch (e: Exception) {
+                _activityMessage.value = getApplication<Application>().ls(R.string.activity_status_error, e.javaClass.simpleName)
+                diagnostics.add("Health Connect activity: read failed; exception=${e.javaClass.simpleName}.")
+            } finally {
+                _activityLoading.value = false
+            }
+        }
+    }
 
     fun verifyHealthReadback() {
         viewModelScope.launch {

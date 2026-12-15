@@ -11,7 +11,7 @@ The project intentionally remains a single Android application module while its 
 | `devices` | Verified scale descriptors, adapter registry and device identification |
 | `data` | Room entities/DAOs, measurement mapping, profile mapping, deduplication and history presentation grouping |
 | `security` | KL format validation, AES-GCM, encrypted preference storage and Android Keystore access |
-| `health` | Health Connect reads/writes, export eligibility, consent, the shared `HealthExportService` and WorkManager jobs |
+| `health` | Health Connect reads/writes, export eligibility, consent, the shared `HealthExportService`, WorkManager jobs and the separate optional activity-context reader |
 | `sync` | `SyncCoordinator` (single session lease shared by the manual path, the worker and the legacy service) and the typed `SyncUiState` |
 
 `BridgeViewModel` owns screen-facing flows and invokes the data, BLE, KL and Health Connect boundaries. UI state is not persisted as a substitute for Room records.
@@ -34,7 +34,19 @@ The WPP commands, challenge digest, characteristics and measurement parser are r
 
 ## Persistence
 
-Room database `withings_bridge.db` is at schema version 8 in 2.3.1, with an additive 7→8 migration for optional local demographics. Earlier migrations are kept and schema export is enabled (`app/schemas`). No destructive migration or database deletion is configured. Local setup completion and BLE preferences are stored separately from measurement rows. KL is encrypted in SharedPreferences and the AES key is held by Android Keystore; it is not stored in Room.
+Room database `withings_bridge.db` is at schema version 8 in 2.3.1, with the existing additive 7→8 migration for optional local demographics. Earlier migrations are kept and schema export is enabled (`app/schemas`). No 8→9 migration was added and no destructive migration or database deletion is configured. The optional activity-profile mapping lives in app-private SharedPreferences, so it does not alter Room or measurement/export rows. Local setup completion and BLE preferences are also stored separately. KL is encrypted in SharedPreferences and the AES key is held by Android Keystore; it is not stored in Room.
+
+## Reference models and profile completion
+
+`ui/ReferenceModels.kt` contains the offline, version-labelled reference constants and formulas. `MetricEvidenceLogic` combines a neutral personal-history comparison with metric-specific reference context; it never substitutes current age/height for historical measurements when dated data exists. CDC BMI is sex-independent and age 20+. Gallagher body fat/fat mass is a provisional white-subgroup research comparison using historical completed age and biological sex, restricted to ages 20–79. Mifflin-St Jeor is a separate predicted-REE context for BMR, not a normal range. FMI/FFMI, muscle, water, bone, resting-heart-rate, metabolic-age and vascular-age norms are deliberately not implemented.
+
+Demographics are optional at the storage layer but required for the demographic references that need them. Missing data does not block sync, persistence or history; the UI reports the missing requirement and withholds only the affected reference. No sex or ethnicity is inferred. Existing and new profiles can save measurements without completion.
+
+## Health Connect activity context
+
+`HealthActivityBridge` is separate from `HealthConnectBridge` and never writes or uses export permissions. It reads steps through Health Connect aggregation (avoiding manual summation of overlapping intervals) and exercise sessions for count/duration, with exact duplicate sessions removed. The UI offers 7/30/90-day windows; 90 days requires history permission. The packaged client has no `ActivityIntensityRecord`, so moderate/vigorous minutes are not available.
+
+The activity-profile mapping is one explicit whole-device mapping to at most one active local profile, stored in `HealthActivityPreferences`. Unmapped or stale values remain unassigned. Source-app-specific attribution is not exposed because the current UI cannot reliably distinguish people within a shared Health Connect store; the app never infers ownership from scale measurements, names or step counts. Activity summaries never modify body-composition thresholds, measurements or exports.
 
 ## Health Connect and profiles
 

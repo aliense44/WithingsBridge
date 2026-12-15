@@ -109,13 +109,66 @@ class MetricEvidenceTest {
         ).reference!!
         assertEquals(EvidenceClass.MANUFACTURER, reference.evidenceClass)
         assertEquals(ReferenceCategory.HIGH, reference.category)
-        assertEquals(ReferenceUnavailable.NO_REFERENCE, MetricEvidenceLogic.forRow(
+        val bodyFat = MetricEvidenceLogic.forRow(
             row = row(DetailMetric.BODY_FAT, 22.0),
             priorRows = emptyList(),
             profile = profile,
-            measuredAtMillis = 1_700_000_000_000,
+            measuredAtMillis = java.time.Instant.parse("2024-06-01T12:00:00Z").toEpochMilli(),
+            heightCm = 180,
+        ).reference!!
+        assertEquals(EvidenceClass.RESEARCH, bodyFat.evidenceClass)
+        assertEquals(listOf(23.0, 35.0, 41.0), bodyFat.researchMarkers)
+        assertNull(bodyFat.category)
+        assertEquals(ReferenceUnavailable.NO_SEX, MetricEvidenceLogic.forRow(
+            row = row(DetailMetric.BODY_FAT, 22.0),
+            priorRows = emptyList(),
+            profile = LocalProfile(name = "No sex", dateOfBirth = "1980-01-01"),
+            measuredAtMillis = java.time.Instant.parse("2024-06-01T12:00:00Z").toEpochMilli(),
             heightCm = 180,
         ).referenceUnavailable)
+        assertEquals(ReferenceUnavailable.OVER_SEVENTY_NINE, MetricEvidenceLogic.forRow(
+            row = row(DetailMetric.BODY_FAT, 22.0),
+            priorRows = emptyList(),
+            profile = LocalProfile(name = "Older", dateOfBirth = "1940-01-01", biologicalSex = "female"),
+            measuredAtMillis = java.time.Instant.parse("2024-06-01T12:00:00Z").toEpochMilli(),
+            heightCm = 180,
+        ).referenceUnavailable)
+    }
+
+    @Test
+    fun fatMassReferenceIsTheSameCriterionConvertedWithSelectedWeight() {
+        val reference = MetricEvidenceLogic.forRow(
+            row = row(DetailMetric.FAT_MASS, 20.0),
+            priorRows = emptyList(),
+            profile = profile,
+            measuredAtMillis = java.time.Instant.parse("2024-06-01T12:00:00Z").toEpochMilli(),
+            heightCm = 180,
+            selectedWeightKg = 70.0,
+        ).reference!!
+        assertEquals(EvidenceClass.RESEARCH, reference.evidenceClass)
+        assertEquals(listOf(16.1, 24.5, 28.7), reference.researchMarkers)
+        assertEquals(ReferenceUnavailable.NO_WEIGHT, MetricEvidenceLogic.forRow(
+            row = row(DetailMetric.FAT_MASS, 20.0),
+            priorRows = emptyList(),
+            profile = profile,
+            measuredAtMillis = java.time.Instant.parse("2024-06-01T12:00:00Z").toEpochMilli(),
+            heightCm = 180,
+        ).referenceUnavailable)
+    }
+
+    @Test
+    fun mifflinPredictionUsesHistoricalProfileAndIsNotACategory() {
+        val indicators = MetricEvidenceLogic.forRow(
+            row = row(DetailMetric.BMR, 1600.0),
+            priorRows = emptyList(),
+            profile = profile,
+            measuredAtMillis = java.time.Instant.parse("2024-06-01T12:00:00Z").toEpochMilli(),
+            heightCm = 180,
+            selectedWeightKg = 70.0,
+        )
+        assertEquals(1444.0, indicators.predictive!!.predictedReeKcal, 1e-9)
+        assertNull(indicators.reference)
+        assertEquals(ReferenceUnavailable.NO_REFERENCE, indicators.referenceUnavailable)
     }
 
     private fun row(metric: DetailMetric, value: Double) = DetailRow(metric, value, ValueSource.SCALE)
