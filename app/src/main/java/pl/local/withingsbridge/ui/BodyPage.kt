@@ -1,6 +1,7 @@
 package pl.local.withingsbridge.ui
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,7 +26,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -37,6 +37,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -112,6 +115,16 @@ internal fun BodyPage(
         }
     }
     val cards = remember(latestGroup, bmi) { buildBodyCards(latestGroup, bmi) }
+    val composition = remember(latestGroup) {
+        latestGroup?.let { group ->
+            BodyCompositionBreakdownLogic.calculate(
+                weightKg = group.records.firstNotNullOfOrNull { it.weightKg },
+                bodyFatPercent = group.records.firstNotNullOfOrNull { it.bodyFatPercent },
+                muscleMassKg = group.records.firstNotNullOfOrNull { it.muscleMassKg },
+            )
+        }
+    }
+    val canToggleFatLean = available.any { it.metric == BodyMetric.FAT } && available.any { it.metric == BodyMetric.LEAN }
     val previousByMetric = remember(records, latestGroup?.key, heightAt) {
         val groupKey = latestGroup?.key ?: return@remember emptyMap()
         BodyCardMetric.entries.associateWith { metric ->
@@ -165,6 +178,16 @@ internal fun BodyPage(
                     selected = current?.metric,
                     onSelect = { metric -> chosen = metric.name },
                 )
+                composition?.let { BodyCompositionBarSection(it) }
+                if (canToggleFatLean) {
+                    BodyCompositionToggle(
+                        selected = current?.metric,
+                        onSelect = { metric -> chosen = metric.name },
+                    )
+                }
+                if (trendMetric != null && trendPoints.size >= 2) {
+                    BodyCompactTrend(points = trendPoints, onOpenTrends = onOpenTrends)
+                }
             }
         }
         if (showInfo && (hasBiaNote || hasBmiNote)) {
@@ -195,15 +218,6 @@ internal fun BodyPage(
                     }
                 },
             )
-        }
-        if (trendMetric != null && trendPoints.size >= 2) {
-            BridgeCard {
-                Text(stringResource(R.string.body_trend_title), style = MaterialTheme.typography.titleMedium)
-                Sparkline(trendPoints.takeLast(30), Modifier.height(72.dp))
-                OutlinedButton(onClick = onOpenTrends, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.nav_trends))
-                }
-            }
         }
     }
 }
@@ -315,7 +329,7 @@ private fun BodyCompositionContent(
                     left.forEach { card -> BodyMetricTile(card, comparisons[card.kind], selected, onSelect) }
                 }
                 Box(
-                    Modifier.weight(1f).fillMaxHeight().padding(horizontal = 1.dp),
+                    Modifier.weight(1f).fillMaxHeight().heightIn(min = 300.dp).padding(horizontal = 1.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     BodySilhouette(silhouette!!, Modifier.fillMaxSize())
@@ -362,6 +376,190 @@ private fun BodyCardGrid(
                 repeat(perRow - rowCards.size) { Spacer(Modifier.weight(1f)) }
             }
         }
+    }
+}
+
+@Composable
+private fun BodyCompositionBarSection(breakdown: BodyCompositionBreakdown) {
+    val description = stringResource(R.string.body_composition_bar_cd)
+    val fatColor = Color(0xFFB795FF)
+    val muscleColor = BridgePalette.cyanBright
+    val remainingColor = BridgePalette.green
+    val shape = RoundedCornerShape(50)
+    Canvas(
+        Modifier
+            .fillMaxWidth()
+            .height(17.dp)
+            .clip(shape)
+            .semantics { contentDescription = description },
+    ) {
+        var x = 0f
+        listOf(
+            breakdown.fatFraction to fatColor,
+            breakdown.muscleFraction to muscleColor,
+            breakdown.remainingFraction to remainingColor,
+        ).forEach { (fraction, color) ->
+            val segment = size.width * fraction.coerceIn(0f, 1f)
+            if (segment > 0f) {
+                drawRect(color, topLeft = Offset(x, 0f), size = Size(segment, size.height))
+                x += segment
+            }
+        }
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        BodyCompositionLegendItem(
+            color = fatColor,
+            label = stringResource(R.string.body_bar_fat),
+            percent = breakdown.fatPercent,
+            modifier = Modifier.weight(1f),
+        )
+        BodyCompositionLegendItem(
+            color = muscleColor,
+            label = stringResource(R.string.body_bar_muscle),
+            percent = breakdown.musclePercent,
+            modifier = Modifier.weight(1f),
+        )
+        BodyCompositionLegendItem(
+            color = remainingColor,
+            label = stringResource(R.string.body_bar_remaining),
+            percent = breakdown.remainingPercent,
+            modifier = Modifier.weight(1f),
+        )
+    }
+    Text(
+        stringResource(R.string.body_bar_note),
+        modifier = Modifier.fillMaxWidth(),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+    )
+}
+
+@Composable
+private fun BodyCompositionLegendItem(
+    color: Color,
+    label: String,
+    percent: Double,
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier, verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Box(
+            Modifier
+                .padding(top = 4.dp)
+                .size(8.dp)
+                .clip(RoundedCornerShape(50))
+                .background(color),
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+            Text(
+                "${formatDecimal(percent)} %",
+                style = MaterialTheme.typography.labelLarge,
+                color = BridgePalette.text,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun BodyCompositionToggle(
+    selected: BodyMetric?,
+    onSelect: (BodyMetric) -> Unit,
+) {
+    val description = stringResource(R.string.body_selector_cd)
+    val shape = RoundedCornerShape(50)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .border(1.dp, BridgePalette.outline.copy(alpha = 0.62f), shape)
+            .padding(3.dp)
+            .semantics { contentDescription = description },
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        BodyCompositionToggleOption(
+            label = stringResource(R.string.metric_body_fat),
+            selected = selected == BodyMetric.FAT,
+            onClick = { onSelect(BodyMetric.FAT) },
+            modifier = Modifier.weight(1f),
+        )
+        BodyCompositionToggleOption(
+            label = stringResource(R.string.metric_lean),
+            selected = selected == BodyMetric.LEAN,
+            onClick = { onSelect(BodyMetric.LEAN) },
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun BodyCompositionToggleOption(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(50)
+    Box(
+        modifier
+            .clip(shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .then(
+                if (selected) {
+                    Modifier
+                        .background(BridgePalette.cyan.copy(alpha = 0.12f))
+                        .border(1.dp, BridgePalette.cyan.copy(alpha = 0.46f), shape)
+                } else {
+                    Modifier
+                },
+            )
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) BridgePalette.text else MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            maxLines = 2,
+        )
+    }
+}
+
+@Composable
+private fun BodyCompactTrend(
+    points: List<pl.local.withingsbridge.data.AnalysisPoint>,
+    onOpenTrends: () -> Unit,
+) {
+    val recent = points.takeLast(4)
+    if (recent.size < 2) return
+    val description = stringResource(R.string.body_trend_open_cd)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(role = Role.Button, onClick = onOpenTrends)
+            .semantics { contentDescription = description }
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(stringResource(R.string.body_trend_title), style = MaterialTheme.typography.labelLarge)
+            Text(
+                stringResource(R.string.body_trend_last_n, recent.size),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Sparkline(recent, Modifier.weight(1.1f).height(38.dp))
+        Text("›", style = MaterialTheme.typography.titleMedium, color = BridgePalette.cyan)
     }
 }
 
@@ -423,20 +621,27 @@ private fun BodyMetricTile(
         shadowElevation = 0.dp,
     ) {
         Column(
-            Modifier.background(fill, shape).padding(horizontal = 10.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            Modifier.background(fill, shape).padding(horizontal = 9.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            Icon(
-                painter = painterResource(card.iconRes),
-                contentDescription = null,
-                modifier = Modifier.size(17.dp),
-                tint = card.accent,
-            )
-            Text(
-                stringResource(card.labelRes),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Icon(
+                    painter = painterResource(card.iconRes),
+                    contentDescription = null,
+                    modifier = Modifier.padding(top = 1.dp).size(16.dp),
+                    tint = card.accent,
+                )
+                Text(
+                    stringResource(card.labelRes),
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Bottom,

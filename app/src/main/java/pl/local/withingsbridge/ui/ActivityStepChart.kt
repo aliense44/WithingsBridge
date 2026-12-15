@@ -29,6 +29,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.res.stringResource
@@ -66,7 +67,9 @@ internal fun ActivityStepChart(
 ) {
     if (days.isEmpty()) return
     val full = remember(days) { StepChartMath.full(days) ?: StepChartViewport(0L, 0L) }
-    val viewportState = remember(days) { mutableStateOf(full) }
+    val viewportState = remember(days) {
+        mutableStateOf(StepChartMath.initial(days) ?: full)
+    }
     val selectedDateState = remember(days) { mutableStateOf<LocalDate?>(null) }
     val expandedState = remember(days) { mutableStateOf(false) }
 
@@ -235,7 +238,9 @@ private fun StepChartPanel(
                     return@Canvas
                 }
                 val maxSteps = visibleDays.mapNotNull { it.steps?.takeIf { value -> value > 0L } }.maxOrNull()?.toDouble() ?: 0.0
-                val ticks = if (maxSteps <= 0.0) listOf(0.0, 1.0) else ChartMath.niceTicks(0.0, maxSteps, 4)
+                val averageByDate = stats.movingAverage7.associateBy { it.date }
+                val maxAverage = visibleDays.mapNotNull { averageByDate[it.date]?.average }.maxOrNull() ?: 0.0
+                val ticks = StepChartMath.yAxisTicks(maxOf(maxSteps, maxAverage), 4)
                 val axisMax = ticks.lastOrNull()?.coerceAtLeast(1.0) ?: 1.0
                 fun yFor(value: Double) = bottom - (value / axisMax).toFloat() * (bottom - top)
                 fun xFor(point: ActivityStepDay) = StepChartMath.xFor(point.date, viewportState.value, left, right)
@@ -249,45 +254,46 @@ private fun StepChartPanel(
 
                 val slot = (right - left) / viewportState.value.dayCount.coerceAtLeast(1)
                 val barWidth = (slot * 0.64f).coerceAtLeast(1f)
-                visibleDays.forEach { day ->
-                    val steps = day.steps ?: return@forEach
-                    val x = xFor(day) - barWidth / 2f
-                    if (steps > 0L) {
-                        val height = (steps.toDouble() / axisMax).toFloat() * (bottom - top)
-                        drawRoundRect(
-                            BridgePalette.cyan.copy(alpha = 0.72f),
-                            Offset(x, bottom - height.coerceAtLeast(1f)),
-                            Size(barWidth, height.coerceAtLeast(1f)),
-                            CornerRadius(1.5.dp.toPx()),
-                        )
-                    } else {
-                        drawLine(
-                            BridgePalette.cyan.copy(alpha = 0.6f),
-                            Offset(x, bottom - 1.dp.toPx()),
-                            Offset(x + barWidth, bottom - 1.dp.toPx()),
-                            strokeWidth = 2.dp.toPx(),
-                        )
+                clipRect(left = left, top = top, right = right, bottom = bottom) {
+                    visibleDays.forEach { day ->
+                        val steps = day.steps ?: return@forEach
+                        val x = xFor(day) - barWidth / 2f
+                        if (steps > 0L) {
+                            val height = (steps.toDouble() / axisMax).toFloat() * (bottom - top)
+                            drawRoundRect(
+                                BridgePalette.cyan.copy(alpha = 0.72f),
+                                Offset(x, bottom - height.coerceAtLeast(1f)),
+                                Size(barWidth, height.coerceAtLeast(1f)),
+                                CornerRadius(1.5.dp.toPx()),
+                            )
+                        } else {
+                            drawLine(
+                                BridgePalette.cyan.copy(alpha = 0.6f),
+                                Offset(x, bottom - 1.dp.toPx()),
+                                Offset(x + barWidth, bottom - 1.dp.toPx()),
+                                strokeWidth = 2.dp.toPx(),
+                            )
+                        }
                     }
-                }
 
-                val averageByDate = stats.movingAverage7.associateBy { it.date }
-                val line = Path()
-                var started = false
-                visibleDays.forEach { day ->
-                    val average = averageByDate[day.date]?.average
-                    if (average == null) {
-                        started = false
-                        return@forEach
+                    val line = Path()
+                    var started = false
+                    visibleDays.forEach { day ->
+                        val average = averageByDate[day.date]?.average
+                        if (average == null) {
+                            started = false
+                            return@forEach
+                        }
+                        val point = Offset(xFor(day), yFor(average))
+                        if (!started) {
+                            line.moveTo(point.x, point.y)
+                            started = true
+                        } else {
+                            line.lineTo(point.x, point.y)
+                        }
                     }
-                    val point = Offset(xFor(day), yFor(average))
-                    if (!started) {
-                        line.moveTo(point.x, point.y)
-                        started = true
-                    } else {
-                        line.lineTo(point.x, point.y)
-                    }
+                    if (started) drawPath(line, BridgePalette.green, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
                 }
-                if (started) drawPath(line, BridgePalette.green, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
 
                 val labelEvery = ((visibleDays.size + 4) / 5).coerceAtLeast(1)
                 visibleDays.forEachIndexed { index, day ->

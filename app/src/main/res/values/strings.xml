@@ -65,8 +65,15 @@
     <string name="body_info_cd">Body composition information</string>
     <string name="body_delta_first">First measurement</string>
     <string name="body_delta_unchanged">No change</string>
-    <string name="body_delta_vs_previous">vs previous measurement</string>
+    <string name="body_delta_vs_previous">vs previous</string>
     <string name="body_selector_cd">Choose the whole-body value to display</string>
+    <string name="body_composition_bar_cd">Body composition percentages</string>
+    <string name="body_bar_fat">Fat</string>
+    <string name="body_bar_muscle">Muscle</string>
+    <string name="body_bar_remaining">Other*</string>
+    <string name="body_bar_note">* Water, bones and other components (estimated)</string>
+    <string name="body_trend_last_n">Last %1$d measurements</string>
+    <string name="body_trend_open_cd">Open body composition trend</string>
     <string name="body_bmi_note">BMI is calculated from the profile height, not measured by the scale.</string>
     <string name="trends_title">Trends</string>
     <string name="trends_metric">Metric</string>

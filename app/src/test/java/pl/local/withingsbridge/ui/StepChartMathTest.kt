@@ -83,4 +83,34 @@ class StepChartMathTest {
         assertEquals(350f, StepChartMath.xFor(start.plusDays(20), viewport, 0f, 400f), 0.001f)
         assertEquals(250f, StepChartMath.xFor(start.plusDays(2), viewport, 0f, 400f), 0.001f)
     }
+
+    @Test
+    fun initialWindowKeepsLongHistoryPannableBeforeZoom() {
+        val longDays = (0 until 90).map { index ->
+            ActivityStepDay(start.plusDays(index.toLong()), (index + 1).toLong())
+        }
+        val full = StepChartMath.full(longDays)!!
+        val initial = StepChartMath.initial(longDays, maxVisibleDays = 30)!!
+
+        assertEquals(30, initial.dayCount)
+        assertEquals(full.endEpochDay, initial.endEpochDay)
+        assertTrue(!StepChartMath.isFull(initial, longDays))
+
+        val earlier = StepChartMath.pan(initial, longDays, 5f)
+        assertEquals(full.startEpochDay, earlier.startEpochDay)
+        assertEquals(initial.dayCount, earlier.dayCount)
+    }
+
+    @Test
+    fun yAxisTicksAlwaysCoverDataMaximum() {
+        val exactTick = StepChartMath.yAxisTicks(10_000.0)
+        val betweenTicks = StepChartMath.yAxisTicks(10_001.0)
+        val tiny = StepChartMath.yAxisTicks(0.35)
+
+        assertTrue(exactTick.last() >= 10_000.0)
+        assertTrue(betweenTicks.last() >= 10_001.0)
+        assertTrue(tiny.last() >= 0.35)
+        assertTrue(StepChartMath.yAxisTicks(0.0).last() >= 1.0)
+        assertTrue(StepChartMath.yAxisTicks(Double.NaN).last() >= 1.0)
+    }
 }

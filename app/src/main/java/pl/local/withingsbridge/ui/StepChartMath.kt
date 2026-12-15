@@ -21,6 +21,34 @@ internal object StepChartMath {
         return StepChartViewport(first, last)
     }
 
+    /**
+     * Default visible window. Long selected ranges keep all fetched days available to pan, but start with a readable
+     * recent window rather than squeezing 90 bars into one screen.
+     */
+    fun initial(days: List<ActivityStepDay>, maxVisibleDays: Int = 30): StepChartViewport? {
+        val full = full(days) ?: return null
+        val visible = maxVisibleDays.coerceAtLeast(1)
+        if (full.dayCount <= visible) return full
+        return StepChartViewport(full.endEpochDay - visible + 1L, full.endEpochDay)
+    }
+
+    /** Y-axis ticks whose last value is never below [maxValue], including when the nice step ends before it. */
+    fun yAxisTicks(maxValue: Double, target: Int = 4): List<Double> {
+        if (!maxValue.isFinite() || maxValue <= 0.0) return listOf(0.0, 1.0)
+        val ticks = ChartMath.niceTicks(0.0, maxValue, target).toMutableList()
+        if (ticks.isEmpty()) return listOf(0.0, 1.0)
+        if (ticks.last() >= maxValue) return ticks
+        val step = if (ticks.size > 1) ticks[1] - ticks[0] else maxValue
+        if (step <= 0.0 || !step.isFinite()) return listOf(0.0, maxValue)
+        var next = ticks.last() + step
+        while (next < maxValue) {
+            ticks += next
+            next += step
+        }
+        ticks += next
+        return ticks
+    }
+
     fun isFull(viewport: StepChartViewport, days: List<ActivityStepDay>): Boolean {
         val full = full(days) ?: return true
         return viewport.startEpochDay <= full.startEpochDay && viewport.endEpochDay >= full.endEpochDay
