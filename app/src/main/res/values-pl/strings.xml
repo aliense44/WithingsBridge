@@ -664,6 +664,7 @@
     <string name="activity_mapping_hint">Mapowanie dotyczy tylko dokładnie pokazanego źródła i typu rekordu. Nigdy nie zmienia przypisania wagi, mapowania WPP, synchronizacji BLE ani eksportu do Health Connect. Jeśli jedno źródło aplikacji miesza osoby, przypisanie całego źródła może błędnie przypisać część rekordów.</string>
     <string name="activity_unassigned">Brak przypisania</string>
     <string name="activity_status_permission">Brakuje uprawnień do aktywności lub zostały cofnięte. Nic nie odczytano.</string>
+    <string name="activity_status_permission_read_failed">Nie udało się odczytać stanu uprawnień do aktywności z Health Connect, więc żadne uprawnienie nie jest zgłaszane. Nic nie odczytano; spróbuj ponownie.</string>
     <string name="activity_status_history_permission">Odczyt 90 dni wymaga dostępu do historii Health Connect, ponieważ rekordy mogą być starsze niż 30 dni. Nic nie odczytano; użyj przycisku dostępu do historii pokazanego dla okna 90 dni.</string>
     <string name="activity_status_history_unavailable">Ta wersja Health Connect nie udostępnia funkcji historii wymaganej do odczytu 90 dni. Wybierz 7 lub 30 dni.</string>
     <string name="activity_status_unavailable">Health Connect nie jest dostępny na tym urządzeniu.</string>
@@ -683,6 +684,7 @@
     <string name="activity_sources_loaded" formatted="true">Wykryto źródła aktywności: %1$d.</string>
     <string name="activity_sources_loaded_partial" formatted="true">Odświeżono źródła aktywności dla dozwolonych typów rekordów: widoczne %1$d. Typy bez uprawnień nie zostały przeskanowane; ich istniejące źródła i mapowania zachowano.</string>
     <string name="activity_sources_error" formatted="true">Nie udało się odświeżyć źródeł aktywności (%1$s).</string>
+    <string name="activity_sources_partial_error" formatted="true">Źródła aktywności odświeżone, widoczne %1$d, ale część skanowania zakończyła się błędem (%2$s). Istniejące źródła i mapowania typu, którego odczyt się nie powiódł, zachowano.</string>
     <string name="activity_sources_none">Nie wykryto dozwolonych źródeł aktywności. Przyznaj uprawnienia do odczytu i odśwież. Źródeł bez możliwych do odczytania rekordów nie można pokazać.</string>
     <string name="activity_sources_not_scanned">Źródła aktywności nie zostały jeszcze przeskanowane w tej sesji. Użyj opcji odświeżenia źródeł przed przypisaniem lub odczytem.</string>
     <string name="activity_legacy_pending" formatted="true">Stary wybór aktywności dla całego urządzenia: %1$s.</string>

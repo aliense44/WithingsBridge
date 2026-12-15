@@ -97,6 +97,7 @@ import pl.local.withingsbridge.health.ActivitySource
 import pl.local.withingsbridge.health.ActivitySourceKind
 import pl.local.withingsbridge.health.ActivitySourceMapping
 import pl.local.withingsbridge.health.HealthActivityPolicy
+import pl.local.withingsbridge.health.staleActivityMappings
 import pl.local.withingsbridge.security.KlInput
 import pl.local.withingsbridge.security.KlStoreStatus
 import java.time.Instant
@@ -1135,10 +1136,7 @@ private fun ActivityContextCard(
     val currentMappings = mappings.filter { mapping ->
         sourceByKey[mapping.sourceKey]?.recordTypes?.contains(mapping.recordType) == true
     }
-    val staleMappings = if (sourcesScanned) mappings.filter { mapping ->
-        mapping.recordType in scannedTypes &&
-            sourceByKey[mapping.sourceKey]?.recordTypes?.contains(mapping.recordType) != true
-    } else emptyList()
+    val staleMappings = staleActivityMappings(mappings, sources, scannedTypes, sourcesScanned)
     val stepDuplicateRisk = HealthActivityPolicy.hasPotentialCrossProfileStepDuplicates(currentMappings, profiles)
     val staleGroups = staleMappings.groupBy { it.sourceKey }
 

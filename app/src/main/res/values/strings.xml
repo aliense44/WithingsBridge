@@ -664,6 +664,7 @@
     <string name="activity_mapping_hint">A mapping applies only to the exact source and record type shown. It never changes scale ownership, WPP mapping, BLE synchronization or Health Connect export. If one app source mixes people, assigning the whole source may misattribute some records.</string>
     <string name="activity_unassigned">Unassigned</string>
     <string name="activity_status_permission">Activity permissions are missing or were revoked. Nothing was read.</string>
+    <string name="activity_status_permission_read_failed">Could not read the activity permission state from Health Connect, so no permission is reported. Nothing was read; try again.</string>
     <string name="activity_status_history_permission">A 90-day read needs Health Connect history access because its records can be older than 30 days. Nothing was read; use the history access button shown for the 90-day window.</string>
     <string name="activity_status_history_unavailable">This Health Connect version does not offer the history feature required for a 90-day read. Choose 7 or 30 days.</string>
     <string name="activity_status_unavailable">Health Connect is not available on this device.</string>
@@ -683,6 +684,7 @@
     <string name="activity_sources_loaded" formatted="true">Activity sources discovered: %1$d.</string>
     <string name="activity_sources_loaded_partial" formatted="true">Activity sources refreshed for the granted record types: %1$d visible. Types without permission were not scanned; their existing sources and mappings were kept.</string>
     <string name="activity_sources_error" formatted="true">Could not refresh activity sources (%1$s).</string>
+    <string name="activity_sources_partial_error" formatted="true">Activity sources refreshed, %1$d visible, but part of the scan failed (%2$s). Existing sources and mappings of the failed type were kept.</string>
     <string name="activity_sources_none">No permitted activity sources were discovered. Grant read permissions and refresh. Sources with no readable records cannot be listed.</string>
     <string name="activity_sources_not_scanned">Activity sources have not been scanned in this session. Use Refresh activity sources before assigning or reading.</string>
     <string name="activity_legacy_pending" formatted="true">Old device-wide activity choice: %1$s.</string>

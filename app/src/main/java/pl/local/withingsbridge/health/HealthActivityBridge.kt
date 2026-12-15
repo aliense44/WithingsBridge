@@ -1,6 +1,7 @@
 package pl.local.withingsbridge.health
 
 import android.content.Context
+import android.os.Build
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.records.ExerciseSessionRecord
@@ -12,6 +13,7 @@ import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import java.time.Instant
 import java.time.Period
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Optional read-only Health Connect activity context. This is deliberately separate from [HealthConnectBridge],
@@ -27,93 +29,201 @@ internal class HealthActivityBridge(private val context: Context) {
         client.permissionController.getGrantedPermissions()
     } else emptySet()
 
-    suspend fun permissionState(): ActivityPermissionState {
+    /**
+     * Reads the permission state and reports a failed permission read instead of replacing it with an empty set
+     * silently. The environment is limited to the API level here because this path never queries the platform
+     * device-source metadata, so no U Extension lookup is repeated. A failed read is flagged on the returned state as
+     * well, so the screen does not claim that the user has to grant permissions when the read itself failed; the
+     * granted set and the permission mechanism are left unchanged.
+     */
+    suspend fun permissionState(onFailure: (ActivityScanFailure) -> Unit = {}): ActivityPermissionState {
         if (sdkStatus != HealthConnectClient.SDK_AVAILABLE) return ActivityPermissionState()
-        val granted = runCatching { grantedPermissions() }.getOrDefault(emptySet())
+        val environment = ActivityScanEnvironment(apiLevel = Build.VERSION.SDK_INT, extensionLevel = null)
+        var grantedReadFailed = false
+        val granted = try {
+            grantedPermissions()
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: Exception) {
+            onFailure(
+                activityScanFailure(
+                    stage = ActivityScanStage.PERMISSIONS,
+                    method = "permissionController.getGrantedPermissions",
+                    recordType = null,
+                    error = error,
+                    environment = environment,
+                ),
+            )
+            grantedReadFailed = true
+            emptySet()
+        }
         return ActivityPermissionState(
             granted = granted,
-            historyFeatureAvailable = historyFeatureAvailable(),
+            historyFeatureAvailable = historyFeatureAvailable(environment, onFailure),
+            grantedReadFailed = grantedReadFailed,
         )
     }
 
-    /** Checks the current Health Connect feature API before any history permission is offered or requested. */
-    fun historyFeatureAvailable(): Boolean = sdkStatus == HealthConnectClient.SDK_AVAILABLE && runCatching {
-        client.features.getFeatureStatus(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_HISTORY) ==
-            HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
-    }.getOrDefault(false)
+    /**
+     * Checks the current Health Connect feature API before any history permission is offered or requested. A failed
+     * feature read is reported as a PERMISSIONS-stage failure and still returns the safe false fallback, instead of
+     * hiding the reason behind a silent default.
+     */
+    fun historyFeatureAvailable(
+        environment: ActivityScanEnvironment? = null,
+        onFailure: (ActivityScanFailure) -> Unit = {},
+    ): Boolean = sdkStatus == HealthConnectClient.SDK_AVAILABLE && historyFeatureAvailableOrFalse(
+        readStatus = {
+            client.features.getFeatureStatus(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_HISTORY) ==
+                HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
+        },
+        environment = environment
+            ?: ActivityScanEnvironment(apiLevel = Build.VERSION.SDK_INT, extensionLevel = null),
+        onFailure = onFailure,
+    )
 
     /**
      * Discovers sources only from the record types that were granted and requested for this scan. The optional
      * platform device-source metadata is descriptive and is accepted only for an exact package observed in readable
      * records; it never creates a source or infers ownership. Any platform failure leaves the app-origin path intact.
      */
-    suspend fun discoverSources(scannedTypes: Set<ActivityRecordType>): List<ActivitySource> {
+    suspend fun discoverSources(scannedTypes: Set<ActivityRecordType>): ActivitySourceScan {
         check(sdkStatus == HealthConnectClient.SDK_AVAILABLE) { "Health Connect is not available on this device." }
-        val granted = grantedPermissions()
+        val apiLevel = Build.VERSION.SDK_INT
+        val environmentFailures = mutableListOf<Pair<String, Throwable>>()
+        val extensionLevel = PlatformDeviceSourceApi.uExtensionLevel { method, error ->
+            environmentFailures += method to error
+        }
+        val environment = ActivityScanEnvironment(apiLevel = apiLevel, extensionLevel = extensionLevel)
+        val failures = environmentFailures.mapTo(mutableListOf<ActivityScanFailure>()) { (method, error) ->
+            activityScanFailure(ActivityScanStage.SOURCE_METADATA, method, null, error, environment)
+        }
+        val granted = try {
+            grantedPermissions()
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: Exception) {
+            failures += activityScanFailure(
+                stage = ActivityScanStage.PERMISSIONS,
+                method = "permissionController.getGrantedPermissions",
+                recordType = null,
+                error = error,
+                environment = environment,
+            )
+            return ActivitySourceScan(
+                sources = emptyList(),
+                failures = failures,
+                successfullyScannedTypes = emptySet(),
+            )
+        }
         val readable = HealthActivityPolicy.readableRecordTypes(granted)
         val selected = scannedTypes.intersect(readable)
-        if (selected.isEmpty()) return emptyList()
+        if (selected.isEmpty()) {
+            return ActivitySourceScan(
+                sources = emptyList(),
+                failures = failures,
+                successfullyScannedTypes = emptySet(),
+            )
+        }
 
         val end = Instant.now()
         val days = if (HealthActivityPolicy.PERMISSION_HISTORY in granted) 90 else 30
         val range = TimeRangeFilter.between(end.minusSeconds(days.toLong() * 24L * 60L * 60L), end)
-        val samples = mutableListOf<ActivitySourceSample>()
 
-        if (ActivityRecordType.STEPS in selected) {
-            readAllActivityPages { pageToken ->
-                val response = client.readRecords(
-                    ReadRecordsRequest(
-                        recordType = StepsRecord::class,
-                        timeRangeFilter = range,
-                        pageSize = PAGE_SIZE,
-                        pageToken = pageToken,
-                    ),
-                )
-                ActivityRecordPage(response.records, response.pageToken)
-            }.forEach { record ->
-                samples += ActivitySourceSample(
-                    packageName = record.metadata.dataOrigin.packageName,
-                    recordType = ActivityRecordType.STEPS,
-                    deviceType = record.metadata.device?.type,
-                    manufacturer = record.metadata.device?.manufacturer,
-                    model = record.metadata.device?.model,
-                )
-            }
+        val read = readActivitySamplesByType(
+            selectedTypes = selected,
+            environment = environment,
+            readSteps = { readStepSamples(range) },
+            readExerciseSessions = { readExerciseSamples(range) },
+            onFailure = { failure -> failures += failure },
+        )
+
+        val platform = try {
+            PlatformDeviceSourceApi.read(
+                context = context,
+                apiLevel = apiLevel,
+                extensionLevel = extensionLevel,
+                onFailure = { method, error ->
+                    failures += activityScanFailure(
+                        stage = ActivityScanStage.SOURCE_METADATA,
+                        method = method,
+                        recordType = null,
+                        error = error,
+                        environment = environment,
+                    )
+                },
+            )
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: Exception) {
+            failures += activityScanFailure(
+                stage = ActivityScanStage.SOURCE_METADATA,
+                method = "PlatformDeviceSourceApi.read",
+                recordType = null,
+                error = error,
+                environment = environment,
+            )
+            null
         }
-
-        if (ActivityRecordType.EXERCISE_SESSION in selected) {
-            readAllActivityPages { pageToken ->
-                val response = client.readRecords(
-                    ReadRecordsRequest(
-                        recordType = ExerciseSessionRecord::class,
-                        timeRangeFilter = range,
-                        pageSize = PAGE_SIZE,
-                        pageToken = pageToken,
-                    ),
-                )
-                ActivityRecordPage(response.records, response.pageToken)
-            }.forEach { record ->
-                samples += ActivitySourceSample(
-                    packageName = record.metadata.dataOrigin.packageName,
-                    recordType = ActivityRecordType.EXERCISE_SESSION,
-                    deviceType = record.metadata.device?.type,
-                    manufacturer = record.metadata.device?.manufacturer,
-                    model = record.metadata.device?.model,
-                )
-            }
-        }
-
-        val platform = runCatching { PlatformDeviceSourceApi.read(context) }.getOrNull()
         val platformMetadata = platform?.metadataByPackage().orEmpty()
-        return HealthActivityPolicy.withInstalledLabels(
+        val sources = HealthActivityPolicy.withInstalledLabels(
             HealthActivityPolicy.discoverSources(
-                samples = samples,
+                samples = read.samples,
                 platformDeviceSources = platformMetadata,
                 currentDevicePackage = platform?.currentDevicePackage,
             ),
             ::installedLabel,
         )
+        return ActivitySourceScan(
+            sources = sources,
+            failures = failures,
+            successfullyScannedTypes = read.succeededTypes,
+        )
     }
+
+    /** Reads only the STEPS window. Its failure is reported by the caller and never blocks the exercise read. */
+    private suspend fun readStepSamples(range: TimeRangeFilter): List<ActivitySourceSample> =
+        readAllActivityPages { pageToken ->
+            val response = client.readRecords(
+                ReadRecordsRequest(
+                    recordType = StepsRecord::class,
+                    timeRangeFilter = range,
+                    pageSize = PAGE_SIZE,
+                    pageToken = pageToken,
+                ),
+            )
+            ActivityRecordPage(response.records, response.pageToken)
+        }.map { record ->
+            ActivitySourceSample(
+                packageName = record.metadata.dataOrigin.packageName,
+                recordType = ActivityRecordType.STEPS,
+                deviceType = record.metadata.device?.type,
+                manufacturer = record.metadata.device?.manufacturer,
+                model = record.metadata.device?.model,
+            )
+        }
+
+    /** Reads only the EXERCISE_SESSION window. Its failure is reported by the caller and never blocks the steps read. */
+    private suspend fun readExerciseSamples(range: TimeRangeFilter): List<ActivitySourceSample> =
+        readAllActivityPages { pageToken ->
+            val response = client.readRecords(
+                ReadRecordsRequest(
+                    recordType = ExerciseSessionRecord::class,
+                    timeRangeFilter = range,
+                    pageSize = PAGE_SIZE,
+                    pageToken = pageToken,
+                ),
+            )
+            ActivityRecordPage(response.records, response.pageToken)
+        }.map { record ->
+            ActivitySourceSample(
+                packageName = record.metadata.dataOrigin.packageName,
+                recordType = ActivityRecordType.EXERCISE_SESSION,
+                deviceType = record.metadata.device?.type,
+                manufacturer = record.metadata.device?.manufacturer,
+                model = record.metadata.device?.model,
+            )
+        }
 
     /**
      * Reads a descriptive window for an explicit source set. A missing permission removes only that type from this
@@ -218,4 +328,29 @@ internal class HealthActivityBridge(private val context: Context) {
     private companion object {
         const val PAGE_SIZE = 1_000
     }
+}
+
+/**
+ * Runs the feature-status read and converts a real failure into a PERMISSIONS-stage failure. The caller still gets
+ * the safe false fallback, and cancellation is rethrown rather than recorded as a platform failure.
+ */
+internal fun historyFeatureAvailableOrFalse(
+    readStatus: () -> Boolean,
+    environment: ActivityScanEnvironment,
+    onFailure: (ActivityScanFailure) -> Unit,
+): Boolean = try {
+    readStatus()
+} catch (cancellation: CancellationException) {
+    throw cancellation
+} catch (error: Exception) {
+    onFailure(
+        activityScanFailure(
+            stage = ActivityScanStage.PERMISSIONS,
+            method = "HealthConnectFeatures.getFeatureStatus",
+            recordType = null,
+            error = error,
+            environment = environment,
+        ),
+    )
+    false
 }

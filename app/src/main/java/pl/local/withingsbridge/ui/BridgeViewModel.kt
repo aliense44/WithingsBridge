@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.cancellation.CancellationException
 import pl.local.withingsbridge.BuildConfig
 import pl.local.withingsbridge.R
 import pl.local.withingsbridge.ls
@@ -35,9 +36,18 @@ import pl.local.withingsbridge.health.HealthActivityPreferences
 import pl.local.withingsbridge.health.HealthActivityPolicy
 import pl.local.withingsbridge.health.ActivityWindowSummary
 import pl.local.withingsbridge.health.ActivityWindow
+import pl.local.withingsbridge.health.ActivityPermissionNotice
 import pl.local.withingsbridge.health.ActivityPermissionState
+import pl.local.withingsbridge.health.activityPermissionNotice
+import pl.local.withingsbridge.health.unreadActivityPermissionState
 import pl.local.withingsbridge.health.ActivitySource
 import pl.local.withingsbridge.health.ActivityRecordType
+import pl.local.withingsbridge.health.ActivityScanDiagnostics
+import pl.local.withingsbridge.health.ActivityScanEnvironment
+import pl.local.withingsbridge.health.ActivityScanStage
+import pl.local.withingsbridge.health.ActivityScanStatus
+import pl.local.withingsbridge.health.activityScanFailure
+import pl.local.withingsbridge.health.applyActivityScan
 import pl.local.withingsbridge.health.HealthExportPolicy
 import pl.local.withingsbridge.health.AutomaticExportSettings
 import pl.local.withingsbridge.health.AutomaticExportSettingsStore
@@ -457,9 +467,31 @@ class BridgeViewModel private constructor(
     /** Refreshes activity permission state used to offer per-type and just-in-time history access. */
     fun refreshActivityPermissionState() {
         viewModelScope.launch {
-            _activityPermissionState.value = runCatching { healthActivity.permissionState() }
-                .getOrDefault(ActivityPermissionState())
+            _activityPermissionState.value = activityPermissionStateForDiagnostics()
         }
+    }
+
+    /**
+     * Reads the permission state and journals a failed read instead of silently substituting an empty set.
+     * Cancellation is rethrown so a cancelled screen load is never reported as a permission failure.
+     */
+    private suspend fun activityPermissionStateForDiagnostics(): ActivityPermissionState = try {
+        healthActivity.permissionState { failure ->
+            ActivityScanDiagnostics.lines(failure).forEach(diagnostics::add)
+        }
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (error: Exception) {
+        ActivityScanDiagnostics.lines(
+            activityScanFailure(
+                stage = ActivityScanStage.PERMISSIONS,
+                method = "HealthActivityBridge.permissionState",
+                recordType = null,
+                error = error,
+                environment = ActivityScanEnvironment(),
+            ),
+        ).forEach(diagnostics::add)
+        unreadActivityPermissionState()
     }
 
     /** Refreshes only source types whose read permission is granted, preserving unscanned sources and mappings. */
@@ -471,35 +503,55 @@ class BridgeViewModel private constructor(
         viewModelScope.launch {
             _activitySourceLoading.value = true
             try {
-                val permissionState = runCatching { healthActivity.permissionState() }
-                    .getOrDefault(ActivityPermissionState())
+                val permissionState = activityPermissionStateForDiagnostics()
                 _activityPermissionState.value = permissionState
                 val scannedTypes = HealthActivityPolicy.readableRecordTypes(permissionState.granted)
                 if (scannedTypes.isEmpty()) {
-                    _activitySourceMessage.value = getApplication<Application>().ls(R.string.activity_status_permission)
+                    _activitySourceMessage.value = getApplication<Application>().ls(
+                        activityPermissionMessageRes(activityPermissionNotice(permissionState)),
+                    )
                     return@launch
                 }
-                val discovered = healthActivity.discoverSources(scannedTypes)
-                _activitySources.value = HealthActivityPolicy.mergeSourceScan(
-                    previous = _activitySources.value,
-                    discovered = discovered,
-                    scannedTypes = scannedTypes,
-                )
+                val scan = healthActivity.discoverSources(scannedTypes)
+                val outcome = applyActivityScan(previous = _activitySources.value, scan = scan)
+                _activitySources.value = outcome.sources
                 _activitySourcesScanned.value = true
-                _activityScannedTypes.value = scannedTypes
+                _activityScannedTypes.value = scan.successfullyScannedTypes
                 val scannedAt = System.currentTimeMillis()
                 healthActivityPreferences.setLastSourceScanMillis(scannedAt)
                 _activityLastSourceScanAtMillis.value = scannedAt
-                _activitySourceMessage.value = getApplication<Application>().ls(
-                    if (scannedTypes.size < ActivityRecordType.entries.size) {
-                        R.string.activity_sources_loaded_partial
-                    } else R.string.activity_sources_loaded,
-                    _activitySources.value.size,
-                )
+                scan.failures.forEach { failure ->
+                    ActivityScanDiagnostics.lines(failure).forEach(diagnostics::add)
+                }
+                val failedStep = scan.failures.firstOrNull()?.exceptionClass?.substringAfterLast('.') ?: "?"
+                _activitySourceMessage.value = when (outcome.status) {
+                    ActivityScanStatus.FULL_SUCCESS -> getApplication<Application>().ls(
+                        R.string.activity_sources_loaded,
+                        _activitySources.value.size,
+                    )
+                    ActivityScanStatus.PARTIAL_TYPES -> getApplication<Application>().ls(
+                        R.string.activity_sources_loaded_partial,
+                        _activitySources.value.size,
+                    )
+                    ActivityScanStatus.PARTIAL_WITH_ERROR -> getApplication<Application>().ls(
+                        R.string.activity_sources_partial_error,
+                        _activitySources.value.size,
+                        failedStep,
+                    )
+                    ActivityScanStatus.TOTAL_FAILURE -> getApplication<Application>().ls(
+                        R.string.activity_sources_error,
+                        failedStep,
+                    )
+                    ActivityScanStatus.NOTHING_AVAILABLE -> getApplication<Application>().ls(R.string.activity_sources_none)
+                }
                 diagnostics.add(
-                    "Health Connect activity: source scan completed; scanned_types=${scannedTypes.size}; " +
-                        "sources=${_activitySources.value.size}; no activity values logged.",
+                    "Health Connect activity: source scan completed; status=${outcome.status.name}; " +
+                        "selected_types=${scannedTypes.size}; read_types=${scan.successfullyScannedTypes.size}; " +
+                        "sources=${_activitySources.value.size}; failed_steps=${scan.failures.size}; " +
+                        "no activity values logged.",
                 )
+            } catch (cancellation: CancellationException) {
+                throw cancellation
             } catch (e: Exception) {
                 _activitySourceMessage.value = getApplication<Application>().ls(R.string.activity_sources_error, e.javaClass.simpleName)
                 diagnostics.add("Health Connect activity: source scan failed; exception=${e.javaClass.simpleName}.")
@@ -593,14 +645,15 @@ class BridgeViewModel private constructor(
                     )
                     return@launch
                 }
-                val permissionState = runCatching { healthActivity.permissionState() }
-                    .getOrDefault(ActivityPermissionState())
+                val permissionState = activityPermissionStateForDiagnostics()
                 _activityPermissionState.value = permissionState
                 val permittedSteps = if (permissionState.stepsGranted) stepPackages else emptySet()
                 val permittedExercise = if (permissionState.exerciseGranted) exercisePackages else emptySet()
                 if (permittedSteps.isEmpty() && permittedExercise.isEmpty()) {
                     _activitySummary.value = null
-                    _activityMessage.value = getApplication<Application>().ls(R.string.activity_status_permission)
+                    _activityMessage.value = getApplication<Application>().ls(
+                        activityPermissionMessageRes(activityPermissionNotice(permissionState)),
+                    )
                     return@launch
                 }
                 val readTypes = buildSet {
@@ -763,4 +816,13 @@ class BridgeViewModel private constructor(
         manualToken = null
         super.onCleared()
     }
+}
+
+/**
+ * The permission notice decides the message; a failed permission read must never reuse the text that tells the user
+ * permissions are missing. Kept as a pure function so the mapping can be tested without the Android framework.
+ */
+internal fun activityPermissionMessageRes(notice: ActivityPermissionNotice): Int = when (notice) {
+    ActivityPermissionNotice.PERMISSION_READ_FAILED -> R.string.activity_status_permission_read_failed
+    ActivityPermissionNotice.PERMISSION_MISSING -> R.string.activity_status_permission
 }
