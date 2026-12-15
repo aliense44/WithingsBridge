@@ -270,13 +270,15 @@ private fun BodyCompositionContent(
                 }
             }
         } else {
-            if (silhouette != null) {
-                BodySilhouette(
-                    asset = silhouette,
-                    modifier = Modifier.align(Alignment.CenterHorizontally).height(260.dp).fillMaxWidth(),
-                )
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (silhouette != null) {
+                    BodySilhouette(
+                        asset = silhouette,
+                        modifier = Modifier.align(Alignment.CenterHorizontally).height(260.dp).fillMaxWidth(),
+                    )
+                }
+                BodyCardGrid(cards, selected, onSelect)
             }
-            BodyCardGrid(cards, selected, onSelect)
         }
     }
 }
