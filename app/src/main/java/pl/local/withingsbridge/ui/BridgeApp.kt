@@ -281,6 +281,7 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                 onMapWppUser = viewModel::mapWppUser,
                 onSaveProfile = viewModel::saveProfile,
                 onProfileHeight = viewModel::setProfileHeight,
+                onProfileDemographics = viewModel::setProfileDemographics,
                 onProfileConsent = viewModel::setProfileExportConsent,
                 onProfileAutoExport = viewModel::setProfileAutoExport,
                 onArchiveProfile = viewModel::archiveProfile,
@@ -343,6 +344,7 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                             onMap = viewModel::mapWppUser,
                             onSaveProfile = viewModel::saveProfile,
                             onProfileHeight = viewModel::setProfileHeight,
+                            onProfileDemographics = viewModel::setProfileDemographics,
                             onProfileConsent = viewModel::setProfileExportConsent,
                             onProfileAutoExport = viewModel::setProfileAutoExport,
                             onArchiveProfile = viewModel::archiveProfile,
@@ -479,10 +481,13 @@ internal fun WppProfileMappingCard(
     onArchiveProfile: (String) -> Unit,
     profileMeasurementCounts: Map<String, Int> = emptyMap(),
     onProfileHeight: (String, String) -> Unit = { _, _ -> },
+    onProfileDemographics: (String, String, String) -> Unit = { _, _, _ -> },
 ) {
     var newProfileName by remember { mutableStateOf("") }
     var editedNames by remember(profiles) { mutableStateOf(profiles.associate { it.name to it.name }) }
     var editedHeights by remember(profiles) { mutableStateOf(profiles.associate { it.name to (it.heightCm?.toString().orEmpty()) }) }
+    var editedDatesOfBirth by remember(profiles) { mutableStateOf(profiles.associate { it.name to it.dateOfBirth.orEmpty() }) }
+    var editedSexes by remember(profiles) { mutableStateOf(profiles.associate { it.name to it.biologicalSex.orEmpty() }) }
     var targetProfile by remember(profiles) { mutableStateOf(profiles.firstOrNull()?.name.orEmpty()) }
     var applyToExisting by remember { mutableStateOf(false) }
     var pendingMove by remember { mutableStateOf<Pair<Long, String>?>(null) }
@@ -541,6 +546,56 @@ internal fun WppProfileMappingCard(
                             enabled = editedHeights[profile.name].isNullOrBlank() || pl.local.withingsbridge.data.ProfileHeight.parse(editedHeights[profile.name].orEmpty()) != null,
                             modifier = Modifier.fillMaxWidth(),
                         ) { Text(stringResource(R.string.prof_save_height)) }
+                    }
+                    if (profile.dateOfBirth.isNullOrBlank() || profile.biologicalSex.isNullOrBlank()) {
+                        Text(
+                            stringResource(R.string.prof_demographics_optional),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    OutlinedTextField(
+                        value = editedDatesOfBirth[profile.name].orEmpty(),
+                        onValueChange = { editedDatesOfBirth = editedDatesOfBirth + (profile.name to it.take(10)) },
+                        label = { Text(stringResource(R.string.prof_dob_label)) },
+                        supportingText = { Text(stringResource(R.string.prof_dob_hint)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(stringResource(R.string.prof_sex_label), style = MaterialTheme.typography.bodySmall)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        pl.local.withingsbridge.data.BiologicalSex.entries.forEach { sex ->
+                            FilterChip(
+                                selected = editedSexes[profile.name].equals(sex.storageValue, ignoreCase = true),
+                                onClick = {
+                                    editedSexes = editedSexes + (profile.name to if (editedSexes[profile.name].equals(sex.storageValue, true)) "" else sex.storageValue)
+                                },
+                                label = {
+                                    Text(
+                                        stringResource(
+                                            if (sex == pl.local.withingsbridge.data.BiologicalSex.FEMALE) R.string.prof_sex_female else R.string.prof_sex_male,
+                                        ),
+                                    )
+                                },
+                            )
+                        }
+                    }
+                    val editedDob = editedDatesOfBirth[profile.name].orEmpty()
+                    val dobValid = editedDob.isBlank() || pl.local.withingsbridge.data.ProfileAge.parseDateOfBirth(editedDob) != null
+                    val demographicsChanged = editedDob != profile.dateOfBirth.orEmpty() ||
+                        !editedSexes[profile.name].orEmpty().equals(profile.biologicalSex.orEmpty(), ignoreCase = true)
+                    if (demographicsChanged) {
+                        OutlinedButton(
+                            onClick = {
+                                onProfileDemographics(
+                                    profile.name,
+                                    editedDatesOfBirth[profile.name].orEmpty(),
+                                    editedSexes[profile.name].orEmpty(),
+                                )
+                            },
+                            enabled = dobValid,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text(stringResource(R.string.prof_save_demographics)) }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(profile.exportConsent, { onProfileConsent(profile.name, it) })

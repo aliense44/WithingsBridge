@@ -623,6 +623,40 @@
     <string name="indicator_not_enough_history">Za mało historii pomiarów do porównania.</string>
     <string name="indicator_no_profile">Brak wybranego profilu lokalnego do porównania historii.</string>
     <string name="indicator_no_reliable">Brak wiarygodnego wskaźnika dla tej wartości.</string>
+
+    <string name="prof_demographics_optional">Data urodzenia i płeć biologiczna są opcjonalne, pozostają na tym urządzeniu i nie są eksportowane ani objęte kopią zapasową. Dodaj je, aby włączyć zakresy odniesienia zależne od wieku.</string>
+    <string name="prof_dob_label">Data urodzenia (opcjonalnie)</string>
+    <string name="prof_dob_hint">RRRR-MM-DD; służy do wieku w chwili każdego historycznego ważenia.</string>
+    <string name="prof_sex_label">Płeć biologiczna (opcjonalnie)</string>
+    <string name="prof_sex_female">Kobieta</string>
+    <string name="prof_sex_male">Mężczyzna</string>
+    <string name="prof_save_demographics">Zapisz datę urodzenia i płeć</string>
+    <string name="vm_demographics_saved">Dane demograficzne profilu zapisano lokalnie.</string>
+    <string name="vm_demographics_invalid">Wpisz prawidłową przeszłą datę urodzenia i wybierz jedną wartość płci albo pozostaw pola puste.</string>
+    <string name="indicator_min">Min</string>
+    <string name="indicator_median">Mediana</string>
+    <string name="indicator_max">Maks</string>
+    <string name="indicator_personal_history_n" formatted="true">Historia osobista · wcześniejsze ważenia: %1$d</string>
+    <string name="indicator_personal_no_profile">Historia osobista wymaga wybranego profilu lokalnego.</string>
+    <string name="indicator_personal_not_enough">Historia osobista wymaga co najmniej 3 ściśle wcześniejszych ważeń.</string>
+    <string name="indicator_reference_no_profile">Brak zakresu odniesienia bez wybranego profilu lokalnego.</string>
+    <string name="indicator_reference_no_dob">Brak dorosłego zakresu odniesienia bez daty urodzenia.</string>
+    <string name="indicator_reference_under_twenty">Dorosłych zakresów odniesienia nie stosuje się poniżej 20. roku życia.</string>
+    <string name="indicator_reference_no_height">Brak interwału masy pochodzącego z BMI bez historycznego wzrostu.</string>
+    <string name="indicator_reference_none">Dla tego parametru nie ustalono wiarygodnego zakresu odniesienia dla WBS13.</string>
+    <string name="indicator_no_reliable_short">Dla tej wartości nie ma wiarygodnego wskaźnika.</string>
+    <string name="indicator_reference_bmi">Odniesienie · kategorie BMI dla dorosłych CDC (przesiew kliniczny)</string>
+    <string name="indicator_reference_weight">Odniesienie · interwał masy dorosłej pochodzący z BMI</string>
+    <string name="indicator_reference_vfi">Odniesienie · wskaźnik tłuszczu trzewnego Withings (zakres producenta)</string>
+    <string name="indicator_weight_interval_numeric" formatted="true">Interwał z BMI: %1$s–%2$s kg</string>
+    <string name="indicator_weight_note">Obliczone z kategorii BMI dla dorosłych CDC i historycznego wzrostu w chwili tego ważenia. To nie jest masa idealna ani cel odchudzania.</string>
+    <string name="indicator_vfi_note">Withings Visceral Fat Index: 0–5 norma, 5,1–20 wysoki. Zastrzeżony wskaźnik urządzenia, nie kliniczny procent tłuszczu.</string>
+    <string name="indicator_legend_title">Legenda wskaźników</string>
+    <string name="indicator_legend_personal">Historia osobista: min, mediana i maks z wyłącznie wcześniejszych ważeń; trójkąt i linia oznaczają wybrane ważenie. Neutralne porównanie, nie ocena zdrowia.</string>
+    <string name="indicator_legend_bmi">BMI dorosłych CDC: kategorie przesiewowe poniżej 18,5; 18,5–24,9; 25–29,9 i 30 lub więcej. To nie diagnoza.</string>
+    <string name="indicator_legend_weight">Interwał masy z BMI: niebieski pas obliczony z kategorii BMI dorosłych CDC i historycznego wzrostu. To nie masa idealna ani cel odchudzania.</string>
+    <string name="indicator_legend_vfi">Zastrzeżony wskaźnik tłuszczu trzewnego Withings: fioletowy 0–5 norma, pomarańczowy powyżej 5 do 20 wysoki. Wskaźnik producenta, nie kliniczny procent.</string>
+    <string name="indicator_legend_no_reference">Brak kolorowego paska oznacza, że dla tego parametru nie ustalono wiarygodnego zakresu odniesienia dla WBS13.</string>
     <string name="detail_bia_note">Wyniki składu ciała BIA mogą zależeć od nawodnienia. Nie są diagnozą.</string>
     <string name="prof_default_title">Profil domyślny</string>
     <string name="prof_default_hint">Profil pokazywany po uruchomieniu aplikacji. Nie zmienia mapowań WPP, historii ani zgód eksportowych.</string>

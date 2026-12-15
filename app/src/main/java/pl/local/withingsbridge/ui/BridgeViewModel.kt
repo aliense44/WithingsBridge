@@ -509,6 +509,15 @@ class BridgeViewModel private constructor(
         }
     }
 
+    fun setProfileDemographics(profile: String, dateOfBirth: String, biologicalSex: String) {
+        viewModelScope.launch {
+            val saved = repository.setProfileDemographics(profile, dateOfBirth, biologicalSex)
+            _status.value = getApplication<Application>().ls(
+                if (saved) R.string.vm_demographics_saved else R.string.vm_demographics_invalid,
+            )
+        }
+    }
+
     fun archiveProfile(profile: String) {
         viewModelScope.launch {
             val archived = repository.archiveProfile(profile)

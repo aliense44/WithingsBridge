@@ -74,6 +74,10 @@ data class LocalProfile(
     @ColumnInfo(defaultValue = "0") val autoExportEnabled: Boolean = false,
     @ColumnInfo(defaultValue = "0") val archived: Boolean = false,
     @ColumnInfo(defaultValue = "NULL") val heightCm: Int? = null,
+    /** ISO local date (yyyy-MM-dd), optional and kept on this device only. */
+    @ColumnInfo(defaultValue = "NULL") val dateOfBirth: String? = null,
+    /** [BiologicalSex.storageValue], optional and kept on this device only. */
+    @ColumnInfo(defaultValue = "NULL") val biologicalSex: String? = null,
     val createdAtMillis: Long = System.currentTimeMillis(),
 )
 

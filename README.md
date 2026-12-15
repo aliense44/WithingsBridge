@@ -9,7 +9,7 @@ Independent open-source project for local synchronization of compatible Withings
 
 Withings Bridge reads stored measurements over Bluetooth Low Energy, keeps the history on the phone and can export user-approved records to Health Connect. It does not use a Withings cloud account for synchronization.
 
-**Current version:** 2.3.0 (versionCode 14).
+**Current version:** 2.3.1 (versionCode 15).
 
 > This is an independent project. It is not an official Withings product and is not sponsored, endorsed or supported by Withings. “Withings” is used only to identify compatible hardware. The included app logo is the Withings Bridge logo, not a Withings logo.
 
@@ -35,6 +35,18 @@ The target hardware is the Withings Body Smart (WBS13) and a Samsung Galaxy S23 
 Compatibility depends on the scale firmware, Android Bluetooth stack, pairing state and availability of its local association secret (KL). Open an issue with redacted diagnostics if a different setup is tested. Never attach a real KL, account credential, database or raw measurement capture.
 
 The WBS13 measures the whole body only. It provides no segmental data for arms, legs or trunk, and the app neither shows nor implies any.
+
+## Version 2.3.1
+
+Version 2.3.1 (versionCode 15) adds optional local demographic fields, historical age-aware reference calculations, dual indicators in the Trends selected-weigh-in panel and metric-specific vector icons. Package id and signing configuration are unchanged.
+
+- Local profiles can store an optional date of birth and one of exactly two biological-sex values. They stay on the phone, are not included in Health Connect export, logs, diagnostics or automatic backups, and existing profiles remain valid when they are missing. No value is inferred from a name, measurement or WPP ID.
+- Date of birth is entered as an ISO local date. Completed age is calculated at each historical weigh-in's local calendar date, including a defined leap-day rule; today's age is never substituted. Historical BMI and BMI-derived weight use the dated height history that applied at the weigh-in.
+- The Room schema moves from 7 to 8 with an additive migration. Existing measurements, profiles, WPP mappings, height history, KL and export state are preserved; no destructive migration is used.
+- The selected-weigh-in panel now has two separate indicators where available: a neutral personal-history min/median/max comparison using only strictly earlier weigh-ins (at least three), and a source-labelled reference indicator. Personal history is never presented as a medical norm.
+- Reference indicators are limited to CDC adult BMI (age 20+), a BMI-derived adult weight interval with historical height (age 20+) and the Withings-specific visceral-fat index (0–5 normal, 5.1–20 high). Population/research models are not turned into WBS13 norms; unsupported metrics show an explicit no-reliable-reference state. See [reference ranges](docs/REFERENCE_RANGES.md).
+- The selected-weigh-in card includes a compact legend for the personal-history markers, clinical BMI categories, BMI-derived weight and manufacturer-specific visceral-fat score, and explains when no coloured reference bar is available. Metric rows use separate scalable vector icons, with the text label retained for accessibility. No emoji, icon-sheet bitmap, low-resolution raster or Withings logo is used.
+- Existing chart gestures, History, KL, BLE/WPP and Health Connect export behaviour are preserved.
 
 ## Version 2.3.0
 
@@ -208,7 +220,7 @@ Screenshots will be added after capture with synthetic, clearly labeled demo mea
 - Stored status messages keep the language active when they were produced.
 - The profile table is still keyed by profile name; a surrogate-id migration was deferred because it could not be verified without a device.
 - Background BLE delivery depends on the phone vendor and cannot be guaranteed.
-- Automatic two-account Google Health export is not implemented; Health Connect is one shared local store, not a separate account store. Only adult BMI has a sourced reference range in 2.3.0, and other parameters intentionally show no range.
+- Automatic two-account Google Health export is not implemented; Health Connect is one shared local store, not a separate account store. Only the sourced models listed in [reference ranges](docs/REFERENCE_RANGES.md) are shown; other parameters intentionally show no range.
 - Interactive trend gestures still require manual testing on the target phone; pinch, pan and tap cannot be validated as a hardware experience by unit tests alone.
 
 ## Troubleshooting

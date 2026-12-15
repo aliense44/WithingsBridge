@@ -156,6 +156,9 @@ interface LocalProfilesDao {
     @Query("UPDATE local_profiles SET heightCm = :heightCm WHERE name = :name AND archived = 0")
     suspend fun setHeight(name: String, heightCm: Int?): Int
 
+    @Query("UPDATE local_profiles SET dateOfBirth = :dateOfBirth, biologicalSex = :biologicalSex WHERE name = :name AND archived = 0")
+    suspend fun setDemographics(name: String, dateOfBirth: String?, biologicalSex: String?): Int
+
     @Query("SELECT * FROM profile_height_history ORDER BY profileName, effectiveFromMillis")
     fun observeHeightHistory(): Flow<List<ProfileHeightChange>>
 
@@ -171,7 +174,7 @@ interface LocalProfilesDao {
 
 @Database(
     entities = [MeasurementEntity::class, WppProfileMapping::class, LocalProfile::class, ProfileHeightChange::class, DeletedMeasurement::class],
-    version = 7,
+    version = 8,
     exportSchema = true,
 )
 abstract class BridgeDatabase : RoomDatabase() {
@@ -268,6 +271,14 @@ abstract class BridgeDatabase : RoomDatabase() {
             }
         }
 
+        /** Additive demographics columns; all existing profiles, measurements and height history stay untouched. */
+        val MIGRATION_7_8 = object : androidx.room.migration.Migration(7, 8) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE local_profiles ADD COLUMN dateOfBirth TEXT DEFAULT NULL")
+                db.execSQL("ALTER TABLE local_profiles ADD COLUMN biologicalSex TEXT DEFAULT NULL")
+            }
+        }
+
         fun get(context: Context): BridgeDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, BridgeDatabase::class.java, "withings_bridge.db")
                 .addMigrations(MIGRATION_1_2)
@@ -276,6 +287,7 @@ abstract class BridgeDatabase : RoomDatabase() {
                 .addMigrations(MIGRATION_4_5)
                 .addMigrations(MIGRATION_5_6)
                 .addMigrations(MIGRATION_6_7)
+                .addMigrations(MIGRATION_7_8)
                 .build().also { instance = it }
         }
     }

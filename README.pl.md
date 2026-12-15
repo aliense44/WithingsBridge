@@ -9,7 +9,7 @@ Niezależny projekt open source do lokalnej synchronizacji zgodnych wag Withings
 
 Withings Bridge odczytuje zapisane pomiary przez Bluetooth Low Energy, przechowuje historię lokalnie i może eksportować zatwierdzone przez użytkownika rekordy do Health Connect. Synchronizacja nie używa chmury Withings.
 
-**Aktualna wersja:** 2.3.0 (versionCode 14).
+**Aktualna wersja:** 2.3.1 (versionCode 15).
 
 > To niezależny projekt, nieoficjalny produkt Withings; firma go nie sponsoruje, nie zatwierdza ani nie wspiera. Nazwa „Withings” służy wyłącznie do wskazania zgodnego sprzętu. Logo aplikacji należy do Withings Bridge.
 
@@ -30,6 +30,18 @@ Docelowy sprzęt to Withings Body Smart (WBS13) i telefon klasy Samsung Galaxy S
 Zgodność zależy od oprogramowania wagi, stosu Bluetooth Androida, stanu parowania i dostępności lokalnego sekretu powiązania (KL). Jeśli testujesz inną konfigurację, zgłoś issue ze zredagowaną diagnostyką. Nigdy nie dołączaj prawdziwego KL, danych logowania, bazy ani surowych zapisów pomiarów.
 
 WBS13 mierzy wyłącznie całe ciało. Nie dostarcza danych segmentalnych dla rąk, nóg i tułowia, a aplikacja ich nie pokazuje ani nie sugeruje.
+
+## Wersja 2.3.1
+
+Wersja 2.3.1 (versionCode 15) dodaje opcjonalne lokalne dane demograficzne, obliczenia wieku historycznego, dwa osobne wskaźniki w panelu wybranego ważenia oraz wektorowe ikony parametrów. Identyfikator pakietu i podpisywanie pozostają bez zmian.
+
+- Profil może przechowywać opcjonalną datę urodzenia i jedną z dokładnie dwóch wartości płci biologicznej. Dane pozostają na telefonie, nie trafiają do Health Connect, logów, diagnostyki ani automatycznych kopii; istniejące profile bez nich pozostają prawidłowe. Aplikacja nie wnioskuje płci z imienia, pomiaru ani ID WPP.
+- Wiek w pełnych latach jest liczony na lokalną datę każdego historycznego ważenia, z regułą dla 29 lutego; wiek „na dziś” nie jest podstawiany. BMI i interwał masy z BMI używają historycznego wzrostu z datą.
+- Schemat Room przechodzi z 7 do 8 przez migrację addytywną. Pomiar, profile, mapowania WPP, historia wzrostu, KL i stan eksportu są zachowane; nie ma migracji destrukcyjnej.
+- Panel wybranego ważenia pokazuje osobno neutralną historię osobistą (min/mediana/maks, tylko ściśle wcześniejsze ważenia, minimum trzy) oraz wskaźnik referencyjny z jawną klasą dowodów. Historia osobista nie jest normą medyczną.
+- Zakresy referencyjne ograniczono do BMI dorosłych CDC (wiek 20+), interwału masy pochodzącego z BMI i historycznego wzrostu (wiek 20+) oraz zastrzeżonego wskaźnika tłuszczu trzewnego Withings (0–5 norma, 5,1–20 wysoki). Parametry bez wiarygodnego modelu WBS13 pokazują wyraźny brak zakresu. Szczegóły: [zakresy referencyjne](docs/REFERENCE_RANGES.md).
+- Karta wybranego ważenia ma zwartą legendę znaczników historii osobistej, kategorii BMI, interwału masy z BMI i wskaźnika tłuszczu trzewnego producenta oraz wyjaśnia brak kolorowego paska, gdy nie ma wiarygodnego zakresu. Ikony parametrów są osobnymi wektorami; etykiety tekstowe pozostają dla dostępności. Bez emoji, bitmapowego arkusza ikon, logo Withings i obrazów rastrowych.
+- Gesty wykresów, Historia, KL, BLE/WPP i eksport Health Connect pozostają bez zmian.
 
 ## Wersja 2.3.0
 
@@ -203,7 +215,7 @@ Zrzuty ekranu zostaną dodane po wykonaniu z syntetycznymi, wyraźnie oznaczonym
 - Zapisane komunikaty statusu zachowują język aktywny w chwili ich powstania.
 - Tabela profili jest nadal kluczowana nazwą profilu; migrację do identyfikatora zastępczego odłożono, bo nie dało się jej zweryfikować bez urządzenia.
 - Dostarczanie BLE w tle zależy od producenta telefonu i nie może być gwarantowane.
-- Automatyczny eksport do dwóch kont Google Health nie jest zaimplementowany; Health Connect to jeden wspólny magazyn lokalny, a nie magazyn kont. W 2.3.0 tylko BMI dla dorosłych ma zakres oparty na źródle, a pozostałe parametry celowo nie pokazują zakresu.
+- Automatyczny eksport do dwóch kont Google Health nie jest zaimplementowany; Health Connect to jeden wspólny magazyn lokalny, a nie magazyn kont. Pokazywane są tylko modele opisane w [zakresach referencyjnych](docs/REFERENCE_RANGES.md); pozostałe parametry celowo nie pokazują zakresu.
 - Gesty interaktywnego wykresu nadal wymagają testu manualnego na docelowym telefonie; testy jednostkowe nie zastępują sprawdzenia pinch, pan i tap na sprzęcie.
 
 ## Rozwiązywanie problemów

@@ -183,6 +183,21 @@ internal class MeasurementRepository(private val database: BridgeDatabase) {
         }
     }
 
+
+    /**
+     * Saves optional local demographics. Empty fields clear the value; an invalid or future date is rejected rather
+     * than silently stored. These values never enter a Health Connect record or an automatic backup.
+     */
+    suspend fun setProfileDemographics(name: String, dateOfBirthText: String, biologicalSexText: String): Boolean {
+        val dateOfBirth = if (dateOfBirthText.isBlank()) null else ProfileAge.parseDateOfBirth(dateOfBirthText) ?: return false
+        val biologicalSex = if (biologicalSexText.isBlank()) null else BiologicalSex.fromStorage(biologicalSexText) ?: return false
+        return database.withTransaction {
+            val profile = profilesDao.find(name) ?: return@withTransaction false
+            if (profile.archived) return@withTransaction false
+            profilesDao.setDemographics(profile.name, dateOfBirth?.toString(), biologicalSex?.storageValue) == 1
+        }
+    }
+
     /** Height that applied to [profile] at [atMillis], falling back to the current value when no history exists. */
     suspend fun heightAt(profile: String, atMillis: Long): Int? {
         val stored = profilesDao.find(profile) ?: return null

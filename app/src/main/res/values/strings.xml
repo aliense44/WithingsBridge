@@ -623,6 +623,40 @@
     <string name="indicator_not_enough_history">Not enough personal history for a comparison.</string>
     <string name="indicator_no_profile">No local profile selected for a personal-history comparison.</string>
     <string name="indicator_no_reliable">No reliable indicator is available for this value.</string>
+
+    <string name="prof_demographics_optional">Date of birth and biological sex are optional, stay on this device, and are never exported or backed up. Add them to enable age-aware reference ranges.</string>
+    <string name="prof_dob_label">Date of birth (optional)</string>
+    <string name="prof_dob_hint">YYYY-MM-DD; used for age at each historical weigh-in.</string>
+    <string name="prof_sex_label">Biological sex (optional)</string>
+    <string name="prof_sex_female">Female</string>
+    <string name="prof_sex_male">Male</string>
+    <string name="prof_save_demographics">Save date of birth and sex</string>
+    <string name="vm_demographics_saved">Profile demographics saved locally.</string>
+    <string name="vm_demographics_invalid">Enter a valid past date of birth and choose one sex value, or leave the fields empty.</string>
+    <string name="indicator_min">Min</string>
+    <string name="indicator_median">Median</string>
+    <string name="indicator_max">Max</string>
+    <string name="indicator_personal_history_n" formatted="true">Personal history · %1$d earlier weigh-ins</string>
+    <string name="indicator_personal_no_profile">Personal history needs a selected local profile.</string>
+    <string name="indicator_personal_not_enough">Personal history needs at least 3 strictly earlier weigh-ins.</string>
+    <string name="indicator_reference_no_profile">No reference range without a selected local profile.</string>
+    <string name="indicator_reference_no_dob">No adult reference range without a date of birth.</string>
+    <string name="indicator_reference_under_twenty">Adult reference ranges are not applied below age 20.</string>
+    <string name="indicator_reference_no_height">No BMI-derived weight interval without a historical height.</string>
+    <string name="indicator_reference_none">No reliable WBS13 reference range is established for this metric.</string>
+    <string name="indicator_no_reliable_short">No reliable indicator is available for this value.</string>
+    <string name="indicator_reference_bmi">Reference · CDC adult BMI categories (clinical screening)</string>
+    <string name="indicator_reference_weight">Reference · BMI-derived adult weight interval</string>
+    <string name="indicator_reference_vfi">Reference · Withings-specific visceral fat index (manufacturer range)</string>
+    <string name="indicator_weight_interval_numeric" formatted="true">BMI-derived interval: %1$s–%2$s kg</string>
+    <string name="indicator_weight_note">Derived from CDC adult BMI categories and the historical height at this weigh-in. Not an ideal weight or a weight-loss target.</string>
+    <string name="indicator_vfi_note">Withings Visceral Fat Index: 0–5 normal, 5.1–20 high. A proprietary device score, not a clinical body-fat percentage.</string>
+    <string name="indicator_legend_title">Indicator legend</string>
+    <string name="indicator_legend_personal">Personal history: min, median and max of strictly earlier weigh-ins; the triangle and line mark the selected value. Neutral comparison, not a health assessment.</string>
+    <string name="indicator_legend_bmi">CDC adult BMI: clinical screening categories below 18.5, 18.5–24.9, 25–29.9 and 30 or above. Not a diagnosis.</string>
+    <string name="indicator_legend_weight">BMI-derived weight interval: blue band calculated from CDC adult BMI and historical height. Not an ideal weight or weight-loss target.</string>
+    <string name="indicator_legend_vfi">Withings-specific visceral fat index: purple 0–5 normal, orange above 5 to 20 high. Manufacturer score, not a clinical percentage.</string>
+    <string name="indicator_legend_no_reference">No coloured bar means no reliable WBS13 reference range is established for that metric.</string>
     <string name="detail_bia_note">BIA body-composition values can be affected by hydration. They are not a diagnosis.</string>
     <string name="prof_default_title">Default profile</string>
     <string name="prof_default_hint">The profile shown after the app starts. It does not change WPP mappings, history or export consents.</string>

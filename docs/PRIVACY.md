@@ -2,7 +2,7 @@
 
 ## Data location
 
-Measurements, profile names, WPP-ID mappings, export choices and diagnostics are stored locally by the app. The application does not add analytics, advertising SDKs, a developer-operated server or cloud synchronization. Android backup is disabled and, additionally, data-extraction and legacy backup rules exclude all app data (preferences, database, private files). User-selected exports go to Health Connect only after the required Android permissions and per-profile consent are granted.
+Measurements, profile names, optional date of birth/biological sex, WPP-ID mappings, export choices and diagnostics are stored locally by the app. Date of birth and biological sex are never included in Health Connect export, diagnostics, logs or automatic backups. The application does not add analytics, advertising SDKs, a developer-operated server or cloud synchronization. Android backup is disabled and, additionally, data-extraction and legacy backup rules exclude all app data (preferences, database, private files). User-selected exports go to Health Connect only after the required Android permissions and per-profile consent are granted.
 
 Diagnostics contain event stages, exception class names, timestamps, aggregate counts and non-secret BLE metadata. They must never contain KL, a KL substring, decrypted secret bytes, Withings passwords/tokens, raw WPP frames, raw BLE advertisement bytes, private databases or personal measurement values.
 

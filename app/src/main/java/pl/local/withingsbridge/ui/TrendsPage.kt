@@ -177,22 +177,33 @@ internal fun TrendsPage(
         val selectedRows = remember(selectedGroup, heightAt) {
             selectedGroup?.let { MeasurementDetails.rows(it.records, heightAt) }.orEmpty()
         }
-        val personalHistoryRows = remember(selectedRows, groups, heightAt, selectedProfile?.name) {
-            if (selectedProfile == null || selectedRows.isEmpty()) {
+        val priorRows = remember(selectedRows, groups, selectedGroup, heightAt) {
+            if (selectedGroup == null || selectedRows.isEmpty()) {
                 emptyList()
             } else {
                 val metrics = selectedRows.mapTo(mutableSetOf()) { it.metric }
-                groups.flatMap { group ->
-                    MeasurementDetails.rows(group.records, heightAt).filter { it.metric in metrics }
-                }
+                groups.asSequence()
+                    .filter { group ->
+                        MetricEvidenceLogic.isStrictlyEarlier(
+                            candidateMeasuredAtMillis = group.measuredAtMillis,
+                            candidateKey = group.key,
+                            selectedMeasuredAtMillis = selectedGroup.measuredAtMillis,
+                            selectedKey = selectedGroup.key,
+                        )
+                    }
+                    .flatMap { group ->
+                        MeasurementDetails.rows(group.records, heightAt).asSequence().filter { it.metric in metrics }
+                    }
+                    .toList()
             }
         }
         if (selectedGroup != null) {
             SelectedWeighInCard(
                 group = selectedGroup,
                 rows = selectedRows,
-                personalHistoryRows = personalHistoryRows,
-                hasSelectedProfile = selectedProfile != null,
+                priorRows = priorRows,
+                profile = selectedProfile,
+                selectedHeightCm = heightAt(selectedGroup.measuredAtMillis),
             )
         }
         Spacer(Modifier.height(8.dp))
@@ -203,8 +214,9 @@ internal fun TrendsPage(
 private fun SelectedWeighInCard(
     group: pl.local.withingsbridge.data.MeasurementHistoryGroup,
     rows: List<DetailRow>,
-    personalHistoryRows: List<DetailRow>,
-    hasSelectedProfile: Boolean,
+    priorRows: List<DetailRow>,
+    profile: LocalProfile?,
+    selectedHeightCm: Int?,
 ) {
     BridgeCard {
         Text(stringResource(R.string.trend_selected_weigh_in), style = MaterialTheme.typography.titleMedium)
@@ -212,22 +224,29 @@ private fun SelectedWeighInCard(
         if (rows.isEmpty()) {
             Text(stringResource(R.string.detail_no_values), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
-            val indicators = remember(rows, personalHistoryRows, hasSelectedProfile) {
+            val indicators = remember(rows, priorRows, profile, group.measuredAtMillis, selectedHeightCm) {
                 rows.associate { row ->
-                    row.metric to MetricIndicatorLogic.forRow(row, personalHistoryRows, hasSelectedProfile)
+                    row.metric to MetricEvidenceLogic.forRow(
+                        row = row,
+                        priorRows = priorRows,
+                        profile = profile,
+                        measuredAtMillis = group.measuredAtMillis,
+                        heightCm = selectedHeightCm,
+                    )
                 }
             }
             rows.forEachIndexed { index, row ->
                 if (index > 0) androidx.compose.material3.HorizontalDivider(color = BridgePalette.outline.copy(alpha = 0.35f))
-                SelectedMetricRow(row, indicators.getValue(row.metric))
+                SelectedMetricEvidenceRow(row, indicators.getValue(row.metric))
             }
-            if (indicators.values.any { it is MetricIndicator.Personal }) {
+            if (indicators.values.any { it.personal != null }) {
                 Text(
                     stringResource(R.string.indicator_personal_note),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            IndicatorLegend(indicators.values.toList())
         }
     }
 }

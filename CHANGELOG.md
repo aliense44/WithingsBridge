@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.3.1
+
+- Version 2.3.1 (versionCode 15). Package id and signing configuration are unchanged. Room schema is 8 with an additive 7→8 migration; no destructive fallback was added.
+- Added optional local date of birth and exactly two biological-sex values to profiles, with no inference from names, measurements or WPP IDs. Existing profiles without them remain valid. The values stay local and are excluded from Health Connect export, logs, diagnostics and automatic backups.
+- Added local-date completed-age calculation for each historical weigh-in, including leap-day handling, and used dated height history for BMI/weight calculations. Today's age or current height is not substituted for historical readings.
+- Added separate personal-history and reference indicators to the Trends selected-weigh-in panel. Personal history uses strictly earlier weigh-ins only, excludes the selected/future groups, requires at least three prior values and shows numeric minimum, median and maximum with a neutral palette.
+- Added conservative source-backed reference indicators: CDC adult BMI (age 20+), BMI-derived adult weight interval with historical height (age 20+) and Withings-specific visceral fat index 0–20 (0–5 normal, 5.1–20 high). Unsupported metrics explicitly show no reliable WBS13 reference; no population model was relabelled as a clinical norm.
+- Added a compact indicator legend for personal-history markers, CDC BMI categories, BMI-derived weight and the Withings visceral-fat score, plus an explicit no-coloured-bar explanation for unsupported metrics. Added separate scalable vector icons for metrics in the selected-weigh-in panel while retaining text labels. No emoji, icon-sheet bitmap, low-resolution raster asset or Withings logo was used.
+- Preserved existing chart gestures, History, KL, BLE/WPP and Health Connect export behaviour.
+- Added unit tests for date parsing, historical age, leap-day handling, sex validation, strict prior-history filtering, personal median/min/max, BMI age gating, BMI-derived weight and manufacturer-specific visceral fat. Added an instrumented 7→8 migration test and updated existing migration-test paths.
+- Updated README, Polish README, privacy/reference documentation and both language resources.
+
 ## 2.3.0
 
 - Version 2.3.0 (versionCode 14). Package id and signing configuration are unchanged. Room schema remains version 7; no migration or destructive fallback was added.

@@ -1,36 +1,48 @@
-# Reference ranges
+# Reference ranges and dual indicators
 
-Withings Bridge shows medical reference ranges only where there is a documented basis for the range. A missing medical range is shown explicitly as **No reference range**; the app does not invent a norm and does not treat the result as a medical diagnosis. The Trends selected-weigh-in panel can additionally show a neutral comparison with the same profile's own measurements; that is not a reference range.
+Withings Bridge shows a reference indicator only where the evidence supports the displayed model. A missing range is shown explicitly as **no reliable WBS13 reference range**; the app does not invent a norm, infer ethnicity, or treat a result as a diagnosis. The Trends selected-weigh-in panel also shows a separate neutral comparison with strictly earlier measurements from the same local profile.
 
-## BMI
+## Personal-history indicator
 
-The only reference range in version 2.3.0 is adult BMI. It uses the CDC adult BMI categories for people aged 20 or older. The CDC states that these categories are based on BMI regardless of age, sex or race.
+- Uses only strictly earlier grouped weigh-ins: the selected weigh-in and all future measurements are excluded.
+- Requires at least three prior values for that metric before drawing the bar. This keeps a min/median/max comparison from being based on one or two points.
+- Displays the minimum, median and maximum numerically. The marker is the selected value.
+- Uses a neutral cyan/blue/purple palette and no good/bad or medical category.
+- Is unavailable when no local profile is selected or when there are fewer than three prior values.
 
-| BMI (kg/m²) | Category used by the app |
-| --- | --- |
-| less than 18.5 | Low |
-| 18.5 to less than 25 | Normal |
-| 25 to less than 30 | Above range |
-| 30 or greater | High |
+## Reference indicator
 
-Source: [CDC, Adult BMI Categories](https://www.cdc.gov/bmi/adult-calculator/bmi-categories.html), reviewed by the CDC on 19 March 2024.
+The reference side is deliberately conservative in 2.3.1:
 
-The visual is a screening aid. BMI is calculated from the profile weight and the profile height valid at that measurement time; it is not a diagnosis. A later height change does not rewrite earlier BMI values.
+| Metric | Displayed reference | Evidence class | Notes |
+| --- | --- | --- | --- |
+| BMI | CDC adult BMI categories for people aged 20 or older | Clinical screening | Requires a local date of birth and completed age at that historical weigh-in. No adult category is applied below age 20. |
+| Weight | BMI-derived adult weight interval | Clinical-derived | Requires a historical height and age 20+. The interval is explicitly labelled BMI-derived, not ideal weight or a weight-loss target. |
+| Visceral fat | Withings Visceral Fat Index 0–20; 0–5 normal, 5.1–20 high | Manufacturer-specific | Labelled as a Withings proprietary score, not a clinical body-fat percentage. Does not require a demographic model. |
 
-## Other parameters
+No reference bar is shown for body fat, fat mass, lean mass, muscle mass, water mass, bone mass, BMR, heart rate, vascular age or metabolic age. In particular:
 
-Version 2.3.0 does not show invented reference ranges for body fat, fat mass, lean mass, muscle mass, water mass, bone mass, visceral fat, BMR, heart rate, vascular age or metabolic age. Credible ranges for these parameters depend on evidence and on user characteristics such as age, sex, measurement method or device, and this release has no sufficiently sourced, device-specific basis for them.
+- WBS13 BIA body composition is not treated as clinically validated during pregnancy. The app does not ask for pregnancy as a mandatory profile field, and it does not expose a BIA clinical interpretation that would need a pregnancy-specific model.
+- Gallagher body-fat equations, FMI/FFMI population percentiles and EWGSOP2 appendicular lean-mass thresholds were reviewed as research input but are not presented as WBS13 reference ranges in this release. The supplied research does not establish the required WBS13 field semantics and validation for all of them.
+- Withings Body+ legacy ranges are not treated as WBS13-confirmed.
+- Vascular age is not exposed as a WBS13 output or given an invented range.
+- BMR is not given a good/bad band. Mifflin-St Jeor remains a predicted REE research formula, not a clinical range for the device value.
+- Metabolic age is not given a threshold table.
 
-The app therefore shows the measured value and, where applicable, the existing calculated/scale source label, but no medical reference-range marker for those parameters. This is deliberate.
+## Sources verified for the displayed models
 
-## Selected-weigh-in indicators
+- CDC adult BMI categories: [Adult BMI Categories](https://www.cdc.gov/bmi/adult-calculator/bmi-categories.html). The page states that categories apply to adults 20 and older and gives underweight <18.5, healthy weight 18.5 to <25, overweight 25 to <30 and obesity 30+.
+- CDC BMI formula: [Calculating BMI](https://www.cdc.gov/growth-chart-training/hcp/using-bmi/calculating-bmi.html). BMI = weight (kg) / height (m)^2.
+- NICE NG246, identifying and assessing overweight and obesity: [NICE NG246](https://www.nice.org.uk/guidance/ng246/chapter/Identifying-and-assessing-overweight-obesity-and-central-adiposity). Used as context for BMI limitations and the distinction between BMI and central adiposity; it does not create a WBS13 body-composition range.
+- Withings Visceral Fat Index: [Withings support answer](https://support.withings.com/hc/en-us/community/posts/28640653635345-What-does-the-visceral-fat-measurement-actually-mean). The official answer states the Body Smart index is a 0–20 scale with 0–5 normal and that it cannot be directly compared to percentage-based measurements.
 
-The Trends selected-weigh-in panel uses one compact indicator component for every available parameter. BMI uses the CDC adult categories above. Parameters without a credible, applicable medical range do not get an invented medical bar. When the selected local profile has at least three stored values for the same parameter, the app shows a neutral personal-history bar labelled as a comparison with the user's own measurements. It does not use health categories or colours, and it does not imply that a position or change is healthy or unhealthy. With fewer values, or for the unassigned bucket, no bar is shown and the app explains why. The selected row comes from one grouped weigh-in, and personal-history values come only from the same profile.
+## Research reviewed but not exposed as WBS13 norms
 
-## BIA and hydration
+- Gallagher et al., body-fat equations: [DOI 10.1093/ajcn/72.3.694](https://doi.org/10.1093/ajcn/72.3.694).
+- Schutz, Kyle and Pichard, FMI/FFMI reference values: [Nature article](https://www.nature.com/articles/0802037).
+- Mifflin-St Jeor resting energy expenditure: [PubMed 2305711](https://pubmed.ncbi.nlm.nih.gov/2305711/).
+- EWGSOP2: [Age and Ageing article](https://academic.oup.com/ageing/article/48/1/16/5126243).
+- Withings Body+ legacy body-composition ranges: [Withings support](https://support.withings.com/hc/en-us/articles/218500778-Body-What-are-the-normal-ranges-for-body-composition).
+- Withings metric comparison: [Withings support](https://support.withings.com/hc/en-us/articles/48036464765585-Scales-Comparing-Metrics-and-Features).
 
-Body-composition values reported by the scale use bioelectrical impedance analysis (BIA). Hydration, recent exercise, food and measurement conditions can affect the result. The app labels BIA limitations in measurement details and does not present those values as a diagnosis.
-
-## Profile data
-
-Optional sex and birth date were considered for future ranges, but were not added in 2.3.0. The only implemented range is the CDC adult BMI category, which does not require sex or birth date. Adding personal fields without a working, sourced range would collect sensitive data without a user benefit. No Room schema change was made for reference ranges.
+These sources are recorded so future work does not silently turn a research model into a clinical norm. They are not used to colour every row.
