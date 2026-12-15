@@ -664,6 +664,8 @@
     <string name="activity_mapping_hint">Mapowanie dotyczy tylko dokładnie pokazanego źródła i typu rekordu. Nigdy nie zmienia przypisania wagi, mapowania WPP, synchronizacji BLE ani eksportu do Health Connect. Jeśli jedno źródło aplikacji miesza osoby, przypisanie całego źródła może błędnie przypisać część rekordów.</string>
     <string name="activity_unassigned">Brak przypisania</string>
     <string name="activity_status_permission">Brakuje uprawnień do aktywności lub zostały cofnięte. Nic nie odczytano.</string>
+    <string name="activity_status_history_permission">Odczyt 90 dni wymaga dostępu do historii Health Connect, ponieważ rekordy mogą być starsze niż 30 dni. Nic nie odczytano; użyj przycisku dostępu do historii pokazanego dla okna 90 dni.</string>
+    <string name="activity_status_history_unavailable">Ta wersja Health Connect nie udostępnia funkcji historii wymaganej do odczytu 90 dni. Wybierz 7 lub 30 dni.</string>
     <string name="activity_status_unavailable">Health Connect nie jest dostępny na tym urządzeniu.</string>
     <string name="activity_status_loaded">Kontekst aktywności odczytany. To obserwacyjne podsumowanie, nie ocena przyczynowa ani medyczna.</string>
     <string name="activity_status_error" formatted="true">Nie udało się odczytać kontekstu aktywności (%1$s).</string>
@@ -679,6 +681,7 @@
     <string name="activity_sources_last_scan" formatted="true">Ostatnie udane skanowanie źródeł: %1$s</string>
     <string name="activity_sources_never">nigdy</string>
     <string name="activity_sources_loaded" formatted="true">Wykryto źródła aktywności: %1$d.</string>
+    <string name="activity_sources_loaded_partial" formatted="true">Odświeżono źródła aktywności dla dozwolonych typów rekordów: widoczne %1$d. Typy bez uprawnień nie zostały przeskanowane; ich istniejące źródła i mapowania zachowano.</string>
     <string name="activity_sources_error" formatted="true">Nie udało się odświeżyć źródeł aktywności (%1$s).</string>
     <string name="activity_sources_none">Nie wykryto dozwolonych źródeł aktywności. Przyznaj uprawnienia do odczytu i odśwież. Źródeł bez możliwych do odczytania rekordów nie można pokazać.</string>
     <string name="activity_sources_not_scanned">Źródła aktywności nie zostały jeszcze przeskanowane w tej sesji. Użyj opcji odświeżenia źródeł przed przypisaniem lub odczytem.</string>
@@ -691,6 +694,7 @@
     <string name="activity_source_no_device">Nie zgłoszono wiarygodnych metadanych urządzenia; to mapowanie dotyczy wszystkich rekordów tego źródła aplikacji i typu.</string>
     <string name="activity_source_device" formatted="true">Zgłoszone urządzenie: %1$s</string>
     <string name="activity_source_legacy">Wbudowany licznik kroków telefonu (starszy)</string>
+    <string name="activity_source_current_device">Źródło bieżącego telefonu, rozpoznane po dokładnej nazwie pakietu zgłoszonej przez Health Connect dla tego telefonu. To informacja opisowa i nie przypisuje źródła do profilu.</string>
     <string name="activity_source_unknown">Nieznane źródło</string>
     <string name="activity_source_unavailable">Ten klient Health Connect nie potrafi filtrować tego źródła; pozostaje bez przypisania.</string>
     <string name="activity_source_stale">Źródło niedostępne lub usunięte</string>
@@ -706,6 +710,10 @@
     <string name="activity_record_exercise">Sesje ćwiczeń</string>
     <string name="activity_summary_title">Podsumowanie aktywności według źródeł</string>
     <string name="activity_summary_profile_hint">Wybierz profil albo widok bez przypisania. Profil bez przypisanego źródła pokazuje brak źródła, a nie zero kroków.</string>
+    <string name="activity_summary_partial">Podsumowano tylko typy aktywności z przyznanym uprawnieniem. Brak uprawnienia nie jest pokazywany jako zero.</string>
+    <string name="activity_history_permission_explanation">Health Connect ogranicza zwykłe odczyty do ostatnich danych. Podsumowanie 90 dni wymaga jednorazowego dostępu do historii; jest ono wymagane tylko dla tego dłuższego okna i nie jest używane podczas konfiguracji ani odczytów 7/30 dni.</string>
+    <string name="activity_history_permission_action">Przyznaj dostęp do historii dla 90 dni</string>
+    <string name="activity_history_feature_unavailable">Ta wersja Health Connect nie obsługuje funkcji historii, więc odczyt aktywności z 90 dni jest niedostępny. Wybierz 7 lub 30 dni.</string>
     <string name="activity_unassigned_activity">Aktywność bez przypisania</string>
     <string name="activity_priority_note">Wyniki sumowania kroków w Health Connect mogą się zmieniać po zmianie priorytetów źródeł. Aplikacja nie dodaje ręcznie sum od wielu zapisujących źródeł kroków dla profilu.</string>
     <string name="activity_status_no_source">Do tego profilu nie przypisano źródła aktywności. Najpierw przypisz źródło powyżej.</string>

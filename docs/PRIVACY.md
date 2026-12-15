@@ -21,14 +21,14 @@ Changing or removing KL affects only the locally stored encrypted credential. It
 - Bluetooth scan/connect permissions are used for device discovery and GATT sync.
 - Boot and foreground-service declarations support the background BLE workflow on Android versions that require them.
 - Health Connect read/write permissions are optional; the app requests only the metric types used by the configured feature. Scale export and optional activity context use separate permission sets and code paths.
-- Optional activity context requests only `READ_STEPS`, `READ_EXERCISE` and, for a 90-day window, `READ_HEALTH_DATA_HISTORY`. It is read-only and separate from scale export permissions.
+- Optional activity context requests only the granted record types: `READ_STEPS`, `READ_EXERCISE` and, after an explicit 90-day selection with feature support, `READ_HEALTH_DATA_HISTORY`. It is read-only, separate from scale export permissions and does not request background-read access.
 - Battery-exemption settings are user-controlled and are not requested silently.
 
 ## Demographic and activity data
 
 Date of birth and biological sex are used only for local reference calculations and are not required for the app, BLE reads, measurement storage or history. Existing or new profiles may omit them; reference rows that need missing data stay withheld. Values are never inferred from names, WPP IDs, measurements, language or country. Biological sex has exactly two stored choices, Male and Female.
 
-Activity source mappings are stored in app-private preferences and are not Room measurement or export fields. They contain source keys and profile names, never UDI, serial numbers, advertising IDs or account IDs. Changing or clearing them never rewrites scale measurements, WPP mappings or previously exported Health Connect records. Health Connect activity summaries are descriptive UI context only; they do not feed BMI, Gallagher, FMI/FFMI or VFI thresholds and are not written back to Health Connect. Health Connect is shared device storage, so unassigned or mixed sources are not attributed to a person by guessing, and mappings never include profile names or activity values in diagnostics.
+Activity source mappings are stored in app-private preferences and are not Room measurement or export fields. They contain stable source keys and profile names, never UDI, serial numbers, advertising IDs or account IDs. A device-provider source key contains the synthetic package name that Health Connect returned and that was observed in readable records; manufacturer, model and display label are never identity keys. Optional platform device-source metadata is read only on a supported runtime and any unavailable or partial response falls back to data origins. Changing or clearing mappings never rewrites scale measurements, WPP mappings or previously exported Health Connect records. Health Connect activity summaries are descriptive UI context only; they do not feed BMI, Gallagher, FMI/FFMI or VFI thresholds and are not written back to Health Connect. Health Connect is shared device storage, so unassigned or mixed sources are not attributed to a person by guessing, and mappings never include profile names or activity values in diagnostics.
 
 ## Backups and export
 

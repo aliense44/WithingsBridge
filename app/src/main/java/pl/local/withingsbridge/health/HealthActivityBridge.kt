@@ -2,6 +2,7 @@ package pl.local.withingsbridge.health
 
 import android.content.Context
 import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.metadata.DataOrigin
@@ -14,12 +15,11 @@ import java.time.Period
 
 /**
  * Optional read-only Health Connect activity context. This is deliberately separate from [HealthConnectBridge],
- * which owns scale export and its write/readback permissions. Activity never writes to Health Connect.
+ * which owns scale export and its write/readback permissions. Activity never writes to Health Connect and never
+ * requests background-read permission.
  */
 internal class HealthActivityBridge(private val context: Context) {
     val sdkStatus: Int get() = HealthConnectClient.getSdkStatus(context)
-
-    val permissions: Set<String> get() = HealthActivityPolicy.allPermissions
 
     private val client by lazy { HealthConnectClient.getOrCreate(context) }
 
@@ -27,33 +27,50 @@ internal class HealthActivityBridge(private val context: Context) {
         client.permissionController.getGrantedPermissions()
     } else emptySet()
 
+    suspend fun permissionState(): ActivityPermissionState {
+        if (sdkStatus != HealthConnectClient.SDK_AVAILABLE) return ActivityPermissionState()
+        val granted = runCatching { grantedPermissions() }.getOrDefault(emptySet())
+        return ActivityPermissionState(
+            granted = granted,
+            historyFeatureAvailable = historyFeatureAvailable(),
+        )
+    }
+
+    /** Checks the current Health Connect feature API before any history permission is offered or requested. */
+    fun historyFeatureAvailable(): Boolean = sdkStatus == HealthConnectClient.SDK_AVAILABLE && runCatching {
+        client.features.getFeatureStatus(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_HISTORY) ==
+            HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
+    }.getOrDefault(false)
+
     /**
-     * Discovers sources from permitted records. The packaged client has no device-data-source listing API, so this
-     * deliberately falls back to data origins and optional record device metadata. Device metadata never becomes a
-     * separate physical-device filter: a dataOriginFilter cannot select one device inside an app origin.
+     * Discovers sources only from the record types that were granted and requested for this scan. The optional
+     * platform device-source metadata is descriptive and is accepted only for an exact package observed in readable
+     * records; it never creates a source or infers ownership. Any platform failure leaves the app-origin path intact.
      */
-    suspend fun discoverSources(): List<ActivitySource> {
+    suspend fun discoverSources(scannedTypes: Set<ActivityRecordType>): List<ActivitySource> {
         check(sdkStatus == HealthConnectClient.SDK_AVAILABLE) { "Health Connect is not available on this device." }
         val granted = grantedPermissions()
-        check(granted.containsAll(HealthActivityPolicy.basePermissions)) {
-            "Health Connect steps and exercise read permissions are required to discover activity sources."
-        }
+        val readable = HealthActivityPolicy.readableRecordTypes(granted)
+        val selected = scannedTypes.intersect(readable)
+        if (selected.isEmpty()) return emptyList()
+
         val end = Instant.now()
         val days = if (HealthActivityPolicy.PERMISSION_HISTORY in granted) 90 else 30
         val range = TimeRangeFilter.between(end.minusSeconds(days.toLong() * 24L * 60L * 60L), end)
         val samples = mutableListOf<ActivitySourceSample>()
 
-        var stepsToken: String? = null
-        do {
-            val response = client.readRecords(
-                ReadRecordsRequest(
-                    recordType = StepsRecord::class,
-                    timeRangeFilter = range,
-                    pageSize = PAGE_SIZE,
-                    pageToken = stepsToken,
-                ),
-            )
-            response.records.forEach { record ->
+        if (ActivityRecordType.STEPS in selected) {
+            readAllActivityPages { pageToken ->
+                val response = client.readRecords(
+                    ReadRecordsRequest(
+                        recordType = StepsRecord::class,
+                        timeRangeFilter = range,
+                        pageSize = PAGE_SIZE,
+                        pageToken = pageToken,
+                    ),
+                )
+                ActivityRecordPage(response.records, response.pageToken)
+            }.forEach { record ->
                 samples += ActivitySourceSample(
                     packageName = record.metadata.dataOrigin.packageName,
                     recordType = ActivityRecordType.STEPS,
@@ -62,20 +79,20 @@ internal class HealthActivityBridge(private val context: Context) {
                     model = record.metadata.device?.model,
                 )
             }
-            stepsToken = response.pageToken
-        } while (stepsToken != null)
+        }
 
-        var sessionToken: String? = null
-        do {
-            val response = client.readRecords(
-                ReadRecordsRequest(
-                    recordType = ExerciseSessionRecord::class,
-                    timeRangeFilter = range,
-                    pageSize = PAGE_SIZE,
-                    pageToken = sessionToken,
-                ),
-            )
-            response.records.forEach { record ->
+        if (ActivityRecordType.EXERCISE_SESSION in selected) {
+            readAllActivityPages { pageToken ->
+                val response = client.readRecords(
+                    ReadRecordsRequest(
+                        recordType = ExerciseSessionRecord::class,
+                        timeRangeFilter = range,
+                        pageSize = PAGE_SIZE,
+                        pageToken = pageToken,
+                    ),
+                )
+                ActivityRecordPage(response.records, response.pageToken)
+            }.forEach { record ->
                 samples += ActivitySourceSample(
                     packageName = record.metadata.dataOrigin.packageName,
                     recordType = ActivityRecordType.EXERCISE_SESSION,
@@ -84,19 +101,23 @@ internal class HealthActivityBridge(private val context: Context) {
                     model = record.metadata.device?.model,
                 )
             }
-            sessionToken = response.pageToken
-        } while (sessionToken != null)
+        }
 
+        val platform = runCatching { PlatformDeviceSourceApi.read(context) }.getOrNull()
+        val platformMetadata = platform?.metadataByPackage().orEmpty()
         return HealthActivityPolicy.withInstalledLabels(
-            HealthActivityPolicy.discoverSources(samples),
+            HealthActivityPolicy.discoverSources(
+                samples = samples,
+                platformDeviceSources = platformMetadata,
+                currentDevicePackage = platform?.currentDevicePackage,
+            ),
             ::installedLabel,
         )
     }
 
     /**
-     * Reads a descriptive window for an explicit source set. Steps use Health Connect's aggregate API so the app
-     * never manually sums raw intervals. The caller enforces at most one STEPS source per person; an unassigned view
-     * may pass several origins and relies on Health Connect's documented Activity priority de-duplication.
+     * Reads a descriptive window for an explicit source set. A missing permission removes only that type from this
+     * read; it does not block the other granted type. The caller supplies only explicitly mapped, filterable sources.
      */
     suspend fun readSummary(
         window: ActivityWindow,
@@ -105,26 +126,23 @@ internal class HealthActivityBridge(private val context: Context) {
     ): ActivityWindowSummary {
         check(sdkStatus == HealthConnectClient.SDK_AVAILABLE) { "Health Connect is not available on this device." }
         val granted = grantedPermissions()
-        if (stepPackages.isNotEmpty()) {
-            check(HealthActivityPolicy.PERMISSION_STEPS in granted) {
-                "Health Connect steps read permission is required."
-            }
+        val permittedSteps = if (HealthActivityPolicy.PERMISSION_STEPS in granted) stepPackages else emptySet()
+        val permittedExercise = if (HealthActivityPolicy.PERMISSION_EXERCISE in granted) exercisePackages else emptySet()
+        val includedTypes = buildSet {
+            if (permittedSteps.isNotEmpty()) add(ActivityRecordType.STEPS)
+            if (permittedExercise.isNotEmpty()) add(ActivityRecordType.EXERCISE_SESSION)
         }
-        if (exercisePackages.isNotEmpty()) {
-            check(HealthActivityPolicy.PERMISSION_EXERCISE in granted) {
-                "Health Connect exercise read permission is required."
-            }
+        if (window.needsHistoryPermission && includedTypes.isNotEmpty() &&
+            HealthActivityPolicy.PERMISSION_HISTORY !in granted
+        ) {
+            error("Health Connect history permission is required for a 90-day activity summary.")
         }
-        if (window.needsHistoryPermission && (stepPackages.isNotEmpty() || exercisePackages.isNotEmpty())) {
-            check(HealthActivityPolicy.PERMISSION_HISTORY in granted) {
-                "Health Connect history permission is required for a 90-day activity summary."
-            }
-        }
+
         val end = Instant.now()
         val start = end.minusSeconds(window.days.toLong() * 24L * 60L * 60L)
         val range = TimeRangeFilter.between(start, end)
-        val stepOrigins = stepPackages.filter(String::isNotBlank).mapTo(mutableSetOf()) { DataOrigin(it) }
-        val exerciseOrigins = exercisePackages.filter(String::isNotBlank).mapTo(mutableSetOf()) { DataOrigin(it) }
+        val stepOrigins = permittedSteps.filter(String::isNotBlank).mapTo(mutableSetOf()) { DataOrigin(it) }
+        val exerciseOrigins = permittedExercise.filter(String::isNotBlank).mapTo(mutableSetOf()) { DataOrigin(it) }
 
         var totalSteps = 0L
         var activeDays = 0
@@ -151,10 +169,8 @@ internal class HealthActivityBridge(private val context: Context) {
             activeDays = daily.count { group -> (group.result[StepsRecord.COUNT_TOTAL] ?: 0L) > 0L }
         }
 
-        val sessions = mutableListOf<ExerciseSessionRecord>()
-        if (exerciseOrigins.isNotEmpty()) {
-            var pageToken: String? = null
-            do {
+        val sessions = if (exerciseOrigins.isNotEmpty()) {
+            readAllActivityPages { pageToken ->
                 val response = client.readRecords(
                     ReadRecordsRequest(
                         recordType = ExerciseSessionRecord::class,
@@ -164,10 +180,9 @@ internal class HealthActivityBridge(private val context: Context) {
                         pageToken = pageToken,
                     ),
                 )
-                sessions += response.records
-                pageToken = response.pageToken
-            } while (pageToken != null)
-        }
+                ActivityRecordPage(response.records, response.pageToken)
+            }
+        } else emptyList()
         val keys = sessions.map { session ->
             ActivitySessionKey(
                 startMillis = session.startTime.toEpochMilli(),
@@ -188,6 +203,7 @@ internal class HealthActivityBridge(private val context: Context) {
             sessions = distinct,
             workoutMinutes = workoutMinutes,
             dataOriginPackages = origins,
+            includedRecordTypes = includedTypes,
         )
     }
 

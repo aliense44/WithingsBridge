@@ -17,9 +17,16 @@ class HealthActivityTest {
 
     @Test
     fun permissionsAreOptionalAndHistoryIsOnlyNeededBeyondThirtyDays() {
-        assertEquals(setOf(HealthActivityPolicy.PERMISSION_STEPS, HealthActivityPolicy.PERMISSION_EXERCISE), HealthActivityPolicy.permissionsFor(ActivityWindow.DAYS_7))
-        assertEquals(HealthActivityPolicy.basePermissions, HealthActivityPolicy.permissionsFor(ActivityWindow.DAYS_30))
-        assertTrue(HealthActivityPolicy.permissionsFor(ActivityWindow.DAYS_90).contains(HealthActivityPolicy.PERMISSION_HISTORY))
+        val both = setOf(ActivityRecordType.STEPS, ActivityRecordType.EXERCISE_SESSION)
+        assertEquals(setOf(HealthActivityPolicy.PERMISSION_STEPS), HealthActivityPolicy.permissionsFor(ActivityWindow.DAYS_7, setOf(ActivityRecordType.STEPS)))
+        assertEquals(setOf(HealthActivityPolicy.PERMISSION_EXERCISE), HealthActivityPolicy.permissionsFor(ActivityWindow.DAYS_30, setOf(ActivityRecordType.EXERCISE_SESSION)))
+        assertEquals(HealthActivityPolicy.basePermissions, HealthActivityPolicy.permissionsFor(ActivityWindow.DAYS_30, both))
+        assertEquals(
+            HealthActivityPolicy.basePermissions + HealthActivityPolicy.PERMISSION_HISTORY,
+            HealthActivityPolicy.permissionsFor(ActivityWindow.DAYS_90, both, historyFeatureAvailable = true),
+        )
+        assertFalse(HealthActivityPolicy.permissionsFor(ActivityWindow.DAYS_7, both).contains(HealthActivityPolicy.PERMISSION_HISTORY))
+        assertFalse(HealthActivityPolicy.permissionsFor(ActivityWindow.DAYS_90, both, historyFeatureAvailable = false).contains(HealthActivityPolicy.PERMISSION_HISTORY))
         assertFalse(HealthActivityPolicy.basePermissions.contains(HealthActivityPolicy.PERMISSION_HISTORY))
     }
 

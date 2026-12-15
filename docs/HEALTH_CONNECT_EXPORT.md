@@ -102,7 +102,9 @@ backfill cannot touch an unrelated measurement.
 The manifest declares write and read permissions for weight, body fat, lean body mass, bone mass, body water mass,
 heart rate, basal metabolic rate and height. Read permissions are used only by the explicit read-back verification;
 they are not required for export. Optional activity context uses a separate set: `READ_STEPS`, `READ_EXERCISE` and,
-only for a 90-day window, `READ_HEALTH_DATA_HISTORY`. It does not use or alter the scale export permissions.
+only when the user selects a 90-day window and the current Health Connect feature API reports history support,
+`READ_HEALTH_DATA_HISTORY`. History is not requested during setup or a normal 7/30-day read. Activity never requests
+background-read permission and does not use or alter the scale export permissions.
 
 `HeightRecord` support was added together with `WRITE_HEIGHT` and `READ_HEIGHT`. A user who granted permissions
 before this version must grant the new height permission; until then, height is reported as skipped for a missing
@@ -116,7 +118,11 @@ descriptive totals. Steps are not summed from raw
 intervals by the app, and exact duplicate exercise intervals are counted once. The packaged client has no
 `ActivityIntensityRecord`, so moderate/vigorous minutes are not reported. Activity is observational context only; it
 never changes BMI, Gallagher, FMI/FFMI or VFI thresholds and is attributed only through explicit source-and-record-type
-mappings. Sources that cannot be separated by the read API remain app-level or unassigned. See [reference ranges](REFERENCE_RANGES.md) and [privacy](PRIVACY.md).
+mappings. Sources that cannot be separated by the read API remain app-level or unassigned. Optional platform
+device-source metadata may label a provider or identify a separate filterable source only when its exact synthetic
+package is also observed in readable records; unsupported runtimes and partial responses keep the data-origin fallback,
+and no synthetic package is hardcoded. Missing steps or exercise permission limits only that record type, and a source
+scan preserves mappings for a type it could not scan. See [reference ranges](REFERENCE_RANGES.md) and [privacy](PRIVACY.md).
 
 ## Export diagnostics
 

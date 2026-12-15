@@ -91,6 +91,7 @@ import pl.local.withingsbridge.data.MeasurementHistoryGrouper
 import pl.local.withingsbridge.health.AutomaticExportSettings
 import pl.local.withingsbridge.health.RepeatedWeighInPolicy
 import pl.local.withingsbridge.health.ActivityWindowSummary
+import pl.local.withingsbridge.health.ActivityPermissionState
 import pl.local.withingsbridge.health.ActivityRecordType
 import pl.local.withingsbridge.health.ActivitySource
 import pl.local.withingsbridge.health.ActivitySourceKind
@@ -151,11 +152,13 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
     val activityLoading by viewModel.activityLoading.collectAsStateWithLifecycle()
     val activitySources by viewModel.activitySources.collectAsStateWithLifecycle()
     val activitySourcesScanned by viewModel.activitySourcesScanned.collectAsStateWithLifecycle()
+    val activityScannedTypes by viewModel.activityScannedTypes.collectAsStateWithLifecycle()
     val activityMappings by viewModel.activityMappings.collectAsStateWithLifecycle()
     val activityLegacyProfile by viewModel.activityLegacyProfile.collectAsStateWithLifecycle()
     val activityLastSourceScanAtMillis by viewModel.activityLastSourceScanAtMillis.collectAsStateWithLifecycle()
     val activitySourceLoading by viewModel.activitySourceLoading.collectAsStateWithLifecycle()
     val activitySourceMessage by viewModel.activitySourceMessage.collectAsStateWithLifecycle()
+    val activityPermissionState by viewModel.activityPermissionState.collectAsStateWithLifecycle()
     val hasKl = klStatus.usable
     val syncState by viewModel.syncState.collectAsStateWithLifecycle()
     var tabName by rememberSaveable { mutableStateOf(Tab.TODAY.name) }
@@ -231,6 +234,7 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
     }
     val activityPermissionLauncher = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) {
         viewModel.refreshHealthStatus()
+        viewModel.refreshActivityPermissionState()
     }
     val measurementsCsvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri != null) viewModel.exportMeasurementsCsv(uri)
@@ -398,11 +402,13 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                             activityLoading = activityLoading,
                             activitySources = activitySources,
                             activitySourcesScanned = activitySourcesScanned,
+                            activityScannedTypes = activityScannedTypes,
                             activityMappings = activityMappings,
                             activityLegacyProfile = activityLegacyProfile,
                             activityLastSourceScanAtMillis = activityLastSourceScanAtMillis,
                             activitySourceLoading = activitySourceLoading,
                             activitySourceMessage = activitySourceMessage,
+                            activityPermissionState = activityPermissionState,
                             activityProfiles = profiles,
                             batteryOptimizationIgnored = batteryOptimizationIgnored,
                             pendingCount = pending,
@@ -422,6 +428,7 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                             onHealthPermission = { healthPermissionLauncher.launch(viewModel.healthPermissions) },
                             onHealthReadPermission = { healthReadPermissionLauncher.launch(viewModel.healthReadPermissions) },
                             onActivityPermission = { activityPermissionLauncher.launch(viewModel.activityPermissions) },
+                            onActivityHistoryPermission = { activityPermissionLauncher.launch(viewModel.activityHistoryPermissions) },
                             onActivityRefreshSources = viewModel::refreshActivitySources,
                             onActivityLoad = viewModel::readActivitySummary,
                             onActivitySourceProfile = viewModel::setActivitySourceProfile,
@@ -744,11 +751,13 @@ private fun SettingsPage(
     activityLoading: Boolean,
     activitySources: List<ActivitySource>,
     activitySourcesScanned: Boolean,
+    activityScannedTypes: Set<ActivityRecordType>,
     activityMappings: List<ActivitySourceMapping>,
     activityLegacyProfile: String?,
     activityLastSourceScanAtMillis: Long?,
     activitySourceLoading: Boolean,
     activitySourceMessage: String?,
+    activityPermissionState: ActivityPermissionState,
     activityProfiles: List<LocalProfile>,
     batteryOptimizationIgnored: Boolean,
     pendingCount: Int,
@@ -764,6 +773,7 @@ private fun SettingsPage(
     onHealthPermission: () -> Unit,
     onHealthReadPermission: () -> Unit,
     onActivityPermission: () -> Unit,
+    onActivityHistoryPermission: () -> Unit,
     onActivityRefreshSources: () -> Unit,
     onActivityLoad: (Int, String?) -> Unit,
     onActivitySourceProfile: (String, ActivityRecordType, String?) -> Unit,
@@ -937,13 +947,16 @@ private fun SettingsPage(
             loading = activityLoading,
             sources = activitySources,
             sourcesScanned = activitySourcesScanned,
+            scannedTypes = activityScannedTypes,
             mappings = activityMappings,
             legacyProfile = activityLegacyProfile,
             lastSourceScanAtMillis = activityLastSourceScanAtMillis,
             sourceLoading = activitySourceLoading,
             sourceMessage = activitySourceMessage,
+            permissionState = activityPermissionState,
             profiles = activityProfiles,
             onPermission = onActivityPermission,
+            onHistoryPermission = onActivityHistoryPermission,
             onRefreshSources = onActivityRefreshSources,
             onLoad = onActivityLoad,
             onSourceProfile = onActivitySourceProfile,
@@ -1099,13 +1112,16 @@ private fun ActivityContextCard(
     loading: Boolean,
     sources: List<ActivitySource>,
     sourcesScanned: Boolean,
+    scannedTypes: Set<ActivityRecordType>,
     mappings: List<ActivitySourceMapping>,
     legacyProfile: String?,
     lastSourceScanAtMillis: Long?,
     sourceLoading: Boolean,
     sourceMessage: String?,
+    permissionState: ActivityPermissionState,
     profiles: List<LocalProfile>,
     onPermission: () -> Unit,
+    onHistoryPermission: () -> Unit,
     onRefreshSources: () -> Unit,
     onLoad: (Int, String?) -> Unit,
     onSourceProfile: (String, ActivityRecordType, String?) -> Unit,
@@ -1120,7 +1136,8 @@ private fun ActivityContextCard(
         sourceByKey[mapping.sourceKey]?.recordTypes?.contains(mapping.recordType) == true
     }
     val staleMappings = if (sourcesScanned) mappings.filter { mapping ->
-        sourceByKey[mapping.sourceKey]?.recordTypes?.contains(mapping.recordType) != true
+        mapping.recordType in scannedTypes &&
+            sourceByKey[mapping.sourceKey]?.recordTypes?.contains(mapping.recordType) != true
     } else emptyList()
     val stepDuplicateRisk = HealthActivityPolicy.hasPotentialCrossProfileStepDuplicates(currentMappings, profiles)
     val staleGroups = staleMappings.groupBy { it.sourceKey }
@@ -1264,6 +1281,16 @@ private fun ActivityContextCard(
                     )
                 }
             }
+            if (selectedDays == 90 && permissionState.hasAnyActivityPermission && !permissionState.historyGranted) {
+                if (permissionState.historyFeatureAvailable) {
+                    Text(stringResource(R.string.activity_history_permission_explanation), style = MaterialTheme.typography.bodySmall)
+                    OutlinedButton(onClick = onHistoryPermission, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.activity_history_permission_action))
+                    }
+                } else {
+                    Text(stringResource(R.string.activity_history_feature_unavailable), style = MaterialTheme.typography.bodySmall)
+                }
+            }
             OutlinedButton(
                 onClick = { onLoad(selectedDays, selectedViewProfile.takeIf(String::isNotBlank)) },
                 enabled = !loading,
@@ -1273,14 +1300,21 @@ private fun ActivityContextCard(
             summary?.takeIf {
                 it.windowDays == selectedDays && (summaryProfile ?: "").equals(selectedViewProfile, ignoreCase = true)
             }?.let { value ->
-                Text(
-                    stringResource(R.string.activity_steps, value.totalSteps, value.averageStepsPerDay, value.activeDays),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                Text(
-                    stringResource(R.string.activity_sessions, value.exerciseSessions, value.workoutMinutes),
-                    style = MaterialTheme.typography.bodySmall,
-                )
+                if (ActivityRecordType.STEPS in value.includedRecordTypes) {
+                    Text(
+                        stringResource(R.string.activity_steps, value.totalSteps, value.averageStepsPerDay, value.activeDays),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                if (ActivityRecordType.EXERCISE_SESSION in value.includedRecordTypes) {
+                    Text(
+                        stringResource(R.string.activity_sessions, value.exerciseSessions, value.workoutMinutes),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                if (value.includedRecordTypes.size < ActivityRecordType.entries.size) {
+                    Text(stringResource(R.string.activity_summary_partial), style = MaterialTheme.typography.bodySmall)
+                }
                 Text(stringResource(R.string.activity_moderate_unavailable), style = MaterialTheme.typography.bodySmall)
             }
             Text(stringResource(R.string.activity_priority_note), style = MaterialTheme.typography.bodySmall)
@@ -1344,6 +1378,9 @@ private fun ActivityMappingSelector(
 private fun activitySourceTitle(source: ActivitySource): String {
     if (source.identity.kind == ActivitySourceKind.UNKNOWN) return stringResource(R.string.activity_source_unknown)
     if (source.identity.kind == ActivitySourceKind.LEGACY_ON_DEVICE) return stringResource(R.string.activity_source_legacy)
+    if (source.identity.kind == ActivitySourceKind.DEVICE_PROVIDER) {
+        source.identity.displayName?.takeIf(String::isNotBlank)?.let { return it }
+    }
     source.installedLabel?.takeIf(String::isNotBlank)?.let { return it }
     activitySourceDeviceName(source)?.let { return it }
     return source.identity.packageName.ifBlank { stringResource(R.string.activity_source_unknown) }
@@ -1353,6 +1390,7 @@ private fun activitySourceTitle(source: ActivitySource): String {
 private fun activitySourceDeviceDetail(source: ActivitySource): String? {
     if (source.identity.kind == ActivitySourceKind.UNKNOWN) return null
     if (source.mixedDeviceMetadata) return stringResource(R.string.activity_source_mixed_device)
+    if (source.isCurrentDevice) return stringResource(R.string.activity_source_current_device)
     val device = activitySourceDeviceName(source)
     return when {
         device != null && source.installedLabel != null -> stringResource(R.string.activity_source_device, device)

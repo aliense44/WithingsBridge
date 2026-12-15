@@ -35,6 +35,7 @@ import pl.local.withingsbridge.health.HealthActivityPreferences
 import pl.local.withingsbridge.health.HealthActivityPolicy
 import pl.local.withingsbridge.health.ActivityWindowSummary
 import pl.local.withingsbridge.health.ActivityWindow
+import pl.local.withingsbridge.health.ActivityPermissionState
 import pl.local.withingsbridge.health.ActivitySource
 import pl.local.withingsbridge.health.ActivityRecordType
 import pl.local.withingsbridge.health.HealthExportPolicy
@@ -84,8 +85,9 @@ class BridgeViewModel private constructor(
     val heightHistory = repository.heightHistory.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList<pl.local.withingsbridge.data.ProfileHeightChange>())
     val healthPermissions: Set<String> get() = healthConnect.permissions
     val healthReadPermissions: Set<String> get() = healthConnect.readPermissions
-    /** Separate optional read permissions; never mixed with scale export permissions. */
-    val activityPermissions: Set<String> get() = healthActivity.permissions
+    /** Optional base activity request only; history is never bundled into this normal request set. */
+    val activityPermissions: Set<String> get() = HealthActivityPolicy.basePermissions
+    val activityHistoryPermissions: Set<String> get() = setOf(HealthActivityPolicy.PERMISSION_HISTORY)
     val klStatus = _klStatus.asStateFlow()
     /** Typed, process-wide sync state shared with the automatic paths. */
     val syncState = SyncCoordinator.state
@@ -97,6 +99,8 @@ class BridgeViewModel private constructor(
     val autoExportSettings = _autoExportSettings.asStateFlow()
     private val _healthReadback = MutableStateFlow<Map<String, String>>(emptyMap())
     val healthReadback = _healthReadback.asStateFlow()
+    private val _activityPermissionState = MutableStateFlow(ActivityPermissionState())
+    internal val activityPermissionState = _activityPermissionState.asStateFlow()
     private val _activitySummary = MutableStateFlow<ActivityWindowSummary?>(null)
     internal val activitySummary = _activitySummary.asStateFlow()
     private val _activitySummaryProfile = MutableStateFlow<String?>(null)
@@ -109,6 +113,8 @@ class BridgeViewModel private constructor(
     internal val activitySources = _activitySources.asStateFlow()
     private val _activitySourcesScanned = MutableStateFlow(false)
     internal val activitySourcesScanned = _activitySourcesScanned.asStateFlow()
+    private val _activityScannedTypes = MutableStateFlow<Set<ActivityRecordType>>(emptySet())
+    internal val activityScannedTypes = _activityScannedTypes.asStateFlow()
     private val _activityMappings = MutableStateFlow(healthActivityPreferences.mappings())
     internal val activityMappings = _activityMappings.asStateFlow()
     private val _activityLegacyProfile = MutableStateFlow(healthActivityPreferences.legacyDeviceProfile())
@@ -180,6 +186,7 @@ class BridgeViewModel private constructor(
             }
         }
         refreshHealthStatus()
+        refreshActivityPermissionState()
         diagnostics.add("App: version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
         diagnostics.add("App ready; the KL key is not required to browse local measurements.")
         viewModelScope.launch {
@@ -447,7 +454,15 @@ class BridgeViewModel private constructor(
     }
 
 
-    /** Refreshes the app-origin sources visible through permitted Health Connect activity records. */
+    /** Refreshes activity permission state used to offer per-type and just-in-time history access. */
+    fun refreshActivityPermissionState() {
+        viewModelScope.launch {
+            _activityPermissionState.value = runCatching { healthActivity.permissionState() }
+                .getOrDefault(ActivityPermissionState())
+        }
+    }
+
+    /** Refreshes only source types whose read permission is granted, preserving unscanned sources and mappings. */
     fun refreshActivitySources() {
         if (healthActivity.sdkStatus != HealthConnectClient.SDK_AVAILABLE) {
             _activitySourceMessage.value = getApplication<Application>().ls(R.string.activity_status_unavailable)
@@ -456,19 +471,35 @@ class BridgeViewModel private constructor(
         viewModelScope.launch {
             _activitySourceLoading.value = true
             try {
-                val granted = runCatching { healthActivity.grantedPermissions() }.getOrDefault(emptySet())
-                if (!granted.containsAll(HealthActivityPolicy.basePermissions)) {
+                val permissionState = runCatching { healthActivity.permissionState() }
+                    .getOrDefault(ActivityPermissionState())
+                _activityPermissionState.value = permissionState
+                val scannedTypes = HealthActivityPolicy.readableRecordTypes(permissionState.granted)
+                if (scannedTypes.isEmpty()) {
                     _activitySourceMessage.value = getApplication<Application>().ls(R.string.activity_status_permission)
                     return@launch
                 }
-                val sources = healthActivity.discoverSources()
-                _activitySources.value = sources
+                val discovered = healthActivity.discoverSources(scannedTypes)
+                _activitySources.value = HealthActivityPolicy.mergeSourceScan(
+                    previous = _activitySources.value,
+                    discovered = discovered,
+                    scannedTypes = scannedTypes,
+                )
                 _activitySourcesScanned.value = true
+                _activityScannedTypes.value = scannedTypes
                 val scannedAt = System.currentTimeMillis()
                 healthActivityPreferences.setLastSourceScanMillis(scannedAt)
                 _activityLastSourceScanAtMillis.value = scannedAt
-                _activitySourceMessage.value = getApplication<Application>().ls(R.string.activity_sources_loaded, sources.size)
-                diagnostics.add("Health Connect activity: source scan completed; sources=${sources.size}; no activity values logged.")
+                _activitySourceMessage.value = getApplication<Application>().ls(
+                    if (scannedTypes.size < ActivityRecordType.entries.size) {
+                        R.string.activity_sources_loaded_partial
+                    } else R.string.activity_sources_loaded,
+                    _activitySources.value.size,
+                )
+                diagnostics.add(
+                    "Health Connect activity: source scan completed; scanned_types=${scannedTypes.size}; " +
+                        "sources=${_activitySources.value.size}; no activity values logged.",
+                )
             } catch (e: Exception) {
                 _activitySourceMessage.value = getApplication<Application>().ls(R.string.activity_sources_error, e.javaClass.simpleName)
                 diagnostics.add("Health Connect activity: source scan failed; exception=${e.javaClass.simpleName}.")
@@ -562,18 +593,36 @@ class BridgeViewModel private constructor(
                     )
                     return@launch
                 }
-                val granted = runCatching { healthActivity.grantedPermissions() }.getOrDefault(emptySet())
-                val missing = buildSet {
-                    if (stepPackages.isNotEmpty() && HealthActivityPolicy.PERMISSION_STEPS !in granted) add(HealthActivityPolicy.PERMISSION_STEPS)
-                    if (exercisePackages.isNotEmpty() && HealthActivityPolicy.PERMISSION_EXERCISE !in granted) add(HealthActivityPolicy.PERMISSION_EXERCISE)
-                    if (window.needsHistoryPermission && HealthActivityPolicy.PERMISSION_HISTORY !in granted) add(HealthActivityPolicy.PERMISSION_HISTORY)
-                }
-                if (missing.isNotEmpty()) {
+                val permissionState = runCatching { healthActivity.permissionState() }
+                    .getOrDefault(ActivityPermissionState())
+                _activityPermissionState.value = permissionState
+                val permittedSteps = if (permissionState.stepsGranted) stepPackages else emptySet()
+                val permittedExercise = if (permissionState.exerciseGranted) exercisePackages else emptySet()
+                if (permittedSteps.isEmpty() && permittedExercise.isEmpty()) {
                     _activitySummary.value = null
                     _activityMessage.value = getApplication<Application>().ls(R.string.activity_status_permission)
                     return@launch
                 }
-                _activitySummary.value = healthActivity.readSummary(window, stepPackages, exercisePackages)
+                val readTypes = buildSet {
+                    if (permittedSteps.isNotEmpty()) add(ActivityRecordType.STEPS)
+                    if (permittedExercise.isNotEmpty()) add(ActivityRecordType.EXERCISE_SESSION)
+                }
+                if (!HealthActivityPolicy.windowReadable(window, permissionState.historyFeatureAvailable)) {
+                    _activitySummary.value = null
+                    _activityMessage.value = getApplication<Application>().ls(R.string.activity_status_history_unavailable)
+                    return@launch
+                }
+                if (HealthActivityPolicy.historyPermissionRequired(
+                        window,
+                        readTypes,
+                        permissionState.historyFeatureAvailable,
+                    ) && !permissionState.historyGranted
+                ) {
+                    _activitySummary.value = null
+                    _activityMessage.value = getApplication<Application>().ls(R.string.activity_status_history_permission)
+                    return@launch
+                }
+                _activitySummary.value = healthActivity.readSummary(window, permittedSteps, permittedExercise)
                 _activitySummaryProfile.value = selectedProfile
                 _activityMessage.value = getApplication<Application>().ls(R.string.activity_status_loaded)
             } catch (e: Exception) {

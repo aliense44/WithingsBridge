@@ -664,6 +664,8 @@
     <string name="activity_mapping_hint">A mapping applies only to the exact source and record type shown. It never changes scale ownership, WPP mapping, BLE synchronization or Health Connect export. If one app source mixes people, assigning the whole source may misattribute some records.</string>
     <string name="activity_unassigned">Unassigned</string>
     <string name="activity_status_permission">Activity permissions are missing or were revoked. Nothing was read.</string>
+    <string name="activity_status_history_permission">A 90-day read needs Health Connect history access because its records can be older than 30 days. Nothing was read; use the history access button shown for the 90-day window.</string>
+    <string name="activity_status_history_unavailable">This Health Connect version does not offer the history feature required for a 90-day read. Choose 7 or 30 days.</string>
     <string name="activity_status_unavailable">Health Connect is not available on this device.</string>
     <string name="activity_status_loaded">Activity context loaded. This is an observational summary, not a causal or medical assessment.</string>
     <string name="activity_status_error" formatted="true">Could not read activity context (%1$s).</string>
@@ -679,6 +681,7 @@
     <string name="activity_sources_last_scan" formatted="true">Last successful source scan: %1$s</string>
     <string name="activity_sources_never">never</string>
     <string name="activity_sources_loaded" formatted="true">Activity sources discovered: %1$d.</string>
+    <string name="activity_sources_loaded_partial" formatted="true">Activity sources refreshed for the granted record types: %1$d visible. Types without permission were not scanned; their existing sources and mappings were kept.</string>
     <string name="activity_sources_error" formatted="true">Could not refresh activity sources (%1$s).</string>
     <string name="activity_sources_none">No permitted activity sources were discovered. Grant read permissions and refresh. Sources with no readable records cannot be listed.</string>
     <string name="activity_sources_not_scanned">Activity sources have not been scanned in this session. Use Refresh activity sources before assigning or reading.</string>
@@ -691,6 +694,7 @@
     <string name="activity_source_no_device">No reliable device metadata was reported; this mapping applies to all records from this app source and type.</string>
     <string name="activity_source_device" formatted="true">Reported device: %1$s</string>
     <string name="activity_source_legacy">Phone built-in step counter (legacy)</string>
+    <string name="activity_source_current_device">Current phone source, identified by the exact Health Connect package reported for this phone. This is descriptive and does not assign it to a profile.</string>
     <string name="activity_source_unknown">Unknown source</string>
     <string name="activity_source_unavailable">This source cannot be filtered by this Health Connect client; it stays unassigned.</string>
     <string name="activity_source_stale">Unavailable or disappeared source</string>
@@ -706,6 +710,10 @@
     <string name="activity_record_exercise">Exercise sessions</string>
     <string name="activity_summary_title">Activity summary by source</string>
     <string name="activity_summary_profile_hint">Choose a profile or the unassigned view. A profile with no mapped source shows no source, not zero steps.</string>
+    <string name="activity_summary_partial">Only activity types with granted permission are summarized. A missing permission is not shown as zero.</string>
+    <string name="activity_history_permission_explanation">Health Connect limits normal reads to recent data. A 90-day summary needs one-time history access; it is requested only for this longer window and is not used for setup or 7-/30-day reads.</string>
+    <string name="activity_history_permission_action">Grant history access for 90 days</string>
+    <string name="activity_history_feature_unavailable">This Health Connect version does not support the history feature, so 90-day activity reads are unavailable. Choose 7 or 30 days.</string>
     <string name="activity_unassigned_activity">Unassigned activity</string>
     <string name="activity_priority_note">Health Connect aggregate step results can change when source priorities change. The app does not manually add totals from multiple step writers for a profile.</string>
     <string name="activity_status_no_source">No activity source is assigned to this profile. Assign a source above first.</string>
