@@ -181,27 +181,21 @@ internal class HealthActivityBridge(private val context: Context) {
         )
     }
 
-    /** Reads only the STEPS window. Its failure is reported by the caller and never blocks the exercise read. */
-    private suspend fun readStepSamples(range: TimeRangeFilter): List<ActivitySourceSample> =
-        readAllActivityPages { pageToken ->
-            val response = client.readRecords(
-                ReadRecordsRequest(
-                    recordType = StepsRecord::class,
-                    timeRangeFilter = range,
-                    pageSize = PAGE_SIZE,
-                    pageToken = pageToken,
-                ),
-            )
-            ActivityRecordPage(response.records, response.pageToken)
-        }.map { record ->
-            ActivitySourceSample(
-                packageName = record.metadata.dataOrigin.packageName,
-                recordType = ActivityRecordType.STEPS,
-                deviceType = record.metadata.device?.type,
-                manufacturer = record.metadata.device?.manufacturer,
-                model = record.metadata.device?.model,
-            )
-        }
+    /**
+     * Discovers STEPS sources from aggregation and its data origins instead of materialising StepsRecord objects.
+     * The reported IllegalArgumentException was raised while converting a platform step record into StepsRecord, and
+     * discovery needs only the source packages, not step values or timestamps. A failed aggregation is reported by
+     * the caller and leaves STEPS unscanned, so its previous sources and mappings stay untouched.
+     */
+    private suspend fun readStepSamples(range: TimeRangeFilter): List<ActivitySourceSample> {
+        val response = client.aggregate(
+            AggregateRequest(
+                metrics = setOf(StepsRecord.COUNT_TOTAL),
+                timeRangeFilter = range,
+            ),
+        )
+        return activityStepSamplesFromDataOrigins(response.dataOrigins.map { origin -> origin.packageName })
+    }
 
     /** Reads only the EXERCISE_SESSION window. Its failure is reported by the caller and never blocks the steps read. */
     private suspend fun readExerciseSamples(range: TimeRangeFilter): List<ActivitySourceSample> =

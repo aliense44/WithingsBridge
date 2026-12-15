@@ -346,6 +346,15 @@ internal fun staleActivityMappings(
     }
 }
 
+/**
+ * Builds STEPS observations from aggregate data origins. Only the source package and the record type are taken; no
+ * step count, timestamp or other value is read or inferred.
+ */
+internal fun activityStepSamplesFromDataOrigins(packageNames: Iterable<String>): List<ActivitySourceSample> =
+    packageNames.distinct().map { packageName ->
+        ActivitySourceSample(packageName = packageName, recordType = ActivityRecordType.STEPS)
+    }
+
 /** Fallback state when the whole permission read failed: nothing was read, and the failure is flagged as such. */
 internal fun unreadActivityPermissionState(): ActivityPermissionState =
     ActivityPermissionState(grantedReadFailed = true)
@@ -372,7 +381,7 @@ internal suspend fun readActivitySamplesByType(
     for (recordType in ActivityRecordType.entries) {
         if (recordType !in selectedTypes) continue
         val method = when (recordType) {
-            ActivityRecordType.STEPS -> "client.readRecords(StepsRecord)"
+            ActivityRecordType.STEPS -> "client.aggregate(StepsRecord.COUNT_TOTAL)"
             ActivityRecordType.EXERCISE_SESSION -> "client.readRecords(ExerciseSessionRecord)"
         }
         val read = when (recordType) {

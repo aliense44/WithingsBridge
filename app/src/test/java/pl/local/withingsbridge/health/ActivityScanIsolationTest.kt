@@ -54,7 +54,7 @@ class ActivityScanIsolationTest {
         assertEquals(1, failures.size)
         assertEquals(ActivityScanStage.RECORD_READ, failures[0].stage)
         assertEquals(ActivityRecordType.STEPS, failures[0].recordType)
-        assertEquals("client.readRecords(StepsRecord)", failures[0].method)
+        assertEquals("client.aggregate(StepsRecord.COUNT_TOTAL)", failures[0].method)
     }
 
     @Test
@@ -307,6 +307,85 @@ class ActivityScanIsolationTest {
         assertTrue(lines.first().contains("u_extension=unknown"))
         assertTrue(lines.drop(1).all { line -> line.contains("record_type=none") })
         assertFalse(failure.stackTrace.contains("rejected"))
+    }
+
+    @Test
+    fun stepsSourcesAreRecognisedFromAggregateDataOrigins() {
+        val samples = activityStepSamplesFromDataOrigins(
+            listOf("com.example.tracker", "com.other", "com.example.tracker"),
+        )
+
+        assertEquals(2, samples.size)
+        assertTrue(samples.all { sample -> sample.recordType == ActivityRecordType.STEPS })
+        assertTrue(samples.all { sample -> sample.deviceType == null })
+        assertTrue(samples.all { sample -> sample.manufacturer == null && sample.model == null })
+
+        val sources = HealthActivityPolicy.discoverSources(samples)
+        assertEquals(
+            setOf("app:com.example.tracker", "app:com.other"),
+            sources.map { source -> source.key }.toSet(),
+        )
+    }
+
+    @Test
+    fun aggregateOriginsKeepTheSameSourceKeysAsRecordSamples() {
+        val fromOrigins = HealthActivityPolicy.discoverSources(
+            activityStepSamplesFromDataOrigins(listOf("com.example.tracker")),
+        )
+        val fromRecords = HealthActivityPolicy.discoverSources(
+            listOf(
+                ActivitySourceSample(
+                    packageName = "com.example.tracker",
+                    recordType = ActivityRecordType.STEPS,
+                    deviceType = 1,
+                    manufacturer = "Acme",
+                    model = "Tracker",
+                ),
+            ),
+        )
+
+        assertEquals(fromRecords.map { source -> source.key }, fromOrigins.map { source -> source.key })
+        assertEquals(fromRecords.map { source -> source.recordTypes }, fromOrigins.map { source -> source.recordTypes })
+    }
+
+    @Test
+    fun emptyAggregateOriginsProduceNoStepsSources() {
+        assertTrue(activityStepSamplesFromDataOrigins(emptyList()).isEmpty())
+        assertTrue(HealthActivityPolicy.discoverSources(activityStepSamplesFromDataOrigins(emptyList())).isEmpty())
+    }
+
+    @Test
+    fun aggregateFailureLeavesStepsUnscannedAndKeepsItsPreviousMappings() = runBlocking {
+        val failures = mutableListOf<ActivityScanFailure>()
+        val read = readActivitySamplesByType(
+            selectedTypes = setOf(ActivityRecordType.STEPS, ActivityRecordType.EXERCISE_SESSION),
+            environment = environment,
+            readSteps = { throw IllegalStateException("aggregate failed") },
+            readExerciseSessions = { listOf(sample(ActivityRecordType.EXERCISE_SESSION, "com.example.exercise")) },
+            onFailure = { recorded -> failures += recorded },
+        )
+
+        assertEquals(setOf(ActivityRecordType.EXERCISE_SESSION), read.succeededTypes)
+        assertFalse(read.succeededTypes.contains(ActivityRecordType.STEPS))
+        assertEquals(1, failures.size)
+        assertEquals("client.aggregate(StepsRecord.COUNT_TOTAL)", failures[0].method)
+
+        val previousSteps = source("com.oldsteps", ActivityRecordType.STEPS)
+        val scan = ActivitySourceScan(
+            sources = HealthActivityPolicy.discoverSources(read.samples),
+            failures = failures,
+            successfullyScannedTypes = read.succeededTypes,
+        )
+        val outcome = applyActivityScan(previous = listOf(previousSteps), scan = scan)
+
+        assertTrue(outcome.sources.any { source -> source.key == previousSteps.key })
+        val stale = staleActivityMappings(
+            mappings = listOf(ActivitySourceMapping(previousSteps.key, ActivityRecordType.STEPS, "Profil A")),
+            sources = outcome.sources,
+            scannedTypes = scan.successfullyScannedTypes,
+            sourcesScanned = true,
+        )
+        assertTrue(stale.isEmpty())
     }
 
     @Test
