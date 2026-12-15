@@ -9,7 +9,7 @@ Independent open-source project for local synchronization of compatible Withings
 
 Withings Bridge reads stored measurements over Bluetooth Low Energy, keeps the history on the phone and can export user-approved records to Health Connect. It does not use a Withings cloud account for synchronization.
 
-**Current version:** 2.2.3 (versionCode 13).
+**Current version:** 2.3.0 (versionCode 14).
 
 > This is an independent project. It is not an official Withings product and is not sponsored, endorsed or supported by Withings. “Withings” is used only to identify compatible hardware. The included app logo is the Withings Bridge logo, not a Withings logo.
 
@@ -36,16 +36,18 @@ Compatibility depends on the scale firmware, Android Bluetooth stack, pairing st
 
 The WBS13 measures the whole body only. It provides no segmental data for arms, legs or trunk, and the app neither shows nor implies any.
 
-## Version 2.2.3
+## Version 2.3.0
 
-Version 2.2.3 (versionCode 13) adds local deletion of a single reading and a direct Body shortcut from Today. Package id and signing configuration are unchanged. Settings and the diagnostics view need no functional change for this release.
+Version 2.3.0 (versionCode 14) adds clearer measurement presentation, profile display preferences, interactive trends and a limited, sourced reference-range view. Package id and signing configuration are unchanged. The Room schema remains version 7; no migration is required, and no existing measurement, profile, WPP mapping or setting is removed.
 
-- History detail has a trash button. The confirmation shows the reading date, time and value and warns when a combined weigh-in consists of several WPP source records.
-- Deletion removes only the selected reading from local history, returns to History and has no undo. It does not remove previously exported Health Connect data or change the export logic. The existing clear-history action in Settings remains separate; no whole-history clear was added to History.
-- Deleted deterministic ids are stored as tombstones in a new `deleted_measurements` table (Room schema 7). A later scale sync cannot recreate an explicitly deleted reading.
-- The database migration 6 to 7 creates only the tombstone table. Existing measurements, profiles, WPP mappings and height history remain unchanged; no destructive migration is used.
-- Tapping the body-weight card on Today opens Body for the current profile and shows the body silhouette without an extra tap. It does not start BLE synchronization; Back returns to Today.
-- Polish and English resources, tests, both READMEs and the changelog were updated. BLE synchronization and Health Connect export logic were not changed.
+- Physical measurements use one shared presentation formatter with two decimal places: weight, fat mass, lean mass, muscle mass, water mass, bone mass, body-fat percentage and BMI. Counts and ages remain integral. Stored and exported values are not rounded before calculations or export.
+- Profiles gain a saved default profile (a named profile or the last used profile) and an independent pin for the first profile in the chooser. These preferences do not change WPP mappings, history, export consent or BLE behaviour. Missing or archived profiles fall back safely.
+- Trends now support pinch zoom, one-finger pan after zoom, tap selection, reset, visible-axis scaling and a selected-weigh-in card with all values from that weigh-in. No points are interpolated.
+- A BMI reference-range card uses the CDC adult categories and shows the marker, category and legend. Other parameters show no invented range. BIA values carry a hydration/limitation note.
+- No sex or birth-date fields were added: the implemented BMI range does not need them, and adding sensitive profile data without a sourced, working range would have no benefit.
+- Google Health API two-account export was audited but is not implemented in this release. It must not be confused with the local Health Connect store or Google Fit. See [docs/GOOGLE_HEALTH_AUDIT.md](docs/GOOGLE_HEALTH_AUDIT.md).
+- Polish and English resources, both READMEs and the changelog were updated. BLE/WPP behaviour and the existing Health Connect export policy were not changed.
+
 
 ## App features
 
@@ -56,7 +58,7 @@ Version 2.2.3 (versionCode 13) adds local deletion of a single reading and a dir
 | Today | Latest body weight with the change since the previous measurement, last successful sync and a recent trend. Tapping the body-weight card opens Body for the same profile and does not start a sync. |
 | Body | Whole-body weight, fat, lean mass, water and bone values for the selected profile, with a body outline that carries no segment data. |
 | History | Every stored measurement, newest first, with filters and a detail screen where a single reading can be deleted after confirmation. |
-| Trends | Values over time for the selected profile and metric. |
+| Trends | Interactive values over time for the selected profile and metric, with zoom, pan, point selection and full weigh-in details. |
 | Scale | Model and status, "Sync now" with sync progress, automatic sync, Health Connect and profile shortcuts, pairing help and diagnostics. |
 
 Profiles and Settings (export, language, data and diagnostics) are secondary screens opened from these tabs.
@@ -67,10 +69,13 @@ Profiles and Settings (export, language, data and diagnostics) are secondary scr
 - Records without a usable ID, with an ambiguous ID or from guests stay unassigned until you assign them manually in the detail screen.
 - A mapping can be applied to existing unassigned records. Moving an ID to another profile asks for confirmation.
 - Profiles can be renamed, given a height (with a dated history so past BMI stays correct), given Health Connect consent and archived.
+- Profile settings can save a default profile or the last used profile for startup and independently pin one profile first in the chooser. These preferences are presentation-only and do not change mappings, history, export consent or synchronization.
 
 ### Local database, history and details
 
 Measurements are stored in a local Room database with stable deduplication. History offers filters and opens a detail screen that separates values reported by the scale from values the app calculated, shows the profile assignment (and how it was made), the Health Connect export status and the WPP source. History can be exported as CSV from Settings.
+
+All physical values are presented with two decimal places; stored values are not rounded. Measurement details also show a reference-range card: adult BMI uses the CDC categories, while parameters without a sourced basis explicitly show that no reference range is available. See [docs/REFERENCE_RANGES.md](docs/REFERENCE_RANGES.md).
 
 The detail screen has a trash button for deleting that reading. The confirmation shows its date, time and value. For a combined weigh-in made of several WPP source records, the dialog warns that all records of that weigh-in will be deleted and the rest of the history stays unchanged. Deletion has no undo and affects local history only; Health Connect records exported earlier are not changed. The deterministic ids of deleted readings are stored as tombstones, so a later scale sync cannot recreate them, including after an app restart. The separate clear-history action in Settings is unchanged and does not delete Health Connect data.
 
@@ -84,6 +89,10 @@ The detail screen has a trash button for deleting that reading. The confirmation
 - A value reported directly by the scale always wins. If the scale omits body-fat percentage or lean mass, the app can export its own arithmetic derivation (fat mass / weight, weight − fat mass); such values are labelled as calculated, rounded to one decimal for body fat, and use a distinct Health Connect client record id. At most one record of each parameter is written per weigh-in.
 - Measurements exported by an older version may lack derived body fat or height. Settings has a separate “Backfill historical export” action: it requeues only measurements with an older mapping, requires current profile consent, and relies on stable ids to update existing records instead of duplicating them.
 - Health Connect has no record type for muscle mass, visceral fat, metabolic age, vascular age or BMI, so those stay local. Samsung Health imports only some Health Connect types: weight, body fat, basal metabolic rate, height and heart rate; lean mass, bone mass and body water mass may exist in Health Connect without appearing in Samsung Health. See [docs/HEALTH_CONNECT_EXPORT.md](docs/HEALTH_CONNECT_EXPORT.md) and [docs/WPP_MEASUREMENT_MAP.md](docs/WPP_MEASUREMENT_MAP.md).
+
+### Google Health API and two accounts
+
+Google Health API is a separate Google OAuth/account service and is not the same as Health Connect or Google Fit. Version 2.3.0 does not implement two-account Google export: no Google OAuth client, token vault, account-to-profile mapping or routing is present, and no two-account export was tested. The app does not show a fake account selector. Health Connect remains the local, device-level destination with its existing per-profile consent and export policy. See the [Google Health audit](docs/GOOGLE_HEALTH_AUDIT.md) for the result, limitations, official requirements and the manual profile-specific CSV alternative.
 
 ### Synchronization
 
@@ -199,6 +208,8 @@ Screenshots will be added after capture with synthetic, clearly labeled demo mea
 - Stored status messages keep the language active when they were produced.
 - The profile table is still keyed by profile name; a surrogate-id migration was deferred because it could not be verified without a device.
 - Background BLE delivery depends on the phone vendor and cannot be guaranteed.
+- Automatic two-account Google Health export is not implemented; Health Connect is one shared local store, not a separate account store. Only adult BMI has a sourced reference range in 2.3.0, and other parameters intentionally show no range.
+- Interactive trend gestures still require manual testing on the target phone; pinch, pan and tap cannot be validated as a hardware experience by unit tests alone.
 
 ## Troubleshooting
 
@@ -216,6 +227,6 @@ Measurements, profile mappings, export choices and diagnostics stay in app-local
 
 ## Documentation and license
 
-[Setup guide](docs/SETUP.md), [WBS13 pairing audit](docs/WBS13_PAIRING.md), [architecture](docs/ARCHITECTURE.md), [dependencies](docs/DEPENDENCIES.md), [CONTRIBUTING.md](CONTRIBUTING.md) and [CHANGELOG.md](CHANGELOG.md). The code uses public protocol descriptions as technical references; no implementation from the PolyForm Noncommercial ESPHome component is included.
+[Setup guide](docs/SETUP.md), [WBS13 pairing audit](docs/WBS13_PAIRING.md), [reference ranges](docs/REFERENCE_RANGES.md), [Google Health audit](docs/GOOGLE_HEALTH_AUDIT.md), [architecture](docs/ARCHITECTURE.md), [dependencies](docs/DEPENDENCIES.md), [CONTRIBUTING.md](CONTRIBUTING.md) and [CHANGELOG.md](CHANGELOG.md). The code uses public protocol descriptions as technical references; no implementation from the PolyForm Noncommercial ESPHome component is included.
 
 The original Withings Bridge application code is licensed under the [MIT License](LICENSE). Third-party dependencies and referenced protocol projects have their own licenses. This license does not grant rights to Withings trademarks, firmware or account services.

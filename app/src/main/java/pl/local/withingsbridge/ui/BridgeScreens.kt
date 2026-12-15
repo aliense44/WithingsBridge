@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -19,6 +20,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -92,6 +94,10 @@ internal fun ProfilesPage(
     onProfileConsent: (String, Boolean) -> Unit,
     onProfileAutoExport: (String, Boolean) -> Unit,
     onArchiveProfile: (String) -> Unit,
+    defaultProfileMode: String,
+    pinnedProfile: String?,
+    onDefaultProfileMode: (String) -> Unit,
+    onPinnedProfile: (String?) -> Unit,
 ) {
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 10.dp),
@@ -99,6 +105,13 @@ internal fun ProfilesPage(
     ) {
         Text(androidx.compose.ui.res.stringResource(R.string.profiles_title), style = MaterialTheme.typography.headlineMedium)
         Text(androidx.compose.ui.res.stringResource(R.string.profiles_intro), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        ProfileDisplaySettingsCard(
+            profiles = profiles,
+            defaultProfileMode = defaultProfileMode,
+            pinnedProfile = pinnedProfile,
+            onDefaultProfileMode = onDefaultProfileMode,
+            onPinnedProfile = onPinnedProfile,
+        )
         WppProfileMappingCard(
             sourceUserIds = sourceUserIds,
             mappings = mappings,
@@ -113,6 +126,64 @@ internal fun ProfilesPage(
             onProfileAutoExport = onProfileAutoExport,
             onArchiveProfile = onArchiveProfile,
         )
+    }
+}
+
+@Composable
+private fun ProfileDisplaySettingsCard(
+    profiles: List<LocalProfile>,
+    defaultProfileMode: String,
+    pinnedProfile: String?,
+    onDefaultProfileMode: (String) -> Unit,
+    onPinnedProfile: (String?) -> Unit,
+) {
+    BridgeCard {
+        Text(androidx.compose.ui.res.stringResource(R.string.prof_default_title), style = MaterialTheme.typography.titleMedium)
+        Text(
+            androidx.compose.ui.res.stringResource(R.string.prof_default_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FilterChip(
+                selected = defaultProfileMode == ProfilePreferenceLogic.LAST_USED,
+                onClick = { onDefaultProfileMode(ProfilePreferenceLogic.LAST_USED) },
+                label = { Text(androidx.compose.ui.res.stringResource(R.string.prof_default_last_used), maxLines = 1) },
+            )
+            profiles.forEach { profile ->
+                FilterChip(
+                    selected = defaultProfileMode.equals(profile.name, ignoreCase = true),
+                    onClick = { onDefaultProfileMode(profile.name) },
+                    label = { Text(profile.name, maxLines = 1) },
+                )
+            }
+        }
+        Text(androidx.compose.ui.res.stringResource(R.string.prof_order_title), style = MaterialTheme.typography.titleMedium)
+        Text(
+            androidx.compose.ui.res.stringResource(R.string.prof_order_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FilterChip(
+                selected = pinnedProfile == null,
+                onClick = { onPinnedProfile(null) },
+                label = { Text(androidx.compose.ui.res.stringResource(R.string.prof_order_none), maxLines = 1) },
+            )
+            profiles.forEach { profile ->
+                FilterChip(
+                    selected = pinnedProfile.equals(profile.name, ignoreCase = true),
+                    onClick = { onPinnedProfile(profile.name) },
+                    label = { Text(profile.name, maxLines = 1) },
+                )
+            }
+        }
     }
 }
 

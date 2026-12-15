@@ -76,7 +76,6 @@
     <string name="trend_one_point">Tylko jeden pomiar w tym zakresie. Trend pojawi się po kolejnych odczytach.</string>
     <string name="trend_no_points">Brak pomiarów w tym zakresie.</string>
     <string name="trend_no_data">Brak pomiarów dla tego profilu.</string>
-    <string name="trend_chart_cd">Wykres trendu. Dotknij lub przeciągnij, aby wybrać pomiar.</string>
     <string name="trend_time_estimated">czas przybliżony</string>
     <string name="trend_selected" formatted="true">Wybrano: %1$s, %2$s</string>
     <string name="device_title">Waga</string>
@@ -603,4 +602,25 @@
     <string name="wz_val_battery_ok">wyłączona dla aplikacji</string>
     <string name="wz_val_battery_no">bez zmian (opcjonalnie)</string>
     <string name="wz_done_later">Wszystko możesz później zmienić w Ustawieniach.</string>
+    <string name="trend_chart_cd">Wykres trendu. Dotknij punktu, aby wybrać pomiar.</string>
+    <string name="trend_no_points_in_view">Brak pomiarów w widocznym zakresie.</string>
+    <string name="trend_reset_view">Resetuj widok</string>
+    <string name="trend_selected_weigh_in">Wybrane ważenie</string>
+    <string name="reference_title">Zakres referencyjny</string>
+    <string name="reference_none">Brak zakresu referencyjnego.</string>
+    <string name="reference_result" formatted="true">%1$s — %2$s</string>
+    <string name="reference_low">Niski</string>
+    <string name="reference_below">Poniżej zakresu</string>
+    <string name="reference_normal">Prawidłowy</string>
+    <string name="reference_above">Powyżej zakresu</string>
+    <string name="reference_high">Wysoki</string>
+    <string name="reference_bmi_adult_note">Kategorie BMI dla dorosłych według CDC. To nie jest diagnoza medyczna.</string>
+    <string name="reference_others_none">Dla pozostałych parametrów brak wiarygodnego zakresu referencyjnego.</string>
+    <string name="detail_bia_note">Wyniki składu ciała BIA mogą zależeć od nawodnienia. Nie są diagnozą.</string>
+    <string name="prof_default_title">Profil domyślny</string>
+    <string name="prof_default_hint">Profil pokazywany po uruchomieniu aplikacji. Nie zmienia mapowań WPP, historii ani zgód eksportowych.</string>
+    <string name="prof_default_last_used">Ostatnio używany profil</string>
+    <string name="prof_order_title">Pierwszy profil na liście</string>
+    <string name="prof_order_hint">Przypina profil na początek wyboru profili. Nie zmienia profilu domyślnego.</string>
+    <string name="prof_order_none">Bez przypięcia</string>
 </resources>

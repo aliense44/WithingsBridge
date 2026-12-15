@@ -59,6 +59,17 @@ class MeasurementAnalysisTest {
         assertEquals(1, points.size)
         assertEquals(65.0, points.single().value, 0.0)
         assertEquals(1_700_000_000_000L, points.single().timestampMillis)
+        assertEquals(MeasurementHistoryGrouper.group(listOf(weight, heart)).single().key, points.single().groupKey)
+    }
+
+    @Test
+    fun pointsFromDifferentWeighInsKeepDifferentGroupKeysAndAreNotMerged() {
+        val morning = row(31, 1_700_000_000, listOf(value(1, 80_000)), sourceUserId = 7)
+        val evening = row(32, 1_700_003_600, listOf(value(1, 81_000)), sourceUserId = 7)
+        val points = MeasurementAnalysis.points(listOf(morning, evening), AnalysisMetric.WEIGHT)
+        assertEquals(2, points.size)
+        assertEquals(2, points.mapNotNull { it.groupKey }.distinct().size)
+        assertEquals(listOf(80.0, 81.0), points.map { it.value })
     }
 
     @Test

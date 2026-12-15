@@ -76,7 +76,6 @@
     <string name="trend_one_point">Only one measurement in this range. A trend appears after more readings.</string>
     <string name="trend_no_points">No measurements in this range.</string>
     <string name="trend_no_data">No measurements for this profile yet.</string>
-    <string name="trend_chart_cd">Trend chart. Tap or drag to select a measurement.</string>
     <string name="trend_time_estimated">approximate time</string>
     <string name="trend_selected" formatted="true">Selected: %1$s, %2$s</string>
     <string name="device_title">Scale</string>
@@ -603,4 +602,25 @@
     <string name="wz_val_battery_ok">off for this app</string>
     <string name="wz_val_battery_no">unchanged (optional)</string>
     <string name="wz_done_later">You can change everything later in Settings.</string>
+    <string name="trend_chart_cd">Trend chart. Tap a point to select a measurement.</string>
+    <string name="trend_no_points_in_view">No measurements in the visible range.</string>
+    <string name="trend_reset_view">Reset view</string>
+    <string name="trend_selected_weigh_in">Selected weigh-in</string>
+    <string name="reference_title">Reference range</string>
+    <string name="reference_none">No reference range.</string>
+    <string name="reference_result" formatted="true">%1$s — %2$s</string>
+    <string name="reference_low">Low</string>
+    <string name="reference_below">Below range</string>
+    <string name="reference_normal">Normal</string>
+    <string name="reference_above">Above range</string>
+    <string name="reference_high">High</string>
+    <string name="reference_bmi_adult_note">Adult BMI categories from the CDC. This is not a medical diagnosis.</string>
+    <string name="reference_others_none">No reliable reference range is available for the other parameters.</string>
+    <string name="detail_bia_note">BIA body-composition values can be affected by hydration. They are not a diagnosis.</string>
+    <string name="prof_default_title">Default profile</string>
+    <string name="prof_default_hint">The profile shown after the app starts. It does not change WPP mappings, history or export consents.</string>
+    <string name="prof_default_last_used">Last used profile</string>
+    <string name="prof_order_title">First profile in the chooser</string>
+    <string name="prof_order_hint">Pins one profile first in the profile chooser. It does not change the default profile.</string>
+    <string name="prof_order_none">No pin</string>
 </resources>

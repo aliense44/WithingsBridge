@@ -39,14 +39,14 @@ internal enum class UnitKind(val symbol: String?, @StringRes val labelRes: Int?)
 }
 
 internal enum class DetailMetric(@StringRes val labelRes: Int, val unit: UnitKind, val digits: Int) {
-    WEIGHT(R.string.metric_weight, UnitKind.KG, 1),
-    BODY_FAT(R.string.metric_body_fat, UnitKind.PERCENT, 1),
-    FAT_MASS(R.string.metric_fat_mass, UnitKind.KG, 1),
-    LEAN(R.string.metric_lean, UnitKind.KG, 1),
-    MUSCLE(R.string.metric_muscle, UnitKind.KG, 1),
-    WATER(R.string.metric_water, UnitKind.KG, 1),
-    BONE(R.string.metric_bone, UnitKind.KG, 1),
-    BMI(R.string.metric_bmi, UnitKind.NONE, 1),
+    WEIGHT(R.string.metric_weight, UnitKind.KG, 2),
+    BODY_FAT(R.string.metric_body_fat, UnitKind.PERCENT, 2),
+    FAT_MASS(R.string.metric_fat_mass, UnitKind.KG, 2),
+    LEAN(R.string.metric_lean, UnitKind.KG, 2),
+    MUSCLE(R.string.metric_muscle, UnitKind.KG, 2),
+    WATER(R.string.metric_water, UnitKind.KG, 2),
+    BONE(R.string.metric_bone, UnitKind.KG, 2),
+    BMI(R.string.metric_bmi, UnitKind.NONE, 2),
     BMR(R.string.metric_bmr, UnitKind.KCAL_PER_DAY, 0),
     HEART_RATE(R.string.metric_heart_rate, UnitKind.BPM, 0),
     VISCERAL_FAT(R.string.metric_visceral_fat, UnitKind.NONE, 1),

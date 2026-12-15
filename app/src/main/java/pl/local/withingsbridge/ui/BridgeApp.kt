@@ -125,6 +125,11 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
     val profiles by viewModel.activeProfiles.collectAsStateWithLifecycle()
     val heightHistory by viewModel.heightHistory.collectAsStateWithLifecycle()
     val allProfiles by viewModel.profiles.collectAsStateWithLifecycle()
+    val profilePreferences = remember(context) { ProfilePreferences(context) }
+    var defaultProfileMode by remember { mutableStateOf(profilePreferences.defaultMode()) }
+    var pinnedProfile by remember { mutableStateOf(profilePreferences.pinnedProfile()) }
+    var lastUsedProfile by remember { mutableStateOf(profilePreferences.lastUsedProfile()) }
+    val orderedProfiles = remember(profiles, pinnedProfile) { ProfilePreferenceLogic.order(profiles, pinnedProfile) }
     val keyMessage by viewModel.keyMessage.collectAsStateWithLifecycle()
     val klStatus by viewModel.klStatus.collectAsStateWithLifecycle()
     val bleScanDiagnostics by viewModel.bleScanDiagnostics.collectAsStateWithLifecycle()
@@ -138,8 +143,19 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
     var profileKey by rememberSaveable { mutableStateOf<String?>(null) }
     val tab = Tab.valueOf(tabName)
     val subPage = subPageName?.let { SubPage.valueOf(it) }
-    val selection = ProfileSelectionLogic.resolve(profileKey, profiles)
-    val onSelectProfile: (ProfileSelection) -> Unit = { profileKey = ProfileSelectionLogic.keyOf(it) }
+    val selection = ProfileSelectionLogic.resolve(profileKey, orderedProfiles)
+    val onSelectProfile: (ProfileSelection) -> Unit = { selected ->
+        profileKey = ProfileSelectionLogic.keyOf(selected)
+        if (selected is ProfileSelection.Named) {
+            lastUsedProfile = selected.name
+            profilePreferences.setLastUsedProfile(selected.name)
+        }
+    }
+    LaunchedEffect(profiles, defaultProfileMode, lastUsedProfile, pinnedProfile) {
+        if (profileKey == null && profiles.isNotEmpty()) {
+            profileKey = ProfilePreferenceLogic.initialKey(defaultProfileMode, lastUsedProfile, pinnedProfile, profiles)
+        }
+    }
     val scope = rememberCoroutineScope()
     // The KL text lives only in plain remember state: never saved instance state, never the ViewModel.
     var keyInput by remember { mutableStateOf("") }
@@ -330,6 +346,16 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                             onProfileConsent = viewModel::setProfileExportConsent,
                             onProfileAutoExport = viewModel::setProfileAutoExport,
                             onArchiveProfile = viewModel::archiveProfile,
+                            defaultProfileMode = defaultProfileMode ?: ProfilePreferenceLogic.LAST_USED,
+                            pinnedProfile = pinnedProfile,
+                            onDefaultProfileMode = { mode ->
+                                defaultProfileMode = mode
+                                profilePreferences.setDefaultMode(mode)
+                            },
+                            onPinnedProfile = { name ->
+                                pinnedProfile = name
+                                profilePreferences.setPinnedProfile(name)
+                            },
                         )
                         SubPage.SETTINGS -> SettingsPage(
                             klStatus = klStatus,
@@ -386,7 +412,7 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                         null -> when (tab) {
                             Tab.TODAY -> TodayPage(
                                 measurements = measurements,
-                                profiles = profiles,
+                                profiles = orderedProfiles,
                                 selection = selection,
                                 onSelectProfile = onSelectProfile,
                                 syncState = syncState,
@@ -399,7 +425,7 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                                 onTrends = { tabName = Tab.TRENDS.name },
                                 onOpenBody = { tabName = Tab.BODY.name; openGroupKey = null },
                             )
-                            Tab.BODY -> BodyPage(measurements, profiles, selection, onSelectProfile, heightHistory)
+                            Tab.BODY -> BodyPage(measurements, orderedProfiles, selection, onSelectProfile, heightHistory)
                             Tab.HISTORY -> {
                                 val groups = remember(measurements) { MeasurementHistoryGrouper.group(measurements) }
                                 val openGroup = HistoryLogic.find(groups, openGroupKey)
@@ -419,7 +445,7 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                                     HistoryPage(measurements, profiles) { openGroupKey = it.key }
                                 }
                             }
-                            Tab.TRENDS -> TrendsPage(measurements, profiles, selection, onSelectProfile, heightHistory)
+                            Tab.TRENDS -> TrendsPage(measurements, orderedProfiles, selection, onSelectProfile, heightHistory)
                             Tab.DEVICE -> DevicePage(
                                 syncState = syncState,
                                 klStatus = klStatus,

@@ -1,5 +1,41 @@
 # Changelog
 
+## 2.3.0
+
+- Version 2.3.0 (versionCode 14). Package id and signing configuration are unchanged. Room schema remains version 7; no migration or destructive fallback was added.
+
+### Measurement presentation
+
+- One shared presentation formatter now uses two decimal places for weight, fat mass, lean mass, muscle mass, water mass, bone mass, body-fat percentage and BMI, including Today, Body, History, measurement details, Trends statistics, chart labels and tooltips. Counts and ages remain integral.
+- Stored Room values and export calculations are unchanged; formatting happens only when text is displayed. Missing and non-finite values are not rendered as misleading zeroes.
+
+### Profiles
+
+- Profile settings can save a named default profile or the last used profile for startup. A separate pin controls only the first profile in the chooser.
+- Missing, removed or archived profiles fall back to an active profile without changing WPP mappings, measurements, export consent or BLE behaviour.
+
+### Trends
+
+- Trends support pinch zoom around the gesture focus, one-finger pan after zoom, reset, tap selection and a y-axis based on visible values. The viewport is clamped to real history and never interpolates missing points.
+- A selected-weigh-in card under the chart shows all available parameters from that weigh-in, using the existing history detail rows and historical-height BMI. Missing values are not shown as zero.
+
+### Reference ranges
+
+- Added a BMI reference-range card with a coloured bar, marker, category and legend. It uses the CDC adult BMI categories and is described as a screening aid, not a diagnosis.
+- No ranges were invented for other parameters. Parameters without a sourced basis explicitly show that no reference range is available. BIA values have a hydration/method limitation note.
+- Added [docs/REFERENCE_RANGES.md](docs/REFERENCE_RANGES.md) with the source and limitations. No sex, birth-date or Room schema change was made because the implemented BMI range does not require those fields.
+
+### Google Health API audit
+
+- Audited the separate Google Health API and the possibility of per-profile two-account export. The feature is not implemented in 2.3.0 because a genuine version would require a real Google Cloud/OAuth configuration, consent and token handling, supported-type filtering, idempotent export state, retry handling and two-account testing; none was available.
+- No fake account selector or placeholder integration was added. The existing local Health Connect integration and its export policy are unchanged and remain separate from Google Health API and Google Fit.
+- Added [docs/GOOGLE_HEALTH_AUDIT.md](docs/GOOGLE_HEALTH_AUDIT.md) with the audit result, limitations, official requirements and a manual profile-specific CSV alternative.
+
+### BLE/WPP safety, documentation and tests
+
+- BLE/WPP code was inspected but not changed: the existing stored-measurement path uses read actions and a sync acknowledgement; the destructive action is never sent according to the current source. Watchdogs, retries, single-session ownership and deduplication remain unchanged.
+- Updated both READMEs, this changelog and Polish/English string resources. Added unit tests for formatting, profile preference resolution and ordering, viewport zoom/pan/selection geometry, grouping keys/details and BMI reference categories.
+
 ## 2.2.3
 
 - Version 2.2.3 (versionCode 13). Package id and signing configuration are unchanged.

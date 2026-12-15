@@ -107,11 +107,17 @@ private object AxisPad {
     fun range(min: Double, max: Double): Pair<Double, Double> = ChartMath.axisRange(min, max)
 }
 
-internal fun formatDecimal(value: Double, digits: Int = 1): String =
-    String.format(Locale.getDefault(), "%.${digits}f", value)
+internal fun formatDecimal(
+    value: Double,
+    digits: Int = MeasurementFormat.DEFAULT_DECIMALS,
+    locale: Locale = Locale.getDefault(),
+): String = MeasurementFormat.decimal(value, digits, locale)
 
-internal fun formatSigned(value: Double, digits: Int = 1): String =
-    String.format(Locale.getDefault(), "%+.${digits}f", value)
+internal fun formatSigned(
+    value: Double,
+    digits: Int = MeasurementFormat.DEFAULT_DECIMALS,
+    locale: Locale = Locale.getDefault(),
+): String = MeasurementFormat.signed(value, digits, locale)
 
 internal fun formatDateTimeLocal(epochMillis: Long): String = DateTimeFormatter
     .ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)

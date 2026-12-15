@@ -22,10 +22,11 @@ internal fun trendTooltipLines(
     unit: String,
     zone: ZoneId = ZoneId.systemDefault(),
     locale: Locale = Locale.getDefault(),
+    digits: Int = MeasurementFormat.DEFAULT_DECIMALS,
 ): TrendTooltipLines {
     val approximatePrefix = if (point.timestampEstimated) "~" else ""
     return TrendTooltipLines(
-        valueLine = "${formatDecimal(point.value)} $unit",
+        valueLine = "${formatDecimal(point.value, digits, locale)} $unit",
         dateLine = formatDateLocal(point.timestampMillis, zone, locale),
         timeLine = approximatePrefix + formatTimeLocal(point.timestampMillis, zone, locale),
     )

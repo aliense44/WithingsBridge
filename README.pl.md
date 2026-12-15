@@ -9,7 +9,7 @@ Niezależny projekt open source do lokalnej synchronizacji zgodnych wag Withings
 
 Withings Bridge odczytuje zapisane pomiary przez Bluetooth Low Energy, przechowuje historię lokalnie i może eksportować zatwierdzone przez użytkownika rekordy do Health Connect. Synchronizacja nie używa chmury Withings.
 
-**Aktualna wersja:** 2.2.3 (versionCode 13).
+**Aktualna wersja:** 2.3.0 (versionCode 14).
 
 > To niezależny projekt, nieoficjalny produkt Withings; firma go nie sponsoruje, nie zatwierdza ani nie wspiera. Nazwa „Withings” służy wyłącznie do wskazania zgodnego sprzętu. Logo aplikacji należy do Withings Bridge.
 
@@ -31,16 +31,18 @@ Zgodność zależy od oprogramowania wagi, stosu Bluetooth Androida, stanu parow
 
 WBS13 mierzy wyłącznie całe ciało. Nie dostarcza danych segmentalnych dla rąk, nóg i tułowia, a aplikacja ich nie pokazuje ani nie sugeruje.
 
-## Wersja 2.2.3
+## Wersja 2.3.0
 
-Wersja 2.2.3 (versionCode 13) dodaje lokalne usuwanie pojedynczego odczytu oraz bezpośrednie przejście do zakładki Ciało z ekranu Dziś. Identyfikator pakietu i konfiguracja podpisywania pozostają bez zmian. Ustawienia i widok diagnostyki nie wymagają zmian funkcjonalnych w tym wydaniu.
+Wersja 2.3.0 (versionCode 14) dodaje czytelniejszą prezentację pomiarów, ustawienia wyświetlania profili, interaktywne trendy oraz ograniczony widok zakresów referencyjnych oparty na źródłach. Identyfikator pakietu i konfiguracja podpisywania pozostają bez zmian. Schemat Room pozostaje w wersji 7; migracja nie jest potrzebna, a żaden istniejący pomiar, profil, mapping WPP ani ustawienie nie są usuwane.
 
-- Ekran szczegółów historii ma przycisk kosza. Potwierdzenie pokazuje datę, godzinę i wartość odczytu oraz ostrzega, gdy ważenie złożone składa się z kilku rekordów źródłowych WPP.
-- Usunięcie obejmuje tylko wybrany odczyt w lokalnej historii, wraca do historii i nie można go cofnąć. Nie usuwa wcześniej wyeksportowanych danych Health Connect ani nie zmienia logiki eksportu. Osobna funkcja czyszczenia historii w Ustawieniach pozostaje niezależna; w widoku historii nie dodano czyszczenia całej historii.
-- Deterministyczne identyfikatory usuniętych odczytów są zapisywane jako tombstone w nowej tabeli `deleted_measurements` (schemat Room 7). Późniejsza synchronizacja z wagą nie odtworzy odczytu usuniętego jawnie.
-- Migracja bazy z wersji 6 do 7 tworzy wyłącznie tabelę tombstone. Istniejące pomiary, profile, mapowania WPP i historia wzrostu są zachowane bez zmian; nie użyto migracji destrukcyjnej.
-- Dotknięcie karty masy ciała na ekranie Dziś otwiera zakładkę Ciało dla bieżącego profilu i pokazuje sylwetkę bez dodatkowego dotknięcia. Nie uruchamia synchronizacji BLE; przycisk Wstecz wraca do ekranu Dziś.
-- Zaktualizowano zasoby polskie i angielskie, testy, oba pliki README oraz changelog. Logika synchronizacji BLE i eksportu do Health Connect nie została zmieniona.
+- Wszystkie pomiary fizyczne korzystają ze wspólnego formatera prezentacji z dwoma miejscami po przecinku: masa ciała, masa tłuszczu, masa beztłuszczowa, masa mięśniowa, masa wody, masa kostna, procent tłuszczu i BMI. Liczniki i wiek pozostają całkowite. Wartości zapisane i eksportowane nie są zaokrąglane przed obliczeniami ani eksportem.
+- Profile mają zapisywany profil domyślny (konkretny profil albo ostatnio używany) oraz niezależne przypięcie pierwszego profilu na liście wyboru. Te ustawienia nie zmieniają mapowań WPP, historii, zgód eksportowych ani BLE. Usunięty lub zarchiwizowany profil jest bezpiecznie pomijany.
+- Trendy obsługują zoom dwoma palcami, przesuwanie jednym palcem po powiększeniu, wybór punktu dotknięciem, reset, skalowanie osi do widocznych wartości i panel wybranego ważenia ze wszystkimi jego wartościami. Aplikacja nie interpoluje punktów.
+- Karta zakresu referencyjnego BMI używa kategorii CDC dla dorosłych i pokazuje znacznik, kategorię oraz legendę. Dla pozostałych parametrów nie wymyślono zakresów. Wyniki BIA mają informację o ograniczeniach metody i wpływie nawodnienia.
+- Nie dodano płci ani daty urodzenia: wdrożony zakres BMI ich nie wymaga, a zbieranie wrażliwych danych bez działającego, opartego na źródłach zakresu nie dawałoby korzyści.
+- Przeanalizowano Google Health API pod kątem dwóch kont, ale nie zaimplementowano tej funkcji w tym wydaniu. Nie należy mylić jej z lokalnym Health Connect ani Google Fit. Patrz [docs/GOOGLE_HEALTH_AUDIT.md](docs/GOOGLE_HEALTH_AUDIT.md).
+- Zaktualizowano zasoby polskie i angielskie, oba README oraz changelog. Logika BLE/WPP i istniejąca polityka eksportu do Health Connect nie zostały zmienione.
+
 
 ## Funkcje aplikacji
 
@@ -51,7 +53,7 @@ Wersja 2.2.3 (versionCode 13) dodaje lokalne usuwanie pojedynczego odczytu oraz 
 | Dziś | Ostatnia masa ciała ze zmianą względem poprzedniego pomiaru, ostatnia udana synchronizacja i krótki trend. Dotknięcie karty masy ciała otwiera zakładkę Ciało dla tego samego profilu i nie uruchamia synchronizacji. |
 | Ciało | Wartości całego ciała (masa, tłuszcz, masa beztłuszczowa, woda, kości) dla wybranego profilu oraz sylwetka bez danych segmentalnych. |
 | Historia | Wszystkie zapisane pomiary od najnowszych, z filtrami i ekranem szczegółów, na którym można usunąć pojedynczy odczyt po potwierdzeniu. |
-| Trendy | Wartości w czasie dla wybranego profilu i wskaźnika. |
+| Trendy | Interaktywne wartości w czasie dla wybranego profilu i wskaźnika, z zoomem, przesuwaniem, wyborem punktu i pełnymi szczegółami ważenia. |
 | Waga | Model i status, „Synchronizuj teraz” z postępem, automatyczna synchronizacja, skróty do Health Connect i profili, pomoc przy parowaniu i diagnostyka. |
 
 Profile i Ustawienia (eksport, język, dane i diagnostyka) to ekrany dodatkowe otwierane z tych zakładek.
@@ -62,10 +64,13 @@ Profile i Ustawienia (eksport, język, dane i diagnostyka) to ekrany dodatkowe o
 - Rekordy bez użytecznego identyfikatora, z niejednoznacznym identyfikatorem i pomiary gości pozostają nieprzypisane, dopóki nie przypiszesz ich ręcznie na ekranie szczegółów.
 - Mapowanie można zastosować do istniejących nieprzypisanych rekordów. Przeniesienie identyfikatora do innego profilu wymaga potwierdzenia.
 - Profile można zmieniać nazwę, ustawiać im wzrost (z datowaną historią, dzięki czemu dawny BMI pozostaje poprawny), zgodę na Health Connect oraz archiwizować.
+- Ustawienia profili pozwalają zapisać profil domyślny albo ostatnio używany profil dla uruchomienia oraz niezależnie przypiąć jeden profil na początek listy wyboru. Te preferencje dotyczą tylko prezentacji i nie zmieniają mapowań, historii, zgód eksportowych ani synchronizacji.
 
 ### Lokalna baza, historia i szczegóły
 
 Pomiary trafiają do lokalnej bazy Room ze stabilną deduplikacją. Historia ma filtry i otwiera ekran szczegółów, który odróżnia wartości z wagi od obliczonych przez aplikację, pokazuje przypisanie do profilu (i jego źródło), status eksportu do Health Connect oraz źródło WPP. Historię można wyeksportować do CSV w Ustawieniach.
+
+Wszystkie wartości fizyczne są pokazywane z dwoma miejscami po przecinku; zapisane wartości nie są zaokrąglane. Szczegóły pomiaru pokazują też kartę zakresu referencyjnego: BMI dla dorosłych używa kategorii CDC, a parametry bez wiarygodnej podstawy wyraźnie informują o braku zakresu. Patrz [docs/REFERENCE_RANGES.md](docs/REFERENCE_RANGES.md).
 
 Ekran szczegółów ma przycisk kosza do usunięcia tego odczytu. Potwierdzenie pokazuje datę, godzinę i wartość. Przy ważeniu złożonym z kilku rekordów źródłowych WPP okno ostrzega, że usunięte zostaną wszystkie rekordy tego ważenia, a pozostała historia pozostanie bez zmian. Usunięcia nie można cofnąć i dotyczy ono tylko lokalnej historii; wcześniej wyeksportowane rekordy Health Connect nie są zmieniane. Deterministyczne identyfikatory usuniętych odczytów są zapisywane jako tombstone, więc późniejsza synchronizacja z wagą nie odtworzy tych odczytów, również po ponownym uruchomieniu aplikacji. Osobna funkcja czyszczenia historii w Ustawieniach pozostaje bez zmian i nie usuwa danych Health Connect.
 
@@ -79,6 +84,10 @@ Ekran szczegółów ma przycisk kosza do usunięcia tego odczytu. Potwierdzenie 
 - Wartość podana bezpośrednio przez wagę zawsze ma pierwszeństwo. Gdy waga nie poda procentu tłuszczu lub masy beztłuszczowej, aplikacja może wyeksportować własne wyliczenie arytmetyczne (masa tłuszczu / masa ciała, masa ciała − masa tłuszczu); takie wartości są oznaczone jako obliczone, procent tłuszczu jest zaokrąglany do jednego miejsca, a rekord ma odrębny identyfikator w Health Connect. Dla jednego ważenia powstaje najwyżej jeden rekord danego parametru.
 - Pomiary wyeksportowane starszą wersją mogą nie zawierać pochodnego tłuszczu ani wzrostu. W Ustawieniach jest osobny przycisk „Uzupełnij historyczny eksport”: ponownie kolejkuje tylko pomiary ze starszym mapowaniem i wymaga aktualnej zgody profilu. Stabilne identyfikatory powodują aktualizację istniejących rekordów, a nie duplikaty.
 - Health Connect nie ma typu rekordu dla masy mięśniowej, tłuszczu wisceralnego, wieku metabolicznego, wieku naczyniowego ani BMI, więc te wartości pozostają lokalne. Samsung Health importuje tylko część typów Health Connect: masę ciała, tłuszcz, podstawową przemianę materii, wzrost i tętno; masa beztłuszczowa, masa kości i masa wody mogą być w Health Connect, ale nie pojawią się w Samsung Health. Patrz [docs/HEALTH_CONNECT_EXPORT.md](docs/HEALTH_CONNECT_EXPORT.md) i [docs/WPP_MEASUREMENT_MAP.md](docs/WPP_MEASUREMENT_MAP.md).
+
+### Google Health API i dwa konta
+
+Google Health API to osobna usługa Google oparta na OAuth i koncie, inna niż Health Connect i Google Fit. Wersja 2.3.0 nie implementuje eksportu do dwóch kont Google: nie ma klienta OAuth, sejfu tokenów, mapowania kont na profile ani kierowania eksportu, a eksportu na dwa konta nie testowano. Aplikacja nie pokazuje fikcyjnego wyboru konta. Health Connect pozostaje lokalnym celem urządzenia z dotychczasową zgodą profilu i polityką eksportu. Wynik audytu, ograniczenia, oficjalne wymagania i ręczna alternatywa eksportu CSV per profil są opisane w [audycie Google Health](docs/GOOGLE_HEALTH_AUDIT.md).
 
 ### Synchronizacja
 
@@ -194,6 +203,8 @@ Zrzuty ekranu zostaną dodane po wykonaniu z syntetycznymi, wyraźnie oznaczonym
 - Zapisane komunikaty statusu zachowują język aktywny w chwili ich powstania.
 - Tabela profili jest nadal kluczowana nazwą profilu; migrację do identyfikatora zastępczego odłożono, bo nie dało się jej zweryfikować bez urządzenia.
 - Dostarczanie BLE w tle zależy od producenta telefonu i nie może być gwarantowane.
+- Automatyczny eksport do dwóch kont Google Health nie jest zaimplementowany; Health Connect to jeden wspólny magazyn lokalny, a nie magazyn kont. W 2.3.0 tylko BMI dla dorosłych ma zakres oparty na źródle, a pozostałe parametry celowo nie pokazują zakresu.
+- Gesty interaktywnego wykresu nadal wymagają testu manualnego na docelowym telefonie; testy jednostkowe nie zastępują sprawdzenia pinch, pan i tap na sprzęcie.
 
 ## Rozwiązywanie problemów
 
@@ -211,6 +222,6 @@ Pomiary, mapowania profili, wybory eksportu i diagnostyka pozostają w pamięci 
 
 ## Dokumentacja i licencja
 
-[Przewodnik konfiguracji](docs/SETUP.md), [audyt parowania WBS13](docs/WBS13_PAIRING.md), [architektura](docs/ARCHITECTURE.md), [zależności](docs/DEPENDENCIES.md), [CONTRIBUTING.md](CONTRIBUTING.md) i [CHANGELOG.md](CHANGELOG.md). Kod korzysta z publicznych opisów protokołu jako odniesień technicznych; nie zawiera implementacji z komponentu ESPHome na licencji PolyForm Noncommercial.
+[Przewodnik konfiguracji](docs/SETUP.md), [audyt parowania WBS13](docs/WBS13_PAIRING.md), [zakresy referencyjne](docs/REFERENCE_RANGES.md), [audyt Google Health](docs/GOOGLE_HEALTH_AUDIT.md), [architektura](docs/ARCHITECTURE.md), [zależności](docs/DEPENDENCIES.md), [CONTRIBUTING.md](CONTRIBUTING.md) i [CHANGELOG.md](CHANGELOG.md). Kod korzysta z publicznych opisów protokołu jako odniesień technicznych; nie zawiera implementacji z komponentu ESPHome na licencji PolyForm Noncommercial.
 
 Oryginalny kod aplikacji Withings Bridge jest na [licencji MIT](LICENSE). Zależności i wspomniane projekty protokołowe mają własne licencje. Ta licencja nie daje praw do znaków towarowych, oprogramowania wagi ani usług kont Withings.

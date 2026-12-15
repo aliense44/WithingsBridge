@@ -28,6 +28,8 @@ data class AnalysisPoint(
     val value: Double,
     /** True when the scale supplied no measurement time and the app had to use the receive time. */
     val timestampEstimated: Boolean = false,
+    /** Stable key of the grouped weigh-in, used to show every value from the same weigh-in. */
+    val groupKey: String? = null,
 )
 
 internal object MeasurementAnalysis {
@@ -53,6 +55,7 @@ internal object MeasurementAnalysis {
                     timestampMillis = group.measuredAtMillis,
                     value = value,
                     timestampEstimated = group.records.any { it.timestampEstimated },
+                    groupKey = group.key,
                 )
             }
             .sortedBy(AnalysisPoint::timestampMillis)

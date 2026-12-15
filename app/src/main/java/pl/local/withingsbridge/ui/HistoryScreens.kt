@@ -237,7 +237,12 @@ internal fun MeasurementDetailPage(
             if (rows.any { it.metric == DetailMetric.BMI }) {
                 Text(stringResource(R.string.body_bmi_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            if (rows.any { it.metric in setOf(DetailMetric.BODY_FAT, DetailMetric.LEAN, DetailMetric.MUSCLE, DetailMetric.WATER) }) {
+                Text(stringResource(R.string.detail_bia_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
+
+        ReferenceRangeCard(rows)
 
         BridgeCard {
             Text(stringResource(R.string.detail_health_connect), style = MaterialTheme.typography.titleMedium)
@@ -392,7 +397,7 @@ private fun WppDetailsCard(group: MeasurementHistoryGroup) {
 }
 
 @Composable
-private fun ValueRow(row: DetailRow) {
+internal fun ValueRow(row: DetailRow) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 52.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),

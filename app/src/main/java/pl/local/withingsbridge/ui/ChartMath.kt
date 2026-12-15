@@ -73,3 +73,76 @@ internal object ChartMath {
         return ticks
     }
 }
+
+/** Visible time window of the trend chart. It never extends beyond the real measurement history. */
+internal data class ChartViewport(val startMillis: Long, val endMillis: Long) {
+    val spanMillis: Long get() = (endMillis - startMillis).coerceAtLeast(0L)
+}
+
+/** Pure viewport rules for pinch zoom, one-finger pan, reset and visible-point filtering. */
+internal object ChartViewportMath {
+    private const val MIN_SPAN_MILLIS = 1_000L
+
+    fun full(points: List<AnalysisPoint>): ChartViewport? {
+        if (points.isEmpty()) return null
+        val ordered = points.sortedBy { it.timestampMillis }
+        return ChartViewport(ordered.first().timestampMillis, ordered.last().timestampMillis)
+    }
+
+    fun isFull(viewport: ChartViewport, points: List<AnalysisPoint>): Boolean {
+        val full = full(points) ?: return true
+        return viewport.startMillis <= full.startMillis && viewport.endMillis >= full.endMillis
+    }
+
+    fun visible(points: List<AnalysisPoint>, viewport: ChartViewport): List<AnalysisPoint> =
+        points.filter { it.timestampMillis in viewport.startMillis..viewport.endMillis }
+
+    /** Zooms around [focusFraction] (0 = left edge, 1 = right edge). */
+    fun zoom(
+        viewport: ChartViewport,
+        points: List<AnalysisPoint>,
+        focusFraction: Float,
+        zoomFactor: Float,
+    ): ChartViewport {
+        val full = full(points) ?: return viewport
+        val fullSpan = full.spanMillis
+        if (fullSpan <= 0L || zoomFactor <= 0f) return full
+        val oldSpan = viewport.spanMillis.coerceAtLeast(0L)
+        if (oldSpan <= 0L) return full
+        val minSpan = minOf(fullSpan, MIN_SPAN_MILLIS)
+        val newSpan = (oldSpan / zoomFactor.toDouble()).toLong().coerceIn(minSpan, fullSpan)
+        val focus = focusFraction.coerceIn(0f, 1f)
+        val focusTime = viewport.startMillis + (oldSpan * focus).toLong()
+        val start = focusTime - (newSpan * focus).toLong()
+        return clamp(ChartViewport(start, start + newSpan), full)
+    }
+
+    /**
+     * Moves the viewport by a fraction of its span. Positive [dragFraction] means a rightward finger movement, which
+     * reveals earlier measurements. A full-history viewport cannot move.
+     */
+    fun pan(viewport: ChartViewport, points: List<AnalysisPoint>, dragFraction: Float): ChartViewport {
+        val full = full(points) ?: return viewport
+        if (isFull(viewport, points) || viewport.spanMillis <= 0L) return full
+        val shift = (viewport.spanMillis * dragFraction.toDouble()).toLong()
+        return clamp(ChartViewport(viewport.startMillis - shift, viewport.endMillis - shift), full)
+    }
+
+    private fun clamp(viewport: ChartViewport, full: ChartViewport): ChartViewport {
+        if (full.spanMillis <= 0L) return full
+        var start = viewport.startMillis
+        var end = viewport.endMillis
+        if (end - start > full.spanMillis) return full
+        if (start < full.startMillis) {
+            end += full.startMillis - start
+            start = full.startMillis
+        }
+        if (end > full.endMillis) {
+            start -= end - full.endMillis
+            end = full.endMillis
+        }
+        start = start.coerceIn(full.startMillis, full.endMillis)
+        end = end.coerceIn(start, full.endMillis)
+        return ChartViewport(start, end)
+    }
+}
