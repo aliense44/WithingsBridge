@@ -167,7 +167,9 @@ internal class ConfigurationBackupStore(
             language.savedTag = prefs.languageTag
             language.chosen = prefs.languageChosen
             if (prefs.languageChosen) {
-                AppLanguagePolicy.normalize(prefs.languageTag)?.let { AppLanguage.set(appContext, it) }
+                withContext(Dispatchers.Main) {
+                    AppLanguagePolicy.normalize(prefs.languageTag)?.let { AppLanguage.set(appContext, it) }
+                }
             }
         }
         return result
