@@ -495,7 +495,7 @@ class BridgeViewModel private constructor(
                     val content = getApplication<Application>().contentResolver.openInputStream(uri)
                         ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
                         ?: error("Could not open the selected configuration backup.")
-                    configurationBackup.import(content, mode)
+                    configurationBackup.importBackup(content, mode)
                 }
             }
             result.onSuccess { summary ->
