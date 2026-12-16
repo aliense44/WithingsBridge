@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - work/release-2.3.3-export-trends-fix
+      - work/backup-import-kl-management
   workflow_dispatch:
 
 permissions:
