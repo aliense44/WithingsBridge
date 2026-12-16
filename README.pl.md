@@ -108,7 +108,7 @@ Profile i Ustawienia (eksport, język, dane i diagnostyka) to ekrany dodatkowe o
 
 ### Lokalna baza, historia i szczegóły
 
-Pomiary trafiają do lokalnej bazy Room ze stabilną deduplikacją. Historia ma filtry i otwiera ekran szczegółów, który odróżnia wartości z wagi od obliczonych przez aplikację, pokazuje przypisanie do profilu (i jego źródło), status eksportu do Health Connect oraz źródło WPP. Historię można wyeksportować do CSV w Ustawieniach.
+Pomiary trafiają do lokalnej bazy Room ze stabilną deduplikacją. Historia ma filtry i otwiera ekran szczegółów, który odróżnia wartości z wagi od obliczonych przez aplikację, pokazuje przypisanie do profilu (i jego źródło), status eksportu do Health Connect oraz źródło WPP. Historię można wyeksportować z Ustawień do CSV lub wersjonowanego JSON — dla jednego wybranego profilu albo wszystkich profili.
 
 Wszystkie wartości fizyczne są pokazywane z dwoma miejscami po przecinku; zapisane wartości nie są zaokrąglane. Szczegóły pomiaru pokazują też kartę zakresu referencyjnego: BMI dla dorosłych używa niezależnych od płci kategorii CDC, tłuszcz i masa tłuszczowa mogą pokazać orientacyjne znaczniki badawcze Gallagher, BMR może pokazać osobne przewidywane REE, a tłuszcz trzewny używa skali producenta Withings. Parametry bez wiarygodnego, możliwego do obrony modelu wyraźnie informują o braku zakresu. Patrz [docs/REFERENCE_RANGES.md](docs/REFERENCE_RANGES.md).
 
