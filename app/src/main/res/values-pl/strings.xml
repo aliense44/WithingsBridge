@@ -849,4 +849,19 @@
     <string name="set_delete_final_title">Ostatnie potwierdzenie</string>
     <string name="set_delete_final_body" formatted="true">Czy na pewno usunąć wszystkie %1$d odczytów? Tej operacji nie można cofnąć. Profile, przypisania, klucz KL i dane w Health Connect pozostaną bez zmian.</string>
     <string name="set_delete_final_confirm">TAK, USUŃ WSZYSTKIE ODCZYTY</string>
+    <string name="set_data_import_button">Importuj wyniki pomiarów (CSV/JSON)</string>
+    <string name="set_config_backup_title">Kopia konfiguracji</string>
+    <string name="set_config_backup_body">Zawiera profile, historię wzrostu, przypisania WPP i źródeł aktywności, ustawienia automatycznego eksportu oraz preferencje wyświetlania profili. Historię pomiarów kopiuje się osobno. KL nigdy nie jest dołączany.</string>
+    <string name="set_config_backup_export">Eksportuj konfigurację</string>
+    <string name="set_config_backup_import">Importuj konfigurację</string>
+    <string name="set_config_import_mode_title">Jak zaimportować konfigurację?</string>
+    <string name="set_config_import_mode_body">Przywrócenie zastępuje obecne profile, przypisania i zapisane preferencje danymi z kopii. Scalanie zachowuje obecne wpisy i dodaje lub aktualizuje wpisy z kopii. Żadna opcja nie zmienia historii pomiarów, KL ani danych w Health Connect.</string>
+    <string name="set_config_restore">Przywróć kopię</string>
+    <string name="set_config_merge">Scal</string>
+    <string name="vm_config_export_done">Wyeksportowano kopię konfiguracji. KL i pomiary nie zostały dołączone.</string>
+    <string name="vm_config_export_failed" formatted="true">Eksport konfiguracji nie powiódł się (%1$s).</string>
+    <string name="vm_config_import_done" formatted="true">Zaimportowano konfigurację: profile %1$d, przypisania WPP %2$d, przypisania aktywności %3$d.</string>
+    <string name="vm_config_import_failed" formatted="true">Import konfiguracji nie powiódł się (%1$s).</string>
+    <string name="vm_measurement_import_done" formatted="true">Zaimportowano %1$d nowych odczytów. Importowane odczyty pozostają lokalne i nie są automatycznie eksportowane do Health Connect.</string>
+    <string name="vm_measurement_import_failed" formatted="true">Import pomiarów nie powiódł się (%1$s).</string>
 </resources>
