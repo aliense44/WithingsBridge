@@ -297,6 +297,7 @@ internal class MeasurementRepository(private val database: BridgeDatabase) {
      */
     suspend fun importMeasurements(records: List<MeasurementExportRecord>): Int = database.withTransaction {
         var inserted = 0
+        val existingRows = dao.getAllForImport().toMutableList()
         records.forEach { row ->
             val timestamp = java.time.Instant.parse(row.measuredAtUtc).toEpochMilli()
             val semanticKey = listOf(
@@ -321,6 +322,26 @@ internal class MeasurementRepository(private val database: BridgeDatabase) {
             val id = java.security.MessageDigest.getInstance("SHA-256")
                 .digest(semanticKey.toByteArray(Charsets.UTF_8))
                 .joinToString("") { "%02x".format(it) }
+            val alreadyPresent = existingRows.any { existing ->
+                existing.measuredAtMillis == timestamp &&
+                    existing.timestampEstimated == row.timestampEstimated &&
+                    existing.manualProfile.equals(row.profile, ignoreCase = true) &&
+                    existing.weightKg == row.weightKg &&
+                    existing.fatMassKg == row.fatMassKg &&
+                    existing.bodyFatPercent == row.bodyFatPercent &&
+                    existing.bodyFatPercentDerived == row.bodyFatPercentSource.equals("calculated", ignoreCase = true) &&
+                    existing.leanMassKg == row.leanMassKg &&
+                    existing.leanMassDerived == row.leanMassSource.equals("calculated", ignoreCase = true) &&
+                    existing.muscleMassKg == row.muscleMassKg &&
+                    existing.boneMassKg == row.boneMassKg &&
+                    existing.waterMassKg == row.waterMassKg &&
+                    existing.visceralFatIndex == row.visceralFatIndex &&
+                    existing.vascularAgeYears == row.vascularAgeYears &&
+                    existing.basalMetabolicKcalPerDay == row.bmrKcalPerDay &&
+                    existing.metabolicAgeYears == row.metabolicAgeYears &&
+                    existing.heartRateBpm == row.heartRateBpm
+            }
+            if (alreadyPresent) return@forEach
             val entity = MeasurementEntity(
                 id = id,
                 measurementUid = null,
@@ -354,7 +375,10 @@ internal class MeasurementRepository(private val database: BridgeDatabase) {
                 exportError = null,
                 exportMappingVersion = 1,
             )
-            if (dao.insert(entity) != -1L) inserted++
+            if (dao.insert(entity) != -1L) {
+                inserted++
+                existingRows += entity
+            }
         }
         inserted
     }
