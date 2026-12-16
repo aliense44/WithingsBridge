@@ -1,5 +1,6 @@
 package pl.local.withingsbridge.data
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -42,6 +43,23 @@ class MeasurementCsvTest {
         assertFalse(csv.contains("measurementUid"))
         assertFalse(csv.contains("exportStatus"))
         assertFalse(csv.contains("KL"))
+    }
+
+    @Test
+    fun csvRoundTripsQuotedMultilineProfileAndEveryPortableMetric() {
+        val original = sample()
+        val decoded = MeasurementCsv.decode(MeasurementCsv.encode(listOf(original)))
+
+        assertEquals(listOf(original), decoded)
+    }
+
+    @Test
+    fun csvRejectsUnrecognizedHeadersAndInvalidTimestamps() {
+        val unknown = "\\"date\\",\\"weight\\"\\n"
+        assertTrue(runCatching { MeasurementCsv.decode(unknown) }.isFailure)
+
+        val invalidTimestamp = "\\"measured_at_utc\\",\\"timestamp_estimated\\",\\"profile\\"\\n\\"not-a-date\\",\\"false\\",\\"Mati\\"\\n"
+        assertTrue(runCatching { MeasurementCsv.decode(invalidTimestamp) }.isFailure)
     }
 
     @Test
