@@ -117,10 +117,15 @@ internal class ConfigurationBackupStore(
             }
             val validProfileNames = (existingProfiles + importedProfiles)
                 .associateBy { it.name.lowercase() }
+            val activeProfileNames = (existingProfiles + importedProfiles)
+                .filterNot(LocalProfile::archived)
+                .map { it.name.lowercase() }
+                .toSet()
             val importedWppMappings = snapshot.wppMappings.mapNotNull { mapping ->
                 val canonical = canonicalNames[mapping.localProfile]
                     ?: validProfileNames[mapping.localProfile.lowercase()]?.name
-                canonical?.let { mapping.copy(localProfile = it) }
+                canonical?.takeIf { it.lowercase() in activeProfileNames }
+                    ?.let { mapping.copy(localProfile = it) }
             }
             val importedHeightChanges = snapshot.heightChanges.mapNotNull { change ->
                 val canonical = canonicalNames[change.profileName]
