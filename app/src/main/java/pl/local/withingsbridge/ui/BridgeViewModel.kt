@@ -490,7 +490,7 @@ class BridgeViewModel private constructor(
         }
     }
 
-    fun importConfiguration(uri: Uri, mode: ConfigurationImportMode) {
+    internal fun importConfiguration(uri: Uri, mode: ConfigurationImportMode) {
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
@@ -547,7 +547,7 @@ class BridgeViewModel private constructor(
         }
     }
 
-    fun exportMeasurementData(uri: Uri, format: MeasurementExportFormat, profileName: String?) {
+    internal fun exportMeasurementData(uri: Uri, format: MeasurementExportFormat, profileName: String?) {
         viewModelScope.launch {
             val selectedRecords = measurements.value.filter { record ->
                 profileName.isNullOrBlank() || record.manualProfile.equals(profileName, ignoreCase = true)
