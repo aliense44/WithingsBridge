@@ -83,6 +83,7 @@ class BridgeViewModel private constructor(
 
     private val diagnostics = Diagnostics(application)
     private val repository = MeasurementRepository(BridgeDatabase.get(application))
+    private val configurationBackup = ConfigurationBackupStore(application, BridgeDatabase.get(application))
     private val healthConnect = HealthConnectBridge(application)
     private val healthActivity = HealthActivityBridge(application)
     private val healthActivityPreferences = HealthActivityPreferences(application)
@@ -463,6 +464,83 @@ class BridgeViewModel private constructor(
             val deleted = repository.deleteMeasurements(pl.local.withingsbridge.data.MeasurementDeletion.idsFor(measurements))
             diagnostics.add("Data: the user deleted $deleted local measurement records from history.")
             _status.value = getApplication<Application>().ls(R.string.vm_measurement_deleted, deleted)
+        }
+    }
+
+
+    fun exportConfiguration(uri: Uri) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val content = configurationBackup.export()
+                    getApplication<Application>().contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use {
+                        it.write(content)
+                    } ?: error("Could not open the selected backup destination.")
+                }
+            }
+            result.onSuccess {
+                diagnostics.add("Data: exported configuration backup; measurements and KL excluded.")
+                _status.value = getApplication<Application>().ls(R.string.vm_config_export_done)
+            }.onFailure { error ->
+                diagnostics.add("Data: configuration export failed; exception=\${error.javaClass.simpleName}.")
+                _status.value = getApplication<Application>().ls(R.string.vm_config_export_failed, error.javaClass.simpleName)
+            }
+        }
+    }
+
+    fun importConfiguration(uri: Uri, mode: ConfigurationImportMode) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val content = getApplication<Application>().contentResolver.openInputStream(uri)
+                        ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                        ?: error("Could not open the selected configuration backup.")
+                    configurationBackup.import(content, mode)
+                }
+            }
+            result.onSuccess { summary ->
+                _activityMappings.value = healthActivityPreferences.mappings()
+                _activityLegacyProfile.value = healthActivityPreferences.legacyDeviceProfile()
+                _autoExportSettings.value = autoExportSettingsStore.read()
+                if (_autoExportSettings.value.enabled) {
+                    AutomaticExportScheduler.scheduleEnabledProfiles(getApplication<Application>())
+                }
+                diagnostics.add("Data: configuration \${mode.name.lowercase()} completed; profiles=\${summary.profiles}; WPP mappings=\${summary.wppMappings}; height changes=\${summary.heightChanges}; activity mappings=\${summary.activityMappings}; measurements and KL untouched.")
+                _status.value = getApplication<Application>().ls(
+                    R.string.vm_config_import_done,
+                    summary.profiles,
+                    summary.wppMappings,
+                    summary.activityMappings,
+                )
+            }.onFailure { error ->
+                diagnostics.add("Data: configuration import failed; exception=\${error.javaClass.simpleName}.")
+                _status.value = getApplication<Application>().ls(R.string.vm_config_import_failed, error.javaClass.simpleName)
+            }
+        }
+    }
+
+    fun importMeasurementData(uri: Uri) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val content = getApplication<Application>().contentResolver.openInputStream(uri)
+                        ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                        ?: error("Could not open the selected measurement file.")
+                    val records = if (content.trimStart().startsWith("{")) {
+                        MeasurementJson.decode(content)
+                    } else {
+                        MeasurementCsv.decode(content)
+                    }
+                    repository.importMeasurements(records)
+                }
+            }
+            result.onSuccess { inserted ->
+                diagnostics.add("Data: imported portable measurement rows; inserted=$inserted; local-only records.")
+                _status.value = getApplication<Application>().ls(R.string.vm_measurement_import_done, inserted)
+            }.onFailure { error ->
+                diagnostics.add("Data: measurement import failed; exception=\${error.javaClass.simpleName}.")
+                _status.value = getApplication<Application>().ls(R.string.vm_measurement_import_failed, error.javaClass.simpleName)
+            }
         }
     }
 
