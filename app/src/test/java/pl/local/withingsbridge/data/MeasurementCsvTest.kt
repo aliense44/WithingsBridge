@@ -55,10 +55,10 @@ class MeasurementCsvTest {
 
     @Test
     fun csvRejectsUnrecognizedHeadersAndInvalidTimestamps() {
-        val unknown = "\\"date\\",\\"weight\\"\\n"
+        val unknown = "\"date\",\"weight\"\n"
         assertTrue(runCatching { MeasurementCsv.decode(unknown) }.isFailure)
 
-        val invalidTimestamp = "\\"measured_at_utc\\",\\"timestamp_estimated\\",\\"profile\\"\\n\\"not-a-date\\",\\"false\\",\\"Mati\\"\\n"
+        val invalidTimestamp = "\"measured_at_utc\",\"timestamp_estimated\",\"profile\"\n\"not-a-date\",\"false\",\"Mati\"\n"
         assertTrue(runCatching { MeasurementCsv.decode(invalidTimestamp) }.isFailure)
     }
 
