@@ -91,6 +91,8 @@ class BridgeViewModel private constructor(
     private val exportService = HealthExportService(application)
     // Keystore access can block; start from a neutral placeholder and refresh off the main thread in init.
     private val _klStatus = MutableStateFlow(KlStoreStatus(KlStoreStage.NOT_SAVED))
+    private val _configurationImportVersion = MutableStateFlow(0)
+    val configurationImportVersion = _configurationImportVersion.asStateFlow()
 
     val measurements = repository.measurements.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val latest = repository.latest.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -499,6 +501,7 @@ class BridgeViewModel private constructor(
                 }
             }
             result.onSuccess { summary ->
+                _configurationImportVersion.value += 1
                 _activityMappings.value = healthActivityPreferences.mappings()
                 _activityLegacyProfile.value = healthActivityPreferences.legacyDeviceProfile()
                 _autoExportSettings.value = autoExportSettingsStore.read()
