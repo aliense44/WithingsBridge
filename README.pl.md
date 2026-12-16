@@ -9,7 +9,7 @@ Niezależny projekt open source do lokalnej synchronizacji zgodnych wag Withings
 
 Withings Bridge odczytuje zapisane pomiary przez Bluetooth Low Energy, przechowuje historię lokalnie i może eksportować zatwierdzone przez użytkownika rekordy do Health Connect. Synchronizacja nie używa chmury Withings.
 
-**Aktualna wersja:** 2.3.2 (versionCode 16).
+**Aktualna wersja:** 2.3.3 (versionCode 17).
 
 > To niezależny projekt, nieoficjalny produkt Withings; firma go nie sponsoruje, nie zatwierdza ani nie wspiera. Nazwa „Withings” służy wyłącznie do wskazania zgodnego sprzętu. Logo aplikacji należy do Withings Bridge.
 
@@ -30,6 +30,18 @@ Docelowy sprzęt to Withings Body Smart (WBS13) i telefon klasy Samsung Galaxy S
 Zgodność zależy od oprogramowania wagi, stosu Bluetooth Androida, stanu parowania i dostępności lokalnego sekretu powiązania (KL). Jeśli testujesz inną konfigurację, zgłoś issue ze zredagowaną diagnostyką. Nigdy nie dołączaj prawdziwego KL, danych logowania, bazy ani surowych zapisów pomiarów.
 
 WBS13 mierzy wyłącznie całe ciało. Nie dostarcza danych segmentalnych dla rąk, nóg i tułowia, a aplikacja ich nie pokazuje ani nie sugeruje.
+
+## Wersja 2.3.3
+
+Wersja 2.3.3 (versionCode 17) dodaje przenośny import i eksport pomiarów, kopię oraz przywracanie konfiguracji, jawne wyświetlanie i kopiowanie KL oraz dwuetapowe potwierdzanie czyszczenia lokalnej historii pomiarów. Synchronizacja z wagą i dane Health Connect pozostają oddzielone od plików przenośnych.
+
+- Historię pomiarów można eksportować z Ustawień do CSV lub wersjonowanego JSON — dla jednego wybranego profilu albo wszystkich profili. Eksport przenośny zawiera wartości pomiarów i informacje potrzebne do identyfikacji profilu, ale pomija szczegóły protokołu i metadane synchronizacji.
+- Pliki pomiarów CSV i JSON można importować z urządzenia. Zaimportowane pomiary są zapisywane jako rekordy wyłącznie lokalne; import nie odtwarza rekordów protokołu WPP, nie nadaje zgody na eksport i nie zapisuje automatycznie zaimportowanych wartości do Health Connect. Istniejące rekordy są sprawdzane pod kątem duplikatów.
+- Ustawienia umożliwiają eksport osobnej kopii konfiguracji. Zawiera ona profile lokalne i ich ustawienia, mapowania WPP na profile, datowaną historię wzrostu, mapowania źródeł aktywności Health Connect oraz wybrane preferencje aplikacji, m.in. politykę automatycznego eksportu i język.
+- Kopia konfiguracji używa wersjonowanego formatu JSON. Import oferuje dwa tryby: **Scalanie** zachowuje istniejące wpisy i dodaje lub aktualizuje wpisy z kopii; **Przywracanie** zastępuje objętą kopią konfigurację zawartością pliku. Żaden z tych trybów nie importuje historii pomiarów, sekretu KL ani rekordów Health Connect. Uprawnienia Androida i zależna od urządzenia rejestracja BLE nie są przenoszone.
+- Sekcja KL w Ustawieniach pozwala teraz jawnie wyświetlić zapisany klucz i skopiować go do schowka. Klucz nadal jest szyfrowany w spoczynku za pomocą Android Keystore i nie trafia do kopii konfiguracji, diagnostyki ani logów. Wyświetlony klucz i schowek należy traktować jako dane poufne.
+- Czyszczenie lokalnej historii pomiarów wymaga teraz drugiego potwierdzenia. Usuwa wyłącznie lokalne pomiary; profile, mapowania WPP, klucz KL i rekordy zapisane wcześniej w Health Connect pozostają zachowane.
+- Te dodatki nie zmieniają protokołu pomiarowego WBS13 ani dotychczasowych zasad eksportu do Health Connect.
 
 ## Wersja 2.3.2
 
@@ -150,7 +162,7 @@ Cały interfejs jest dostępny po angielsku (zasoby domyślne) i po polsku. Jęz
 KL to 32-znakowy sekret ASCII, który waga współdzieli z Twoim kontem Withings. WBS13 używa go w wymianie challenge/response WPP, więc bez niego aplikacja nie uwierzytelni się w wadze.
 
 - Jak go zdobyć: Withings nie dokumentuje odczytu. Wklej KL, który już masz, albo użyj opcjonalnego [KL Fetcher](#kl-fetcher-dla-windows). Aplikacja Android nigdy nie prosi o hasło Withings.
-- Przechowywanie: walidacja (dokładnie 32 znaki ASCII), szyfrowanie AES-GCM nieeksportowalnym kluczem Android Keystore, pamięć prywatna aplikacji, brak ponownego wyświetlania po zapisie oraz brak KL w zapisanym stanie ekranu, logach, diagnostyce, kopiach zapasowych i schowku. Kopia zapasowa Androida jest wyłączona.
+- Przechowywanie: walidacja (dokładnie 32 znaki ASCII), szyfrowanie AES-GCM nieeksportowalnym kluczem Android Keystore i pamięć prywatna aplikacji. KL nie trafia do zapisanego stanu ekranu, logów, diagnostyki ani kopii zapasowych. Ustawienia udostępniają teraz jawne wyświetlenie i kopiowanie klucza — kopiowanie odbywa się wyłącznie na żądanie użytkownika. Wyświetloną wartość i schowek należy traktować jako poufne. Kopia zapasowa Androida jest wyłączona.
 - Jeśli klucz Keystore stanie się niedostępny (przywracanie, zmiana zabezpieczeń), usuń KL i wpisz go ponownie.
 
 Zobacz [Prywatność i bezpieczeństwo](docs/PRIVACY.md#association-key-kl).
