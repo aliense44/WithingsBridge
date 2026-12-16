@@ -89,6 +89,13 @@ private fun AnalysisRange.title(): String = stringResource(
     },
 )
 
+/** Chart identity changes even when two selected ranges happen to produce structurally equal point lists. */
+internal data class TrendChartContextKey(
+    val profileKey: String,
+    val metricName: String,
+    val range: AnalysisRange,
+)
+
 /** Presentation precision for trend values. Counts and ages stay integral; physical measurements use two decimals. */
 private fun AnalysisMetric.presentationDigits(): Int = when (this) {
     AnalysisMetric.BMR, AnalysisMetric.HEART_RATE -> 0
@@ -118,6 +125,7 @@ internal fun TrendsPage(
     LaunchedEffect(profileKey, stepsDays) { onRefreshSteps(stepsDays) }
     val metric = available.firstOrNull { it.name == metricName } ?: available.firstOrNull()
     val range = AnalysisRange.entries.firstOrNull { it.name == rangeName } ?: AnalysisRange.DAYS_30
+    val chartContextKey = TrendChartContextKey(profileKey, metric?.name.orEmpty(), range)
     // Ticks once a minute so range windows do not freeze at the moment the screen was first composed.
     val now by produceState(System.currentTimeMillis()) {
         while (true) { delay(60_000); value = System.currentTimeMillis() }
@@ -167,6 +175,7 @@ internal fun TrendsPage(
                 else -> {
                     TrendChart(
                         points = points,
+                        contextKey = chartContextKey,
                         unit = metric.unit,
                         digits = metric.presentationDigits(),
                         selectedTimestamp = selectedTimestamp,
@@ -283,6 +292,7 @@ private fun StatRow(items: List<Pair<String, String>>, unit: String) {
 @Composable
 internal fun TrendChart(
     points: List<AnalysisPoint>,
+    contextKey: TrendChartContextKey,
     unit: String,
     modifier: Modifier = Modifier,
     digits: Int = MeasurementFormat.DEFAULT_DECIMALS,
@@ -290,8 +300,8 @@ internal fun TrendChart(
     onSelect: (Long) -> Unit = {},
 ) {
     if (points.isEmpty()) return
-    val full = remember(points) { ChartViewportMath.full(points) ?: ChartViewport(0L, 0L) }
-    val viewportState = remember(points) { mutableStateOf(full) }
+    val full = remember(contextKey, points) { ChartViewportMath.full(points) ?: ChartViewport(0L, 0L) }
+    val viewportState = remember(contextKey, points) { mutableStateOf(full) }
     val viewport = viewportState.value
     val visible = ChartViewportMath.visible(points, viewport)
     val selected = visible.firstOrNull { it.timestampMillis == selectedTimestamp }
@@ -317,7 +327,7 @@ internal fun TrendChart(
     Box(modifier.semantics { contentDescription = description }) {
         Canvas(
             Modifier.fillMaxSize()
-                .pointerInput(points) {
+                .pointerInput(contextKey, points) {
                     val left = 44.dp.toPx()
                     val right = size.width - 14.dp.toPx()
                     val width = (right - left).coerceAtLeast(1f)

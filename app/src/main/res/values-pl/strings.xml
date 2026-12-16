@@ -828,4 +828,40 @@
     <string name="metric_source_gallagher_name">Gallagher i wsp., Am J Clin Nutr 2000</string>
     <string name="metric_source_mifflin_name">Mifflin i wsp., Am J Clin Nutr 1990</string>
     <string name="metric_source_withings_name">Withings — wskaźnik tłuszczu trzewnego (dokumentacja producenta)</string>
+
+    <string name="set_data_export_button">Eksportuj wyniki pomiarów</string>
+    <string name="set_data_export_dialog_title">Eksport wyników pomiarów</string>
+    <string name="set_data_export_format">Format pliku</string>
+    <string name="set_data_export_profile">Profil</string>
+    <string name="set_data_export_all_profiles">Wszystkie profile</string>
+    <string name="set_data_export_csv_option">CSV</string>
+    <string name="set_data_export_json_option">JSON</string>
+    <string name="set_data_export_hint">Eksport obejmuje wyłącznie wyniki pomiarów, nazwę profilu i informację o przybliżonym czasie. Wszystkie profile obejmują też pomiary nieprzypisane. Identyfikatory techniczne, dane BLE/WPP, dane logowania i status synchronizacji Health Connect są wykluczone. BMI jest oznaczone jako obliczone na podstawie wzrostu profilu.</string>
+    <string name="set_data_export_create">Utwórz plik</string>
+    <string name="vm_measurement_export_done" formatted="true">Zapisano %1$d grup pomiarów w formacie %2$s.</string>
+    <string name="vm_measurement_export_failed" formatted="true">Eksport pomiarów nie powiódł się (%1$s).</string>
+    <string name="set_kl_show">Pokaż KL</string>
+    <string name="set_kl_hide">Ukryj KL</string>
+    <string name="set_kl_copy">Kopiuj KL</string>
+    <string name="set_kl_warning">Klucz KL jest poufny. Nie udostępniaj go ani nie przekazuj nikomu. Umożliwia dostęp do Twojego połączenia z wagą.</string>
+    <string name="kl_clip_label">Klucz KL</string>
+    <string name="set_kl_copied">Klucz KL skopiowany do schowka.</string>
+    <string name="set_delete_final_title">Ostatnie potwierdzenie</string>
+    <string name="set_delete_final_body" formatted="true">Czy na pewno usunąć wszystkie %1$d odczytów? Tej operacji nie można cofnąć. Profile, przypisania, klucz KL i dane w Health Connect pozostaną bez zmian.</string>
+    <string name="set_delete_final_confirm">TAK, USUŃ WSZYSTKIE ODCZYTY</string>
+    <string name="set_data_import_button">Importuj wyniki pomiarów (CSV/JSON)</string>
+    <string name="set_config_backup_title">Kopia konfiguracji</string>
+    <string name="set_config_backup_body">Zawiera profile, historię wzrostu, przypisania WPP i źródeł aktywności, ustawienia automatycznego eksportu, język oraz preferencje wyświetlania profili. Historię pomiarów kopiuje się osobno. KL nigdy nie jest dołączany. Rejestracja automatycznego skanowania Bluetooth i uprawnienia Androida pozostają ustawieniami danego telefonu.</string>
+    <string name="set_config_backup_export">Eksportuj konfigurację</string>
+    <string name="set_config_backup_import">Importuj konfigurację</string>
+    <string name="set_config_import_mode_title">Jak zaimportować konfigurację?</string>
+    <string name="set_config_import_mode_body">Przywrócenie zastępuje obecne profile, przypisania i zapisane preferencje danymi z kopii. Scalanie zachowuje obecne wpisy i dodaje lub aktualizuje wpisy z kopii. Żadna opcja nie zmienia historii pomiarów, KL ani danych w Health Connect.</string>
+    <string name="set_config_restore">Przywróć kopię</string>
+    <string name="set_config_merge">Scal</string>
+    <string name="vm_config_export_done">Wyeksportowano kopię konfiguracji. KL i pomiary nie zostały dołączone.</string>
+    <string name="vm_config_export_failed" formatted="true">Eksport konfiguracji nie powiódł się (%1$s).</string>
+    <string name="vm_config_import_done" formatted="true">Zaimportowano konfigurację: profile %1$d, przypisania WPP %2$d, przypisania aktywności %3$d.</string>
+    <string name="vm_config_import_failed" formatted="true">Import konfiguracji nie powiódł się (%1$s).</string>
+    <string name="vm_measurement_import_done" formatted="true">Zaimportowano %1$d nowych odczytów. Importowane odczyty pozostają lokalne i nie są automatycznie eksportowane do Health Connect.</string>
+    <string name="vm_measurement_import_failed" formatted="true">Import pomiarów nie powiódł się (%1$s).</string>
 </resources>

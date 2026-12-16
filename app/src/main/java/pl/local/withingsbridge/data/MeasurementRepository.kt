@@ -290,6 +290,99 @@ internal class MeasurementRepository(private val database: BridgeDatabase) {
 
     suspend fun retryFailedExports() = dao.retryFailedExports()
 
+
+    /**
+     * Imports exported measurements as local-only history. The portable export deliberately omits WPP identities,
+     * raw protocol values and Health Connect state, so imported rows cannot be automatically exported to Health Connect.
+     */
+    suspend fun importMeasurements(records: List<MeasurementExportRecord>): Int = database.withTransaction {
+        var inserted = 0
+        val existingRows = dao.getAllForImport().toMutableList()
+        records.forEach { row ->
+            val timestamp = java.time.Instant.parse(row.measuredAtUtc).toEpochMilli()
+            val semanticKey = listOf(
+                timestamp.toString(),
+                row.timestampEstimated.toString(),
+                row.profile.orEmpty(),
+                row.weightKg.toString(),
+                row.fatMassKg.toString(),
+                row.bodyFatPercent.toString(),
+                row.bodyFatPercentSource.orEmpty(),
+                row.leanMassKg.toString(),
+                row.leanMassSource.orEmpty(),
+                row.muscleMassKg.toString(),
+                row.boneMassKg.toString(),
+                row.waterMassKg.toString(),
+                row.visceralFatIndex.toString(),
+                row.vascularAgeYears.toString(),
+                row.bmrKcalPerDay.toString(),
+                row.metabolicAgeYears.toString(),
+                row.heartRateBpm.toString(),
+            ).joinToString("|")
+            val id = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(semanticKey.toByteArray(Charsets.UTF_8))
+                .joinToString("") { "%02x".format(it) }
+            val alreadyPresent = existingRows.any { existing ->
+                existing.measuredAtMillis == timestamp &&
+                    existing.timestampEstimated == row.timestampEstimated &&
+                    existing.manualProfile.equals(row.profile, ignoreCase = true) &&
+                    existing.weightKg == row.weightKg &&
+                    existing.fatMassKg == row.fatMassKg &&
+                    existing.bodyFatPercent == row.bodyFatPercent &&
+                    existing.bodyFatPercentDerived == row.bodyFatPercentSource.equals("calculated", ignoreCase = true) &&
+                    existing.leanMassKg == row.leanMassKg &&
+                    existing.leanMassDerived == row.leanMassSource.equals("calculated", ignoreCase = true) &&
+                    existing.muscleMassKg == row.muscleMassKg &&
+                    existing.boneMassKg == row.boneMassKg &&
+                    existing.waterMassKg == row.waterMassKg &&
+                    existing.visceralFatIndex == row.visceralFatIndex &&
+                    existing.vascularAgeYears == row.vascularAgeYears &&
+                    existing.basalMetabolicKcalPerDay == row.bmrKcalPerDay &&
+                    existing.metabolicAgeYears == row.metabolicAgeYears &&
+                    existing.heartRateBpm == row.heartRateBpm
+            }
+            if (alreadyPresent) return@forEach
+            val entity = MeasurementEntity(
+                id = id,
+                measurementUid = null,
+                measuredAtMillis = timestamp,
+                timestampEstimated = row.timestampEstimated,
+                validUserIdCount = null,
+                scaleUserIds = "",
+                sourceUserId = null,
+                profileAssignmentSource = "IMPORT",
+                attribution = null,
+                guest = false,
+                manualProfile = row.profile,
+                exportApproved = false,
+                weightKg = row.weightKg,
+                fatMassKg = row.fatMassKg,
+                bodyFatPercent = row.bodyFatPercent,
+                bodyFatPercentDerived = row.bodyFatPercentSource.equals("calculated", ignoreCase = true),
+                leanMassKg = row.leanMassKg,
+                leanMassDerived = row.leanMassSource.equals("calculated", ignoreCase = true),
+                muscleMassKg = row.muscleMassKg,
+                boneMassKg = row.boneMassKg,
+                waterMassKg = row.waterMassKg,
+                visceralFatIndex = row.visceralFatIndex,
+                vascularAgeYears = row.vascularAgeYears,
+                basalMetabolicKcalPerDay = row.bmrKcalPerDay,
+                metabolicAgeYears = row.metabolicAgeYears,
+                heartRateBpm = row.heartRateBpm,
+                algorithm = null,
+                rawValues = "",
+                exportStatus = "NIEOBSŁUGIWANY",
+                exportError = null,
+                exportMappingVersion = 1,
+            )
+            if (dao.insert(entity) != -1L) {
+                inserted++
+                existingRows += entity
+            }
+        }
+        inserted
+    }
+
     suspend fun deleteLocalHistory() = dao.deleteAll()
 
     /**

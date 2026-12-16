@@ -828,4 +828,40 @@
     <string name="metric_source_gallagher_name">Gallagher et al., Am J Clin Nutr 2000</string>
     <string name="metric_source_mifflin_name">Mifflin et al., Am J Clin Nutr 1990</string>
     <string name="metric_source_withings_name">Withings — visceral fat index (manufacturer documentation)</string>
+
+    <string name="set_data_export_button">Export measurement results</string>
+    <string name="set_data_export_dialog_title">Export measurement results</string>
+    <string name="set_data_export_format">File format</string>
+    <string name="set_data_export_profile">Profile</string>
+    <string name="set_data_export_all_profiles">All profiles</string>
+    <string name="set_data_export_csv_option">CSV</string>
+    <string name="set_data_export_json_option">JSON</string>
+    <string name="set_data_export_hint">Exports only measurement results, profile name and timestamp accuracy. All profiles includes unassigned measurements. Internal IDs, BLE/WPP data, credentials and Health Connect sync status are excluded. BMI is marked as calculated from profile height.</string>
+    <string name="set_data_export_create">Create file</string>
+    <string name="vm_measurement_export_done" formatted="true">Saved %1$d measurement groups as %2$s.</string>
+    <string name="vm_measurement_export_failed" formatted="true">Measurement export failed (%1$s).</string>
+    <string name="set_kl_show">Show KL</string>
+    <string name="set_kl_hide">Hide KL</string>
+    <string name="set_kl_copy">Copy KL</string>
+    <string name="set_kl_warning">The KL key is confidential. Do not share or give it to anyone. It provides access to your scale connection.</string>
+    <string name="kl_clip_label">KL key</string>
+    <string name="set_kl_copied">KL key copied to clipboard.</string>
+    <string name="set_delete_final_title">Final confirmation</string>
+    <string name="set_delete_final_body" formatted="true">Are you sure you want to delete all %1$d readings? This action cannot be undone. Profiles, mappings, KL and Health Connect data will remain unchanged.</string>
+    <string name="set_delete_final_confirm">YES, DELETE ALL READINGS</string>
+    <string name="set_data_import_button">Import measurement results (CSV/JSON)</string>
+    <string name="set_config_backup_title">Configuration backup</string>
+    <string name="set_config_backup_body">Includes profiles, profile height history, WPP and activity source mappings, automatic export options, language and profile display preferences. Measurement history is handled separately. KL is never included. Bluetooth background scan registration and Android permissions remain device-specific.</string>
+    <string name="set_config_backup_export">Export configuration</string>
+    <string name="set_config_backup_import">Import configuration</string>
+    <string name="set_config_import_mode_title">How should the configuration be imported?</string>
+    <string name="set_config_import_mode_body">Restore replaces existing profiles, mappings and saved preferences with the backup. Merge keeps current entries and adds or updates entries from the backup. Neither option changes measurement history, KL or Health Connect records.</string>
+    <string name="set_config_restore">Restore backup</string>
+    <string name="set_config_merge">Merge</string>
+    <string name="vm_config_export_done">Configuration backup exported. KL and measurements were excluded.</string>
+    <string name="vm_config_export_failed" formatted="true">Configuration export failed (%1$s).</string>
+    <string name="vm_config_import_done" formatted="true">Configuration imported: %1$d profiles, %2$d WPP mappings, %3$d activity mappings.</string>
+    <string name="vm_config_import_failed" formatted="true">Configuration import failed (%1$s).</string>
+    <string name="vm_measurement_import_done" formatted="true">Imported %1$d new measurement rows. Imported rows remain local and are not automatically exported to Health Connect.</string>
+    <string name="vm_measurement_import_failed" formatted="true">Measurement import failed (%1$s).</string>
 </resources>

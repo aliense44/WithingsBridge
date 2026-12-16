@@ -50,6 +50,20 @@ internal class HealthActivityPreferences(context: Context) {
         preferences.edit { oldMappingKeys.forEach(::remove) }
     }
 
+    /** Replaces or merges a validated backup list while re-applying the normal one-source-per-profile policy. */
+    fun replaceMappings(mappings: List<ActivitySourceMapping>) {
+        val normalized = mappings.fold(emptyList<ActivitySourceMapping>()) { current, mapping ->
+            HealthActivityPolicy.assignMapping(current, mapping.sourceKey, mapping.recordType, mapping.profileName)
+        }
+        val oldMappingKeys = preferences.all.keys.filter { it.startsWith(MAPPING_PREFIX) }
+        preferences.edit {
+            oldMappingKeys.forEach(::remove)
+            normalized.forEach { mapping ->
+                putString(mappingKey(mapping.recordType, mapping.sourceKey), mapping.profileName)
+            }
+        }
+    }
+
     /** Keeps explicit source mappings attached to the same person when the user renames that profile. */
     fun renameProfile(oldName: String, newName: String) {
         val mappingUpdates = preferences.all.entries
