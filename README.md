@@ -9,7 +9,7 @@ Independent open-source project for local synchronization of compatible Withings
 
 Withings Bridge reads stored measurements over Bluetooth Low Energy, keeps the history on the phone and can export user-approved records to Health Connect. It does not use a Withings cloud account for synchronization.
 
-**Current version:** 2.3.2 (versionCode 16).
+**Current version:** 2.3.3 (versionCode 17).
 
 > This is an independent project. It is not an official Withings product and is not sponsored, endorsed or supported by Withings. “Withings” is used only to identify compatible hardware. The included app logo is the Withings Bridge logo, not a Withings logo.
 
@@ -35,6 +35,18 @@ The target hardware is the Withings Body Smart (WBS13) and a Samsung Galaxy S23 
 Compatibility depends on the scale firmware, Android Bluetooth stack, pairing state and availability of its local association secret (KL). Open an issue with redacted diagnostics if a different setup is tested. Never attach a real KL, account credential, database or raw measurement capture.
 
 The WBS13 measures the whole body only. It provides no segmental data for arms, legs or trunk, and the app neither shows nor implies any.
+
+## Version 2.3.3
+
+Version 2.3.3 (versionCode 17) adds portable measurement import/export, configuration backup and restore, explicit KL display/copy controls, and a two-step action for clearing local measurement history. The existing scale synchronization and Health Connect data are kept separate from portable files.
+
+- Measurement history can be exported from Settings as CSV or versioned JSON, for one selected profile or all profiles. The portable export contains measurement values and the information needed to identify the profile, but excludes protocol details and synchronization metadata.
+- CSV and JSON measurement files can be imported from the device. Imported measurements are stored as local-only records; the import does not recreate WPP protocol records, grant export consent or automatically write imported values to Health Connect. Existing records are checked for duplicates.
+- Settings can export a separate configuration backup. It includes local profiles and their settings, WPP-to-profile mappings, dated height history, Health Connect activity source mappings, and selected app preferences such as automatic-export policy and language.
+- Configuration backups use a versioned JSON format. Import offers two modes: **Merge** preserves existing entries and adds or updates entries from the backup; **Restore** replaces the backed-up configuration with the contents of the file. Neither mode imports measurement history, the KL secret or Health Connect records. Android permissions and device-specific BLE registration are not transferred.
+- The KL section in Settings now lets the user explicitly reveal the saved key and copy it to the clipboard. The key remains encrypted at rest with Android Keystore and is excluded from configuration backups, diagnostics and logs. Treat the clipboard and any revealed key as sensitive.
+- Clearing local measurement history now requires a second confirmation. It removes local measurements only; profiles, WPP mappings, the KL key and records already stored in Health Connect are retained.
+- These additions do not change the WBS13 measurement protocol or the existing Health Connect export rules.
 
 ## Version 2.3.2
 
@@ -155,7 +167,7 @@ The complete interface exists in English (default resources) and Polish. The lan
 KL is a 32-character ASCII secret that your scale shares with your Withings account. The WBS13 uses it in the WPP challenge/response, so without it the app cannot authenticate to the scale.
 
 - Getting it: Withings does not document a way to read it. Paste a KL you already have, or use the optional [KL Fetcher](#windows-kl-fetcher). The Android app never asks for a Withings password.
-- Storage: validated (exactly 32 ASCII characters), encrypted with AES-GCM using a non-exportable Android Keystore key, kept in app-private storage, never shown again after saving, and kept out of saved instance state, logs, diagnostics, backups and the clipboard. Android backup is disabled.
+- Storage: validated (exactly 32 ASCII characters), encrypted with AES-GCM using a non-exportable Android Keystore key and kept in app-private storage. It is excluded from saved instance state, logs, diagnostics and backups. Settings now provides an explicit reveal and copy action; the key is copied only at the user's request. Treat the displayed value and clipboard as sensitive. Android backup is disabled.
 - If the Keystore key becomes unavailable (restore, security change), remove and re-enter the KL.
 
 See [Privacy and security](docs/PRIVACY.md#association-key-kl).
