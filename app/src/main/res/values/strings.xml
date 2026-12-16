@@ -849,4 +849,19 @@
     <string name="set_delete_final_title">Final confirmation</string>
     <string name="set_delete_final_body" formatted="true">Are you sure you want to delete all %1$d readings? This action cannot be undone. Profiles, mappings, KL and Health Connect data will remain unchanged.</string>
     <string name="set_delete_final_confirm">YES, DELETE ALL READINGS</string>
+    <string name="set_data_import_button">Import measurement results (CSV/JSON)</string>
+    <string name="set_config_backup_title">Configuration backup</string>
+    <string name="set_config_backup_body">Includes profiles, profile height history, WPP and activity source mappings, automatic export options and profile display preferences. Measurement history is handled separately. KL is never included.</string>
+    <string name="set_config_backup_export">Export configuration</string>
+    <string name="set_config_backup_import">Import configuration</string>
+    <string name="set_config_import_mode_title">How should the configuration be imported?</string>
+    <string name="set_config_import_mode_body">Restore replaces existing profiles, mappings and saved preferences with the backup. Merge keeps current entries and adds or updates entries from the backup. Neither option changes measurement history, KL or Health Connect records.</string>
+    <string name="set_config_restore">Restore backup</string>
+    <string name="set_config_merge">Merge</string>
+    <string name="vm_config_export_done">Configuration backup exported. KL and measurements were excluded.</string>
+    <string name="vm_config_export_failed" formatted="true">Configuration export failed (%1$s).</string>
+    <string name="vm_config_import_done" formatted="true">Configuration imported: %1$d profiles, %2$d WPP mappings, %3$d activity mappings.</string>
+    <string name="vm_config_import_failed" formatted="true">Configuration import failed (%1$s).</string>
+    <string name="vm_measurement_import_done" formatted="true">Imported %1$d new measurement rows. Imported rows remain local and are not automatically exported to Health Connect.</string>
+    <string name="vm_measurement_import_failed" formatted="true">Measurement import failed (%1$s).</string>
 </resources>
