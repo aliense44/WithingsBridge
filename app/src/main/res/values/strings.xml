@@ -851,7 +851,7 @@
     <string name="set_delete_final_confirm">YES, DELETE ALL READINGS</string>
     <string name="set_data_import_button">Import measurement results (CSV/JSON)</string>
     <string name="set_config_backup_title">Configuration backup</string>
-    <string name="set_config_backup_body">Includes profiles, profile height history, WPP and activity source mappings, automatic export options and profile display preferences. Measurement history is handled separately. KL is never included.</string>
+    <string name="set_config_backup_body">Includes profiles, profile height history, WPP and activity source mappings, automatic export options, language and profile display preferences. Measurement history is handled separately. KL is never included. Bluetooth background scan registration and Android permissions remain device-specific.</string>
     <string name="set_config_backup_export">Export configuration</string>
     <string name="set_config_backup_import">Import configuration</string>
     <string name="set_config_import_mode_title">How should the configuration be imported?</string>
