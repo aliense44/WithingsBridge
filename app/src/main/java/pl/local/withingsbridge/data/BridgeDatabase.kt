@@ -61,6 +61,9 @@ interface MeasurementsDao {
     @Query("SELECT * FROM measurements WHERE id = :id LIMIT 1")
     suspend fun findById(id: String): MeasurementEntity?
 
+    @Query("SELECT * FROM measurements")
+    suspend fun getAllForImport(): List<MeasurementEntity>
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(measurement: MeasurementEntity): Long
 
