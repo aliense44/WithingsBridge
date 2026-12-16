@@ -482,7 +482,7 @@ class BridgeViewModel private constructor(
                 diagnostics.add("Data: exported configuration backup; measurements and KL excluded.")
                 _status.value = getApplication<Application>().ls(R.string.vm_config_export_done)
             }.onFailure { error ->
-                diagnostics.add("Data: configuration export failed; exception=\${error.javaClass.simpleName}.")
+                diagnostics.add("Data: configuration export failed; exception=${error.javaClass.simpleName}.")
                 _status.value = getApplication<Application>().ls(R.string.vm_config_export_failed, error.javaClass.simpleName)
             }
         }
@@ -505,7 +505,7 @@ class BridgeViewModel private constructor(
                 if (_autoExportSettings.value.enabled) {
                     AutomaticExportScheduler.scheduleEnabledProfiles(getApplication<Application>())
                 }
-                diagnostics.add("Data: configuration \${mode.name.lowercase()} completed; profiles=\${summary.profiles}; WPP mappings=\${summary.wppMappings}; height changes=\${summary.heightChanges}; activity mappings=\${summary.activityMappings}; measurements and KL untouched.")
+                diagnostics.add("Data: configuration ${mode.name.lowercase()} completed; profiles=${summary.profiles}; WPP mappings=${summary.wppMappings}; height changes=${summary.heightChanges}; activity mappings=${summary.activityMappings}; measurements and KL untouched.")
                 _status.value = getApplication<Application>().ls(
                     R.string.vm_config_import_done,
                     summary.profiles,
@@ -513,7 +513,7 @@ class BridgeViewModel private constructor(
                     summary.activityMappings,
                 )
             }.onFailure { error ->
-                diagnostics.add("Data: configuration import failed; exception=\${error.javaClass.simpleName}.")
+                diagnostics.add("Data: configuration import failed; exception=${error.javaClass.simpleName}.")
                 _status.value = getApplication<Application>().ls(R.string.vm_config_import_failed, error.javaClass.simpleName)
             }
         }
@@ -538,7 +538,7 @@ class BridgeViewModel private constructor(
                 diagnostics.add("Data: imported portable measurement rows; inserted=$inserted; local-only records.")
                 _status.value = getApplication<Application>().ls(R.string.vm_measurement_import_done, inserted)
             }.onFailure { error ->
-                diagnostics.add("Data: measurement import failed; exception=\${error.javaClass.simpleName}.")
+                diagnostics.add("Data: measurement import failed; exception=${error.javaClass.simpleName}.")
                 _status.value = getApplication<Application>().ls(R.string.vm_measurement_import_failed, error.javaClass.simpleName)
             }
         }
