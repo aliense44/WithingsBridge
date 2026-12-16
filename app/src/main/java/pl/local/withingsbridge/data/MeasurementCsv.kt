@@ -76,6 +76,7 @@ internal object MeasurementCsv {
 
     /** Imports only the allow-listed columns emitted by [encode]; protocol IDs and Health Connect state are absent. */
     fun decode(content: String): List<MeasurementExportRecord> {
+        require(content.length <= 20_000_000) { "Measurement file is too large." }
         val rows = parseCsv(content)
         require(rows.isNotEmpty()) { "CSV file is empty." }
         val header = rows.first()
