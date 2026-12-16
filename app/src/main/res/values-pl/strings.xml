@@ -851,7 +851,7 @@
     <string name="set_delete_final_confirm">TAK, USUŃ WSZYSTKIE ODCZYTY</string>
     <string name="set_data_import_button">Importuj wyniki pomiarów (CSV/JSON)</string>
     <string name="set_config_backup_title">Kopia konfiguracji</string>
-    <string name="set_config_backup_body">Zawiera profile, historię wzrostu, przypisania WPP i źródeł aktywności, ustawienia automatycznego eksportu oraz preferencje wyświetlania profili. Historię pomiarów kopiuje się osobno. KL nigdy nie jest dołączany.</string>
+    <string name="set_config_backup_body">Zawiera profile, historię wzrostu, przypisania WPP i źródeł aktywności, ustawienia automatycznego eksportu, język oraz preferencje wyświetlania profili. Historię pomiarów kopiuje się osobno. KL nigdy nie jest dołączany. Rejestracja automatycznego skanowania Bluetooth i uprawnienia Androida pozostają ustawieniami danego telefonu.</string>
     <string name="set_config_backup_export">Eksportuj konfigurację</string>
     <string name="set_config_backup_import">Importuj konfigurację</string>
     <string name="set_config_import_mode_title">Jak zaimportować konfigurację?</string>
