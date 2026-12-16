@@ -913,7 +913,7 @@ private fun SettingsPage(
                     OutlinedButton(onClick = onCopyKl, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_kl_copy)) }
                     Text(stringResource(R.string.set_kl_warning), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     SecondaryButton(stringResource(R.string.set_kl_change), onClick = { editingKl = true; onKeyInput(""); revealedKl = null }, modifier = Modifier.fillMaxWidth())
-                    OutlinedButton(onClick = onRemoveKey, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_kl_remove_short)) }
+                    OutlinedButton(onClick = { revealedKl = null; onRemoveKey() }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_kl_remove_short)) }
                 } else {
                     Text(klStatus.userMessage(LocalContext.current))
                     SecureKlTextField(
@@ -923,7 +923,7 @@ private fun SettingsPage(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     PrimaryButton(stringResource(R.string.set_kl_save), onSaveKey, Modifier.fillMaxWidth(), enabled = KlInput.isValid(keyInput))
-                    if (hasKl) OutlinedButton(onClick = onRemoveKey, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_kl_remove)) }
+                    if (hasKl) OutlinedButton(onClick = { revealedKl = null; onRemoveKey() }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_kl_remove)) }
                 }
                 keyMessage?.takeIf { !hasKl || editingKl }?.let { Text(it, color = MaterialTheme.colorScheme.secondary) }
                 Text(stringResource(R.string.set_kl_protected), style = MaterialTheme.typography.bodySmall)
