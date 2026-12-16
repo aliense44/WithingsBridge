@@ -100,7 +100,7 @@ internal class ConfigurationBackupStore(
         root.toString(2)
     }
 
-    suspend fun import(content: String, mode: ConfigurationImportMode): ConfigurationImportSummary {
+    suspend fun importBackup(content: String, mode: ConfigurationImportMode): ConfigurationImportSummary {
         val snapshot = withContext(Dispatchers.IO) { parse(content) }
         val profilesDao = database.localProfiles()
         val mappingsDao = database.profileMappings()
