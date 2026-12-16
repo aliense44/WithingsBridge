@@ -124,6 +124,7 @@ private enum class SubPage(val labelRes: Int) {
 fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
     val context = LocalContext.current
     val status by viewModel.status.collectAsStateWithLifecycle()
+    val configurationImportVersion by viewModel.configurationImportVersion.collectAsStateWithLifecycle()
     val manualLastSyncAt by viewModel.lastSyncAtMillis.collectAsStateWithLifecycle()
     val healthStatus by viewModel.healthStatus.collectAsStateWithLifecycle()
     val healthPermissionsConfigured by viewModel.healthPermissionsConfigured.collectAsStateWithLifecycle()
@@ -168,6 +169,14 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
     var tabName by rememberSaveable { mutableStateOf(Tab.TODAY.name) }
     var subPageName by rememberSaveable { mutableStateOf<String?>(null) }
     var profileKey by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(configurationImportVersion) {
+        if (configurationImportVersion > 0) {
+            defaultProfileMode = profilePreferences.defaultMode()
+            pinnedProfile = profilePreferences.pinnedProfile()
+            lastUsedProfile = profilePreferences.lastUsedProfile()
+            profileKey = null
+        }
+    }
     val tab = Tab.valueOf(tabName)
     val subPage = subPageName?.let { SubPage.valueOf(it) }
     val selection = ProfileSelectionLogic.resolve(profileKey, orderedProfiles)
