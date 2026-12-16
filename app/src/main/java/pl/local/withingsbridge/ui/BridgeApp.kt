@@ -247,6 +247,18 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
     val measurementsJsonLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(MeasurementExportFormat.JSON.mimeType)) { uri ->
         if (uri != null) viewModel.exportMeasurementData(uri, MeasurementExportFormat.JSON, requestedMeasurementExportProfile)
     }
+    val measurementImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) viewModel.importMeasurementData(uri)
+    }
+    val configurationExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) viewModel.exportConfiguration(uri)
+    }
+    var configurationImportMode by remember { mutableStateOf<ConfigurationImportMode?>(null) }
+    val configurationImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val mode = configurationImportMode
+        configurationImportMode = null
+        if (uri != null && mode != null) viewModel.importConfiguration(uri, mode)
+    }
 
     val requestSync = {
         if (!hasKl) {
@@ -449,6 +461,12 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                                     MeasurementExportFormat.CSV -> measurementsCsvLauncher.launch("withings-bridge-pomiary.csv")
                                     MeasurementExportFormat.JSON -> measurementsJsonLauncher.launch("withings-bridge-pomiary.json")
                                 }
+                            },
+                            onImportMeasurements = { measurementImportLauncher.launch(arrayOf("text/csv", "application/json", "text/comma-separated-values")) },
+                            onExportConfiguration = { configurationExportLauncher.launch("withings-bridge-konfiguracja.json") },
+                            onImportConfiguration = { mode ->
+                                configurationImportMode = mode
+                                configurationImportLauncher.launch(arrayOf("application/json", "text/plain"))
                             },
                             onDeleteLocalHistory = viewModel::deleteLocalHistory,
                             onHealthPermission = { healthPermissionLauncher.launch(viewModel.healthPermissions) },
@@ -809,6 +827,9 @@ private fun SettingsPage(
     onManualSync: () -> Unit,
     measurementCount: Int,
     onExportLocalData: (MeasurementExportFormat, String?) -> Unit,
+    onImportMeasurements: () -> Unit,
+    onExportConfiguration: () -> Unit,
+    onImportConfiguration: (ConfigurationImportMode) -> Unit,
     onDeleteLocalHistory: () -> Unit,
     onHealthPermission: () -> Unit,
     onHealthReadPermission: () -> Unit,
@@ -844,6 +865,7 @@ private fun SettingsPage(
     var editingKl by rememberSaveable { mutableStateOf(!hasKl) }
     var revealedKl by remember { mutableStateOf<String?>(null) }
     var showMeasurementExportDialog by rememberSaveable { mutableStateOf(false) }
+    var showConfigurationImportDialog by rememberSaveable { mutableStateOf(false) }
     var exportFormatName by rememberSaveable { mutableStateOf(MeasurementExportFormat.CSV.name) }
     var exportProfileName by rememberSaveable { mutableStateOf("") }
     var exportProfileMenuExpanded by remember { mutableStateOf(false) }
@@ -1101,8 +1123,17 @@ private fun SettingsPage(
                 Text(stringResource(R.string.set_data_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(stringResource(R.string.set_data_body, measurementCount), style = MaterialTheme.typography.bodySmall)
                 OutlinedButton(onClick = { showMeasurementExportDialog = true }, enabled = measurementCount > 0, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_data_export_button)) }
+                OutlinedButton(onClick = onImportMeasurements, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_data_import_button)) }
                 OutlinedButton(onClick = { confirmDeleteHistory = true }, enabled = measurementCount > 0, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_data_delete)) }
                 Text(stringResource(R.string.set_data_delete_note), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.set_config_backup_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.set_config_backup_body), style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(onClick = onExportConfiguration, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_config_backup_export)) }
+                OutlinedButton(onClick = { showConfigurationImportDialog = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_config_backup_import)) }
             }
         }
         Card(Modifier.fillMaxWidth()) {
@@ -1117,6 +1148,28 @@ private fun SettingsPage(
         }
         Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
         Spacer(Modifier.height(8.dp))
+    }
+    if (showConfigurationImportDialog) {
+        AlertDialog(
+            onDismissRequest = { showConfigurationImportDialog = false },
+            title = { Text(stringResource(R.string.set_config_import_mode_title)) },
+            text = { Text(stringResource(R.string.set_config_import_mode_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showConfigurationImportDialog = false
+                    onImportConfiguration(ConfigurationImportMode.RESTORE)
+                }) { Text(stringResource(R.string.set_config_restore)) }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = {
+                        showConfigurationImportDialog = false
+                        onImportConfiguration(ConfigurationImportMode.MERGE)
+                    }) { Text(stringResource(R.string.set_config_merge)) }
+                    TextButton(onClick = { showConfigurationImportDialog = false }) { Text(stringResource(R.string.cancel)) }
+                }
+            },
+        )
     }
     if (showMeasurementExportDialog) {
         val selectedExportProfile = exportProfiles.firstOrNull { it.name == exportProfileName }
