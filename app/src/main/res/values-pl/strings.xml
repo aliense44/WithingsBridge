@@ -840,4 +840,13 @@
     <string name="set_data_export_create">Utwórz plik</string>
     <string name="vm_measurement_export_done" formatted="true">Zapisano %1$d grup pomiarów w formacie %2$s.</string>
     <string name="vm_measurement_export_failed" formatted="true">Eksport pomiarów nie powiódł się (%1$s).</string>
+    <string name="set_kl_show">Pokaż KL</string>
+    <string name="set_kl_hide">Ukryj KL</string>
+    <string name="set_kl_copy">Kopiuj KL</string>
+    <string name="set_kl_warning">Klucz KL jest poufny. Nie udostępniaj go ani nie przekazuj nikomu. Umożliwia dostęp do Twojego połączenia z wagą.</string>
+    <string name="kl_clip_label">Klucz KL</string>
+    <string name="set_kl_copied">Klucz KL skopiowany do schowka.</string>
+    <string name="set_delete_final_title">Ostatnie potwierdzenie</string>
+    <string name="set_delete_final_body" formatted="true">Czy na pewno usunąć wszystkie %1$d odczytów? Tej operacji nie można cofnąć. Profile, przypisania, klucz KL i dane w Health Connect pozostaną bez zmian.</string>
+    <string name="set_delete_final_confirm">TAK, USUŃ WSZYSTKIE ODCZYTY</string>
 </resources>
