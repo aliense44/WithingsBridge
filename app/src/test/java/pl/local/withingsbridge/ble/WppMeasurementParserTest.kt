@@ -148,7 +148,7 @@ class WppMeasurementParserTest {
 
         val unknownObject = record.rawObjects.single { it.type == 3000 }
         assertEquals("CAFE", unknownObject.valueHex)
-        assertEquals(1, unknownObject.measurementIndex)
+        assertEquals(null, unknownObject.measurementIndex)
 
         val diagnostic = WppDiagnosticFormatter.format(record)
         assertTrue(diagnostic.contains("AlgorithmVersion: type=77, version=4"))
