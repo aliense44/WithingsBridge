@@ -20,6 +20,53 @@ import kotlinx.coroutines.flow.first
 
 @RunWith(AndroidJUnit4::class)
 class RoomMigrationInstrumentedTest {
+
+    @Test
+    fun migration8To9PreservesExistingRowsAndAllowsDiagnosticRoundTrip() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val databaseName = "migration-v8-v9-test-${System.nanoTime()}.db"
+        val helper = FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name(databaseName)
+                .callback(object : SupportSQLiteOpenHelper.Callback(8) {
+                    override fun onCreate(db: SupportSQLiteDatabase) {
+                        db.execSQL(
+                            "CREATE TABLE measurements (" +
+                                "id TEXT NOT NULL PRIMARY KEY, weightKg REAL NOT NULL)",
+                        )
+                        db.execSQL(
+                            "INSERT INTO measurements(id, weightKg) VALUES('existing-v8-row', 81.25)",
+                        )
+                    }
+
+                    override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+                })
+                .build(),
+        )
+        try {
+            val db = helper.writableDatabase
+            BridgeDatabase.MIGRATION_8_9.migrate(db)
+
+            db.query("SELECT id, weightKg, wppDiagnostics FROM measurements WHERE id = 'existing-v8-row'").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("existing-v8-row", cursor.getString(0))
+                assertEquals(81.25, cursor.getDouble(1), 0.0)
+                assertEquals("", cursor.getString(2))
+            }
+
+            db.execSQL(
+                "UPDATE measurements SET wppDiagnostics = 'Value[0]: type=177; raw=451' WHERE id = 'existing-v8-row'",
+            )
+            db.query("SELECT wppDiagnostics FROM measurements WHERE id = 'existing-v8-row'").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("Value[0]: type=177; raw=451", cursor.getString(0))
+            }
+        } finally {
+            helper.close()
+            context.deleteDatabase(databaseName)
+        }
+    }
+
     @Test
     fun freshDatabaseHasNoSeedProfilesOrMeasurementRows() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext

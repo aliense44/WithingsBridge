@@ -114,7 +114,14 @@ internal object Wpp {
             ((bytes[offset + 2].toLong() and 0xff) shl 8) or
             (bytes[offset + 3].toLong() and 0xff)
 
-    private fun u16(value: Int): ByteArray = byteArrayOf((value ushr internal data class Tlv(val type: Int, val value: ByteArray)
+    private fun u16(value: Int): ByteArray = byteArrayOf((value ushr 8).toByte(), value.toByte())
+
+    private fun u32(value: Long): ByteArray = byteArrayOf(
+        (value ushr 24).toByte(), (value ushr 16).toByte(), (value ushr 8).toByte(), value.toByte(),
+    )
+}
+
+internal data class Tlv(val type: Int, val value: ByteArray)
 
 internal data class WppAlgorithmVersion(val type: Int, val version: Int)
 internal data class WppAlgorithmParameter(val id: Int, val value: Int)
@@ -158,6 +165,7 @@ internal data class ParsedMeasurements(val records: List<WppMeasurement>, val en
 internal object WppMeasurementParser {
     fun parsePayloads(payloads: List<ByteArray>): ParsedMeasurements {
         val records = mutableListOf<WppMeasurement>()
+        val pendingObjects = mutableListOf<WppRawObject>()
         var uid: Long? = null
         var validUserIdCount: Int? = null
         var userIds = emptyList<Long>()
@@ -171,16 +179,28 @@ internal object WppMeasurementParser {
         var ended = false
 
         fun capture(item: Tlv, valueIndex: Int? = null) {
+            val raw = WppRawObject(item.type, item.value.toHexString(), valueIndex)
             if (uid != null || timestamp != null || values.isNotEmpty()) {
-                rawObjects += WppRawObject(item.type, item.value.toHexString(), valueIndex)
+                rawObjects += raw
+            } else {
+                // Keep leading/orphan objects; attach them to the next group without inventing a value association.
+                pendingObjects += raw
             }
         }
 
         fun finishRecord() {
             if (uid != null || timestamp != null || values.isNotEmpty() || rawObjects.isNotEmpty()) {
                 records += WppMeasurement(
-                    uid, validUserIdCount, userIds, attribution, algorithm, timestamp, values.toList(),
-                    firmwareVersion, measureAttribut, rawObjects.toList(),
+                    uid = uid,
+                    validUserIdCount = validUserIdCount,
+                    userIds = userIds,
+                    attribution = attribution,
+                    algorithm = algorithm,
+                    timestampSeconds = timestamp,
+                    values = values.toList(),
+                    firmwareVersion = firmwareVersion,
+                    measureAttribut = measureAttribut,
+                    rawObjects = rawObjects.toList(),
                 )
             }
             uid = null
@@ -201,6 +221,7 @@ internal object WppMeasurementParser {
                 values[index] = update(values[index])
                 capture(item, index)
             } else {
+                // Preserve it as group/unassociated metadata, matching the original app's lack of a target value.
                 capture(item)
             }
         }
@@ -210,6 +231,10 @@ internal object WppMeasurementParser {
                 when (item.type) {
                     Wpp.T_STORED_META -> {
                         finishRecord()
+                        if (pendingObjects.isNotEmpty()) {
+                            rawObjects.addAll(pendingObjects)
+                            pendingObjects.clear()
+                        }
                         val b = item.value
                         if (b.size < 11) continue
                         uid = Wpp.readU32(b, 0)
@@ -227,52 +252,53 @@ internal object WppMeasurementParser {
                             validUserIdCount = null
                             userIds = emptyList()
                             attribution = null
+                            capture(item)
                         }
                     }
                     Wpp.T_STORED_META_EXTEND -> {
-                        if (item.value.isNotEmpty()) algorithm = item.value[0].toInt() and 0xff
+                        if (item.value.size == 1) algorithm = item.value[0].toInt() and 0xff
                         capture(item)
                     }
                     Wpp.T_STORED_DATA -> {
                         if (item.value.size >= 8) {
                             values += WppValue(
-                                Wpp.readU16(item.value, 4),
-                                Wpp.readU32(item.value, 0).toInt(),
-                                Wpp.readU16(item.value, 6).toShort().toInt(),
+                                type = Wpp.readU16(item.value, 4),
+                                rawValue = Wpp.readU32(item.value, 0).toInt(),
+                                exponent = Wpp.readU16(item.value, 6).toShort().toInt(),
                             )
                             capture(item, values.lastIndex)
                         } else capture(item)
                     }
                     Wpp.T_ALGORITHM_VERSION -> {
-                        if (item.value.size >= 8) {
+                        if (item.value.size == 8) {
                             val parsed = WppAlgorithmVersion(
-                                Wpp.readU32(item.value, 0).toInt(),
-                                Wpp.readU32(item.value, 4).toInt(),
+                                type = Wpp.readU32(item.value, 0).toInt(),
+                                version = Wpp.readU32(item.value, 4).toInt(),
                             )
                             attachToLast(item) { it.copy(algorithmVersions = it.algorithmVersions + parsed) }
                         } else capture(item)
                     }
                     Wpp.T_FIRMWARE_VERSION -> {
-                        if (item.value.size >= 4) firmwareVersion = Wpp.readU32(item.value, 0).toInt()
+                        if (item.value.size == 4) firmwareVersion = Wpp.readU32(item.value, 0).toInt()
                         capture(item)
                     }
                     Wpp.T_STORED_DATA_EXTEND_POS -> {
-                        if (item.value.isNotEmpty()) {
+                        if (item.value.size == 1) {
                             val position = item.value[0].toInt() and 0xff
                             attachToLast(item) { it.copy(position = position) }
                         } else capture(item)
                     }
                     Wpp.T_ALGO_PARAM -> {
-                        if (item.value.size >= 6) {
+                        if (item.value.size == 6) {
                             val parsed = WppAlgorithmParameter(
-                                Wpp.readU16(item.value, 0).toShort().toInt(),
-                                Wpp.readU32(item.value, 2).toInt(),
+                                id = Wpp.readU16(item.value, 0).toShort().toInt(),
+                                value = Wpp.readU32(item.value, 2).toInt(),
                             )
                             attachToLast(item) { it.copy(algorithmParameters = it.algorithmParameters + parsed) }
                         } else capture(item)
                     }
                     Wpp.T_MEASURE_ATTRIBUT -> {
-                        if (item.value.size >= 4) measureAttribut = Wpp.readU32(item.value, 0)
+                        if (item.value.size == 4) measureAttribut = Wpp.readU32(item.value, 0)
                         capture(item)
                     }
                     Wpp.T_NULL -> {
@@ -332,15 +358,7 @@ internal object WppDiagnosticFormatter {
         }
     }.trimEnd()
 }
-                       break@payloadLoop
-                    }
-                }
-            }
-        }
-        if (!ended) finishRecord()
-        return ParsedMeasurements(records, ended)
-    }
-}
+
 
 internal data class WppFrame(val command: Int, val payload: ByteArray)
 

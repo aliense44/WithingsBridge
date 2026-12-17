@@ -89,4 +89,11 @@ The parser also retains protocol extensions without assigning them a medical mea
 | 2489 | AlgoParam | `id`, `value` (multiple entries retained) | Most recently received StoredMeasureData |
 | 2530 | MeasureAttribut | unsigned `value` | Measurement group |
 
-The parser preserves the ordered raw TLV payloads as hexadecimal data as well as decoded fields. Unknown objects are retained with their raw type, payload and nearest measurement association. This is diagnostic information only: no additional WPP type is mapped to a metric, and no calculation or export behaviour changes as a result.
+The parser preserves the ordered raw TLV payloads as hexadecimal data as well as decoded fields. Unknown objects are retained with their raw type and payload as group/unassociated objects; they are not assigned to a measurement value. This is diagnostic information only: no additional WPP type is mapped to a metric, and no calculation or export behaviour changes as a result.
+
+
+### Raw-object association rules
+
+The original Withings parser associates `StoredMeasureDataExtendPos`, `AlgoParam` and `AlgorithmVersion` with the most recently received `StoredMeasureData` in the current group. The audit parser follows that ordering only for these known object classes. Their payload sizes and field widths are taken from the generated Withings WPP classes: position 1 byte, AlgoParam 6 bytes (`short id` + `int value`), AlgorithmVersion 8 bytes (`int type` + `int version`), FirmwareVersion 4 bytes, and MeasureAttribut 4 bytes.
+
+Unknown TLV objects are deliberately not assigned to a measurement value. They are retained as group/unassociated HEX payloads. Leading unknown objects received before the first StoredMeasureMeta are carried forward as unassociated objects in the first parsed group. This is diagnostic preservation, not a claim about their protocol meaning.

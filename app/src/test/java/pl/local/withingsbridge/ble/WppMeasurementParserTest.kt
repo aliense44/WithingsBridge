@@ -154,6 +154,48 @@ class WppMeasurementParserTest {
         assertTrue(diagnostic.contains("AlgorithmVersion: type=77, version=4"))
         assertTrue(diagnostic.contains("AlgoParam: id=7, value=555"))
         assertTrue(diagnostic.contains("valueHex=CAFE"))
+
+        val entity = MeasurementMapper.toEntity(record)
+        assertTrue(entity.wppDiagnostics.contains("AlgorithmVersion: type=77, version=4"))
+        assertTrue(entity.wppDiagnostics.contains("AlgoParam: id=7, value=555"))
+    }
+
+
+    @Test
+    fun preservesUnknownTlvBeforeFirstMeasurementWithoutInventingValueAssociation() {
+        val payload = tlv(3001, byteArrayOf(0x12, 0x34)) +
+            tlv(
+                Wpp.T_STORED_META,
+                meta(uid = 32, userCount = 1, userIds = listOf(27), attribution = 0, timestamp = 1_800_000_101),
+            ) +
+            data(type = 189, raw = 517, exponent = 0) +
+            tlv(Wpp.T_NULL, byteArrayOf())
+
+        val record = WppMeasurementParser.parsePayloads(listOf(payload)).records.single()
+        val leading = record.rawObjects.single { it.type == 3001 }
+
+        assertEquals("1234", leading.valueHex)
+        assertEquals(null, leading.measurementIndex)
+    }
+
+    @Test
+    fun malformedKnownExtensionLengthIsPreservedButNotDecoded() {
+        val payload = tlv(
+            Wpp.T_STORED_META,
+            meta(uid = 33, userCount = 1, userIds = listOf(27), attribution = 0, timestamp = 1_800_000_102),
+        ) +
+            data(type = 177, raw = 451, exponent = 0) +
+            tlv(Wpp.T_ALGO_PARAM, byteArrayOf(0x00, 0x07, 0x00)) +
+            tlv(Wpp.T_ALGORITHM_VERSION, byteArrayOf(0x00, 0x00, 0x00)) +
+            tlv(Wpp.T_NULL, byteArrayOf())
+
+        val record = WppMeasurementParser.parsePayloads(listOf(payload)).records.single()
+        val value = record.values.single()
+
+        assertTrue(value.algorithmParameters.isEmpty())
+        assertTrue(value.algorithmVersions.isEmpty())
+        assertTrue(record.rawObjects.any { it.type == Wpp.T_ALGO_PARAM && it.measurementIndex == null })
+        assertTrue(record.rawObjects.any { it.type == Wpp.T_ALGORITHM_VERSION && it.measurementIndex == null })
     }
 
     @Test
