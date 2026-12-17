@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.3.4 — WPP audit build
+
+- Version 2.3.4 (versionCode 18). Dedicated audit branch based on the 2.3.3 development state.
+- Extended WPP decoding to retain per-measure AlgorithmVersion (type and version), multiple AlgoParam (id and value) entries, StoredMeasureDataExtendPos, group FirmwareVersion and MeasureAttribut.
+- Preserved ordered raw TLV payload bytes, including extension objects not yet interpreted, and stored a readable per-record audit trace in a new additive Room schema 8→9 migration.
+- Expanded History → measurement details diagnostics with raw-value/type counts, the number of displayed metrics reported by the scale versus calculated by Bridge, unmapped type IDs, and attached algorithm/extension metadata.
+- Measurement mappings, formulas, Health Connect export policy and reference-range logic are intentionally unchanged in this audit build. The new data is diagnostic only.
+- Automated tests were added for metadata association, multiple AlgoParam entries, unknown TLV preservation and the additive database migration. Tests/builds and physical-device validation have not yet been run in the current environment.
+
+
 ## 2.3.2
 
 - Version 2.3.2 (versionCode 16). Package id, namespace and signing configuration are unchanged. Room schema remains 8; no migration or destructive fallback was added, and stored dates/API formats were not changed.

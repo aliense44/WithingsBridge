@@ -74,3 +74,19 @@ client record id (see [HEALTH_CONNECT_EXPORT.md](HEALTH_CONNECT_EXPORT.md)).
   preserved in `rawValues`.
 - BMI is a local, clearly marked calculation from weight and the profile height valid at the measurement time. It is
   never written to Health Connect, which has no BMI record type.
+
+
+## Extended WPP metadata retained by the audit build
+
+The parser also retains protocol extensions without assigning them a medical meaning:
+
+| WPP object ID | Object | Parsed fields | Scope |
+|---:|---|---|---|
+| 299 | StoredMeasureMetaExtend | `algo` | Measurement group |
+| 329 | AlgorithmVersion | `type`, `version` | Most recently received StoredMeasureData |
+| 330 | FirmwareVersion | `version` | Measurement group |
+| 2451 | StoredMeasureDataExtendPos | `position` | Most recently received StoredMeasureData |
+| 2489 | AlgoParam | `id`, `value` (multiple entries retained) | Most recently received StoredMeasureData |
+| 2530 | MeasureAttribut | unsigned `value` | Measurement group |
+
+The parser preserves the ordered raw TLV payloads as hexadecimal data as well as decoded fields. Unknown objects are retained with their raw type, payload and nearest measurement association. This is diagnostic information only: no additional WPP type is mapped to a metric, and no calculation or export behaviour changes as a result.

@@ -107,6 +107,55 @@ class WppMeasurementParserTest {
         assertEquals(listOf(999), MeasurementMapper.unknownTypes(record.values))
     }
 
+
+    @Test
+    fun keepsAlgorithmVersionAlgoParamsFirmwarePositionAndUnknownTlvs() {
+        val payload = tlv(
+            Wpp.T_STORED_META,
+            meta(uid = 31, userCount = 1, userIds = listOf(27), attribution = 0, timestamp = 1_800_000_100),
+        ) +
+            tlv(Wpp.T_STORED_META_EXTEND, byteArrayOf(0)) +
+            tlv(Wpp.T_FIRMWARE_VERSION, u32(0x01020304L)) +
+            tlv(Wpp.T_MEASURE_ATTRIBUT, u32(9)) +
+            data(type = 177, raw = 451, exponent = 0) +
+            tlv(Wpp.T_ALGORITHM_VERSION, u32(77) + u32(4)) +
+            tlv(Wpp.T_ALGO_PARAM, u16(7) + u32(555)) +
+            tlv(Wpp.T_ALGO_PARAM, u16(8) + u32(666)) +
+            tlv(Wpp.T_STORED_DATA_EXTEND_POS, byteArrayOf(3)) +
+            data(type = 178, raw = 409, exponent = 0) +
+            tlv(Wpp.T_ALGORITHM_VERSION, u32(78) + u32(5)) +
+            tlv(3000, byteArrayOf(0xca.toByte(), 0xfe.toByte())) +
+            tlv(Wpp.T_NULL, byteArrayOf())
+
+        val record = WppMeasurementParser.parsePayloads(listOf(payload)).records.single()
+
+        assertEquals(0, record.algorithm)
+        assertEquals(0x01020304, record.firmwareVersion)
+        assertEquals(9L, record.measureAttribut)
+        assertEquals(2, record.values.size)
+
+        val first = record.values[0]
+        assertEquals(177, first.type)
+        assertEquals(451, first.rawValue)
+        assertEquals(3, first.position)
+        assertEquals(listOf(WppAlgorithmVersion(77, 4)), first.algorithmVersions)
+        assertEquals(listOf(WppAlgorithmParameter(7, 555), WppAlgorithmParameter(8, 666)), first.algorithmParameters)
+
+        val second = record.values[1]
+        assertEquals(178, second.type)
+        assertEquals(listOf(WppAlgorithmVersion(78, 5)), second.algorithmVersions)
+        assertTrue(second.algorithmParameters.isEmpty())
+
+        val unknownObject = record.rawObjects.single { it.type == 3000 }
+        assertEquals("CAFE", unknownObject.valueHex)
+        assertEquals(1, unknownObject.measurementIndex)
+
+        val diagnostic = WppDiagnosticFormatter.format(record)
+        assertTrue(diagnostic.contains("AlgorithmVersion: type=77, version=4"))
+        assertTrue(diagnostic.contains("AlgoParam: id=7, value=555"))
+        assertTrue(diagnostic.contains("valueHex=CAFE"))
+    }
+
     @Test
     fun semanticDedupeDoesNotDependOnUnstableUidOrUserIds() {
         val values = listOf(WppValue(1, 72_000, -3), WppValue(8, 14_400, -3))
