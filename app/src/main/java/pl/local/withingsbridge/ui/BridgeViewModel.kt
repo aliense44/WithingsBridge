@@ -461,7 +461,7 @@ class BridgeViewModel private constructor(
         }
     }
 
-    fun exportMeasurementData(uri: Uri, format: MeasurementExportFormat, profileName: String?) {
+    internal fun exportMeasurementData(uri: Uri, format: MeasurementExportFormat, profileName: String?) {
         viewModelScope.launch {
             val selectedRecords = measurements.value.filter { record ->
                 profileName.isNullOrBlank() || record.manualProfile.equals(profileName, ignoreCase = true)
