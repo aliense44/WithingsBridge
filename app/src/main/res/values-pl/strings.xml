@@ -170,7 +170,7 @@
     <string name="detail_wpp_source" formatted="true">Źródło WPP %1$d · UID=%2$s; userIdCnt=%3$s; users=%4$s; sourceUserId=%5$s; algo=%6$s</string>
     <string name="detail_wpp_raw" formatted="true">Typy i wartości WPP: %1$s</string>
     <string name="detail_wpp_audit_summary" formatted="true">Surowe wartości WPP: %1$d · unikalne typy: %2$d\nWyświetlane z wagi: %3$d · obliczone przez Bridge: %4$d</string>
-    <string name="detail_wpp_unknown_types" formatted="true">Identyfikatory typów bez mapowania w Bridge: %1$s</string>
+    <string name="detail_wpp_unknown_types" formatted="true">Typy nierozpoznane przez obecną mapę WPP Bridge: %1$s</string>
     <string name="detail_wpp_extended_metadata" formatted="true">Metadane algorytmu i rozszerzenia WPP:\n%1$s</string>
     <string name="value_none">—</string>
     <string name="profile_label_wpp_map" formatted="true">Profil: %1$s (mapowanie WPP)</string>
