@@ -1146,8 +1146,8 @@ class BridgeViewModel private constructor(
         diagnostics.add("WPP diagnostic capture: user opt-in changed; enabled=$enabled.")
     }
 
-    suspend fun exportWppCapture(uri: Uri): Boolean = withContext(Dispatchers.IO) {
-        val exported = wppCaptureStore.exportEncrypted(uri)
+    suspend fun exportWppCapture(uri: Uri, password: CharArray): Boolean = withContext(Dispatchers.IO) {
+        val exported = wppCaptureStore.exportEncrypted(uri, password)
         _wppCaptureAvailable.value = wppCaptureStore.hasCapture
         diagnostics.add(if (exported) {
             "WPP diagnostic capture: encrypted archive exported by explicit user action."
