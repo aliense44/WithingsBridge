@@ -864,4 +864,11 @@
     <string name="vm_config_import_failed" formatted="true">Configuration import failed (%1$s).</string>
     <string name="vm_measurement_import_done" formatted="true">Imported %1$d new measurement rows. Imported rows remain local and are not automatically exported to Health Connect.</string>
     <string name="vm_measurement_import_failed" formatted="true">Measurement import failed (%1$s).</string>
+    <string name="set_wpp_capture_title">Capture raw WPP measurements (optional)</string>
+    <string name="set_wpp_capture_body">Off by default. When enabled, the next completed stored-measurement response is saved locally as an AES-GCM encrypted archive. It may contain sensitive measurement data and unknown protocol fields; no automatic upload occurs. KL and authentication secrets are never included.</string>
+    <string name="set_wpp_capture_available">An encrypted WPP capture is available on this device.</string>
+    <string name="set_wpp_capture_empty">No encrypted WPP capture is available yet. Enable capture and complete a scale sync.</string>
+    <string name="set_wpp_capture_export">Export encrypted WPP archive</string>
+    <string name="set_wpp_capture_exported">Encrypted WPP archive exported.</string>
+    <string name="set_wpp_capture_export_failed">Could not export the encrypted WPP archive.</string>
 </resources>
