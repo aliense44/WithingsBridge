@@ -148,6 +148,8 @@ internal class ScaleBleClient(
     private var connectRunnable: Runnable? = null
     private val frameDecoder = WppFrameDecoder()
     private val storedPayloads = mutableListOf<ByteArray>()
+    /** Raw count advertised by StoredMeasureStatus; negative values remain visible but classify as unknown. */
+    private var storedExpectedCount: Int? = null
     private val replyTimeout = Runnable {
         val details = protocolContext(command = null, response = "timeout")
         diagnostics.add("BLE: timeout; $details")
@@ -264,6 +266,7 @@ internal class ScaleBleClient(
         scanLastResult = "WBS13 detected by the system scan; connected from the current BLE result."
         lastSaveSummary = null
         storedPayloads.clear()
+        storedExpectedCount = null
         frameDecoder.reset()
         diagnostics.add("BLE background: session started from the current WBS13 result; the rotating address was not stored.")
         // Cheap presence check only: decrypting here would touch the Keystore on the main thread. The key is
@@ -336,6 +339,7 @@ internal class ScaleBleClient(
         onStatus(str(R.string.ble_status_searching))
         lastSaveSummary = null
         storedPayloads.clear()
+        storedExpectedCount = null
         frameDecoder.reset()
         diagnostics.add(
             "BLE: scan started; mode=${scanMode.label()}; start=${formatScanTime(scanMetrics.snapshot().scanStartedAtMillis)}; " +
@@ -960,6 +964,7 @@ internal class ScaleBleClient(
             State.WAIT_STORED_STATUS -> {
                 val status = objects.firstOrNull { it.type == Wpp.T_STORED_STATUS }?.value
                 val count = status?.takeIf { it.size >= 7 }?.let { Wpp.readU16(it, 0).toShort().toInt() }
+                storedExpectedCount = count
                 if (count != null) diagnostics.add("BLE: the scale reports $count stored measurements.")
                 storedPayloads.clear()
                 state = State.WAIT_STORED_LIST
@@ -971,6 +976,21 @@ internal class ScaleBleClient(
                     val parsed = runCatching { WppMeasurementParser.parsePayloads(storedPayloads) }
                         .getOrElse { return fail(str(R.string.ble_fail_list_unsafe)) }
                     if (!parsed.endedWithNull) return fail(str(R.string.ble_fail_list_unterminated))
+                    val completeness = WppStoredListCompleteness.classify(
+                        expectedCount = storedExpectedCount,
+                        actualCount = parsed.records.size,
+                        objectCount = parsed.rawObjects.size,
+                    )
+                    val expectedLabel = completeness.expectedCount?.toString() ?: "unknown"
+                    diagnostics.add(
+                        "BLE: stored-list completeness; expected=$expectedLabel; actual=${completeness.actualCount}; " +
+                            "result=${completeness.result.label}; parsedObjects=${completeness.objectCount}.",
+                    )
+                    backgroundEvent(
+                        "BG_STORED_LIST_COMPLETENESS",
+                        "expected=$expectedLabel; actual=${completeness.actualCount}; " +
+                            "result=${completeness.result.label}; objects=${completeness.objectCount}",
+                    )
                     backgroundEvent("BG_MEASUREMENTS_READ", "records=${parsed.records.size}; terminator=valid")
                     state = State.SAVING
                     onStatus(str(R.string.ble_status_found_records, parsed.records.size))
