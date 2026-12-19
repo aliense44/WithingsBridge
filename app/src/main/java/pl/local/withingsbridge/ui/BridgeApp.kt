@@ -252,6 +252,7 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
         viewModel.refreshActivityPermissionState()
     }
     var requestedMeasurementExportProfile by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingWppCapturePassword by remember { mutableStateOf<String?>(null) }
     val measurementsCsvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(MeasurementExportFormat.CSV.mimeType)) { uri ->
         if (uri != null) viewModel.exportMeasurementData(uri, MeasurementExportFormat.CSV, requestedMeasurementExportProfile)
     }
@@ -267,9 +268,11 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
     val wppCaptureExportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream"),
     ) { uri ->
-        if (uri != null) {
+        val password = pendingWppCapturePassword
+        pendingWppCapturePassword = null
+        if (uri != null && password != null) {
             scope.launch {
-                val exported = viewModel.exportWppCapture(uri)
+                val exported = viewModel.exportWppCapture(uri, password.toCharArray())
                 viewModel.reportStatus(context.ls(if (exported) R.string.set_wpp_capture_exported else R.string.set_wpp_capture_export_failed))
             }
         }
@@ -437,7 +440,10 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                              wppCaptureEnabled = wppCaptureEnabled,
                              wppCaptureAvailable = wppCaptureAvailable,
                              onWppCaptureEnabled = viewModel::setWppCaptureEnabled,
-                             onExportWppCapture = { wppCaptureExportLauncher.launch("withings-bridge-wpp-capture.wppd") },
+                             onExportWppCapture = { password ->
+                                 pendingWppCapturePassword = password
+                                 wppCaptureExportLauncher.launch("withings-bridge-wpp-capture.wppx")
+                             },
                             autoBle = autoBle,
                             autoExportSettings = autoExportSettings,
                             healthReadback = healthReadback,
@@ -825,7 +831,7 @@ private fun SettingsPage(
     wppCaptureEnabled: Boolean,
     wppCaptureAvailable: Boolean,
     onWppCaptureEnabled: (Boolean) -> Unit,
-    onExportWppCapture: () -> Unit,
+    onExportWppCapture: (String) -> Unit,
     autoBle: AutoBleSnapshot,
     autoExportSettings: AutomaticExportSettings,
     healthReadback: Map<String, String>,
@@ -894,6 +900,8 @@ private fun SettingsPage(
     var editingKl by rememberSaveable { mutableStateOf(!hasKl) }
     var revealedKl by remember { mutableStateOf<String?>(null) }
     var showMeasurementExportDialog by rememberSaveable { mutableStateOf(false) }
+    var showWppExportPasswordDialog by remember { mutableStateOf(false) }
+    var wppExportPassword by remember { mutableStateOf("") }
     var showConfigurationImportDialog by rememberSaveable { mutableStateOf(false) }
     var exportFormatName by rememberSaveable { mutableStateOf(MeasurementExportFormat.CSV.name) }
     var exportProfileName by rememberSaveable { mutableStateOf("") }
@@ -1084,7 +1092,7 @@ private fun SettingsPage(
                     style = MaterialTheme.typography.bodySmall,
                 )
                 OutlinedButton(
-                    onClick = onExportWppCapture,
+                    onClick = { showWppExportPasswordDialog = true },
                     enabled = wppCaptureAvailable,
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text(stringResource(R.string.set_wpp_capture_export)) }
@@ -1305,6 +1313,46 @@ private fun SettingsPage(
                 }) { Text(stringResource(R.string.set_diag_delete_confirm)) }
             },
             dismissButton = { TextButton(onClick = { confirmClearDiagnostics = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+    if (showWppExportPasswordDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showWppExportPasswordDialog = false
+                wppExportPassword = ""
+            },
+            title = { Text(stringResource(R.string.set_wpp_capture_password_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.set_wpp_capture_password_body))
+                    OutlinedTextField(
+                        value = wppExportPassword,
+                        onValueChange = { wppExportPassword = it },
+                        label = { Text(stringResource(R.string.set_wpp_capture_password_label)) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = wppExportPassword.length >= 12,
+                    onClick = {
+                        val password = wppExportPassword
+                        wppExportPassword = ""
+                        showWppExportPasswordDialog = false
+                        onExportWppCapture(password)
+                    },
+                ) { Text(stringResource(R.string.set_wpp_capture_password_continue)) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showWppExportPasswordDialog = false
+                    wppExportPassword = ""
+                }) { Text(stringResource(R.string.cancel)) }
+            },
         )
     }
     if (showDiagnostics) {
