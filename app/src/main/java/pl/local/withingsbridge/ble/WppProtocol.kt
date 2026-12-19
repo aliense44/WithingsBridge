@@ -95,11 +95,12 @@ internal object Wpp {
         var offset = 0
         while (offset < payload.size) {
             if (payload.size - offset < 4) break // Some frames leave up to three alignment bytes.
+            val headerOffset = offset
             val type = readU16(payload, offset)
             val length = readU16(payload, offset + 2)
             offset += 4
             require(length <= payload.size - offset) { "Incomplete WPP TLV value" }
-            items += Tlv(type, payload.copyOfRange(offset, offset + length))
+            items += Tlv(type, payload.copyOfRange(offset, offset + length), headerOffset)
             offset += length
         }
         return items
@@ -121,11 +122,20 @@ internal object Wpp {
     )
 }
 
-internal data class Tlv(val type: Int, val value: ByteArray)
+internal data class Tlv(val type: Int, val value: ByteArray, val offset: Int)
 
 internal data class WppAlgorithmVersion(val type: Int, val version: Int)
 internal data class WppAlgorithmParameter(val id: Int, val value: Int)
-internal data class WppRawObject(val type: Int, val valueHex: String, val measurementIndex: Int?)
+internal data class WppRawObject(
+    val type: Int,
+    val valueHex: String,
+    /** Index of a decoded WppValue when the parser can prove that association; otherwise null. */
+    val measurementIndex: Int?,
+    /** Index of the original WPP payload in the stored-list response. */
+    val payloadIndex: Int = -1,
+    /** Byte offset of the four-byte TLV header inside its original WPP payload. */
+    val offset: Int = -1,
+)
 
 internal data class WppValue(
     val type: Int,
@@ -160,12 +170,18 @@ internal data class WppMeasurement(
     val isGuest: Boolean get() = attribution == 1
 }
 
-internal data class ParsedMeasurements(val records: List<WppMeasurement>, val endedWithNull: Boolean)
+internal data class ParsedMeasurements(
+    val records: List<WppMeasurement>,
+    val endedWithNull: Boolean,
+    /** Every structurally delimited TLV in wire order, including unknown objects and the null terminator. */
+    val rawObjects: List<WppRawObject> = emptyList(),
+)
 
 internal object WppMeasurementParser {
     fun parsePayloads(payloads: List<ByteArray>): ParsedMeasurements {
         val records = mutableListOf<WppMeasurement>()
         val pendingObjects = mutableListOf<WppRawObject>()
+        val allRawObjects = mutableListOf<WppRawObject>()
         var uid: Long? = null
         var validUserIdCount: Int? = null
         var userIds = emptyList<Long>()
@@ -178,8 +194,16 @@ internal object WppMeasurementParser {
         var rawObjects = mutableListOf<WppRawObject>()
         var ended = false
 
-        fun capture(item: Tlv, valueIndex: Int? = null) {
-            val raw = WppRawObject(item.type, item.value.toHexString(), valueIndex)
+        fun capture(raw: WppRawObject) {
+            // Publish only associations the existing parser has actually established. The wire-order index is
+            // created before decoding this TLV, so replace only its just-added entry at the same payload offset.
+            val lastIndex = allRawObjects.lastIndex
+            if (lastIndex >= 0) {
+                val last = allRawObjects[lastIndex]
+                if (last.payloadIndex == raw.payloadIndex && last.offset == raw.offset) {
+                    allRawObjects[lastIndex] = raw
+                }
+            }
             if (uid != null || timestamp != null || values.isNotEmpty()) {
                 rawObjects += raw
             } else {
@@ -215,19 +239,29 @@ internal object WppMeasurementParser {
             rawObjects = mutableListOf()
         }
 
-        fun attachToLast(item: Tlv, update: (WppValue) -> WppValue) {
+        fun attachToLast(raw: WppRawObject, update: (WppValue) -> WppValue) {
             val index = values.lastIndex
             if (index >= 0) {
                 values[index] = update(values[index])
-                capture(item, index)
+                capture(raw.copy(measurementIndex = index))
             } else {
                 // Preserve it as group/unassociated metadata, matching the original app's lack of a target value.
-                capture(item)
+                capture(raw)
             }
         }
 
-        payloadLoop@ for (payload in payloads) {
+        payloadLoop@ for ((payloadIndex, payload) in payloads.withIndex()) {
             for (item in Wpp.parseTlvs(payload)) {
+                // The complete payload is kept separately by the capture layer. This index preserves the position
+                // of every parseable TLV within that byte stream without inferring any protocol semantics.
+                val raw = WppRawObject(
+                    type = item.type,
+                    valueHex = item.value.toHexString(),
+                    measurementIndex = null,
+                    payloadIndex = payloadIndex,
+                    offset = item.offset,
+                )
+                allRawObjects += raw
                 when (item.type) {
                     Wpp.T_STORED_META -> {
                         finishRecord()
@@ -246,18 +280,18 @@ internal object WppMeasurementParser {
                             val attribOffset = 6 + 4 * idCount
                             attribution = b[attribOffset].toInt() and 0xff
                             timestamp = Wpp.readU32(b, attribOffset + 1)
-                            capture(item)
+                            capture(raw)
                         } else {
                             uid = null
                             validUserIdCount = null
                             userIds = emptyList()
                             attribution = null
-                            capture(item)
+                            capture(raw)
                         }
                     }
                     Wpp.T_STORED_META_EXTEND -> {
                         if (item.value.size == 1) algorithm = item.value[0].toInt() and 0xff
-                        capture(item)
+                        capture(raw)
                     }
                     Wpp.T_STORED_DATA -> {
                         if (item.value.size >= 8) {
@@ -266,8 +300,8 @@ internal object WppMeasurementParser {
                                 rawValue = Wpp.readU32(item.value, 0).toInt(),
                                 exponent = Wpp.readU16(item.value, 6).toShort().toInt(),
                             )
-                            capture(item, values.lastIndex)
-                        } else capture(item)
+                            capture(raw.copy(measurementIndex = values.lastIndex))
+                        } else capture(raw)
                     }
                     Wpp.T_ALGORITHM_VERSION -> {
                         if (item.value.size == 8) {
@@ -275,18 +309,18 @@ internal object WppMeasurementParser {
                                 type = Wpp.readU32(item.value, 0).toInt(),
                                 version = Wpp.readU32(item.value, 4).toInt(),
                             )
-                            attachToLast(item) { it.copy(algorithmVersions = it.algorithmVersions + parsed) }
-                        } else capture(item)
+                            attachToLast(raw) { it.copy(algorithmVersions = it.algorithmVersions + parsed) }
+                        } else capture(raw)
                     }
                     Wpp.T_FIRMWARE_VERSION -> {
                         if (item.value.size == 4) firmwareVersion = Wpp.readU32(item.value, 0).toInt()
-                        capture(item)
+                        capture(raw)
                     }
                     Wpp.T_STORED_DATA_EXTEND_POS -> {
                         if (item.value.size == 1) {
                             val position = item.value[0].toInt() and 0xff
-                            attachToLast(item) { it.copy(position = position) }
-                        } else capture(item)
+                            attachToLast(raw) { it.copy(position = position) }
+                        } else capture(raw)
                     }
                     Wpp.T_ALGO_PARAM -> {
                         if (item.value.size == 6) {
@@ -294,24 +328,24 @@ internal object WppMeasurementParser {
                                 id = Wpp.readU16(item.value, 0).toShort().toInt(),
                                 value = Wpp.readU32(item.value, 2).toInt(),
                             )
-                            attachToLast(item) { it.copy(algorithmParameters = it.algorithmParameters + parsed) }
-                        } else capture(item)
+                            attachToLast(raw) { it.copy(algorithmParameters = it.algorithmParameters + parsed) }
+                        } else capture(raw)
                     }
                     Wpp.T_MEASURE_ATTRIBUT -> {
                         if (item.value.size == 4) measureAttribut = Wpp.readU32(item.value, 0)
-                        capture(item)
+                        capture(raw)
                     }
                     Wpp.T_NULL -> {
                         finishRecord()
                         ended = true
                         break@payloadLoop
                     }
-                    else -> capture(item)
+                    else -> capture(raw)
                 }
             }
         }
         if (!ended) finishRecord()
-        return ParsedMeasurements(records, ended)
+        return ParsedMeasurements(records, ended, allRawObjects)
     }
 
     private fun ByteArray.toHexString(): String {
