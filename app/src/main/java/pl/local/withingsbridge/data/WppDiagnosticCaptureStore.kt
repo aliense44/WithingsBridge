@@ -204,6 +204,7 @@ class WppDiagnosticCaptureStore(context: Context) {
         private const val KEY_ALIAS = "withings_bridge_wpp_capture_v1"
         private const val CIPHER_TRANSFORMATION = "AES/GCM/NoPadding"
         private const val IV_LENGTH = 12
+        private const val GCM_TAG_LENGTH_BITS = 128
         private const val FORMAT_VERSION = 1
         private const val MIN_EXPORT_PASSWORD_LENGTH = 12
         private const val EXPORT_SALT_LENGTH = 16
