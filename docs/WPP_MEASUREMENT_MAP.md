@@ -46,7 +46,7 @@ kept in `rawValues` so a future decoder can use them without another protocol ch
 existing app already displayed it; Withings' official public tables reviewed for this audit do not list it, so it is
 treated as an unofficial mapping and is never exported.
 
-Every unknown type stays in `rawValues` and is reported by `MeasurementMapper.unknownTypes`; nothing is discarded.
+Every unknown measurement-value type inside `StoredMeasureData` stays in `rawValues` and is reported by `MeasurementMapper.unknownTypes`. Unknown WPP TLV object types are separately retained in `ParsedMeasurements.rawObjects` for the stored-list parse; neither namespace should be confused with the other.
 
 ## Derived values
 
@@ -60,6 +60,27 @@ weight is greater than zero and fat mass is non-negative and not greater than we
 A value reported directly by the scale always takes precedence, and the `bodyFatPercentDerived` / `leanMassDerived`
 flags record which case applied. Derived values are labelled in the UI and exported with a distinct Health Connect
 client record id (see [HEALTH_CONNECT_EXPORT.md](HEALTH_CONNECT_EXPORT.md)).
+
+## Stored-measurement extension objects
+
+The stored-list parser now retains every TLV object in `ParsedMeasurements.rawObjects`, including its numeric type,
+payload index, byte offset and original value bytes. This is a separate namespace from measurement-value type IDs in
+the `StoredMeasureData` object: an unknown TLV object and an unknown measurement type are not interchangeable.
+
+The parser also exposes these observed extension objects on the measurement record while preserving their raw bytes:
+
+| WPP object type | Generated object | Decoded fields | Interpretation |
+|---:|---|---|---|
+| 299 | `StoredMeasureMetaExtend` | one-byte algorithm value | stored as `algorithm`; meaning beyond the identifier is not inferred |
+| 2451 | `StoredMeasureDataExtendPos` | one-byte position | retained as `dataExtendPosition`; meaning not yet established |
+| 2489 | `AlgoParam` | signed 16-bit ID and signed 32-bit value | retained in wire order; IDs/values are not interpreted |
+| 2530 | `MeasureAttribut` | unsigned 32-bit value | retained as `measureAttribut`; bit-level meaning is not inferred |
+
+The object IDs and field widths above come from the generated object classes in the decompiled Withings application.
+Their association with the currently open measurement group follows the stored-list object order parsed by Bridge; the
+exact semantic scope of every extension still needs confirmation against a captured WBS13 session and the original
+application's grouping logic. Malformed extension values remain available in `extensionObjects` even when their
+decoded convenience field is absent.
 
 ## What is not implemented
 
