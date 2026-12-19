@@ -40,6 +40,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import pl.local.withingsbridge.R
 import pl.local.withingsbridge.data.Diagnostics
+import pl.local.withingsbridge.data.WppDiagnosticCaptureStore
 import pl.local.withingsbridge.data.MeasurementRepository
 import pl.local.withingsbridge.data.SaveSummary
 import pl.local.withingsbridge.security.LocalSecretStore
@@ -78,6 +79,7 @@ internal class ScaleBleClient(
     private val adapter: BluetoothAdapter? get() = bluetoothManager?.adapter
     private val main = Handler(Looper.getMainLooper())
     private val knownScaleStore = KnownScaleStore(appContext)
+    private val wppCaptureStore = WppDiagnosticCaptureStore(appContext)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var scanCallback: ScanCallback? = null
     private val scanDevices = linkedMapOf<String, BleScanDeviceReport>()
@@ -990,6 +992,22 @@ internal class ScaleBleClient(
                         "expected=${expected ?: "unknown"}; actual=$actual; result=$completeness; objects=${parsed.rawObjects.size}",
                     )
                     backgroundEvent("BG_MEASUREMENTS_READ", "records=$actual; terminator=valid")
+                    if (wppCaptureStore.isEnabled) {
+                        val capturePayloads = storedPayloads.map(ByteArray::copyOf)
+                        scope.launch(Dispatchers.IO) {
+                            val saved = wppCaptureStore.recordStoredList(
+                                payloads = capturePayloads,
+                                expectedCount = expected,
+                                actualCount = actual,
+                                objectCount = parsed.rawObjects.size,
+                            )
+                            capturePayloads.forEach { it.fill(0) }
+                            diagnostics.add(
+                                if (saved) "WPP diagnostic capture: encrypted stored-list archive saved locally."
+                                else "WPP diagnostic capture: archive was not saved; check storage, capture size or Keystore.",
+                            )
+                        }
+                    }
                     state = State.SAVING
                     onStatus(str(R.string.ble_status_found_records, parsed.records.size))
                     startLocalSave(parsed.records)
