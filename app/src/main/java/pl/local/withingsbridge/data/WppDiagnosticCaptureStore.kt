@@ -91,7 +91,10 @@ class WppDiagnosticCaptureStore(context: Context) {
      */
     @Synchronized
     fun exportEncrypted(uri: Uri, password: CharArray): Boolean {
-        if (!hasCapture || password.size < MIN_EXPORT_PASSWORD_LENGTH) return false
+        if (!hasCapture || password.size < MIN_EXPORT_PASSWORD_LENGTH) {
+            password.fill('\u0000')
+            return false
+        }
         var internalPlain: ByteArray? = null
         var externalCiphertext: ByteArray? = null
         var passwordKey: ByteArray? = null
