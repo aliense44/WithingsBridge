@@ -871,4 +871,8 @@
     <string name="set_wpp_capture_export">Eksportuj zaszyfrowane archiwum WPP</string>
     <string name="set_wpp_capture_exported">Zaszyfrowane archiwum WPP zostało wyeksportowane.</string>
     <string name="set_wpp_capture_export_failed">Nie udało się wyeksportować zaszyfrowanego archiwum WPP.</string>
+    <string name="set_wpp_capture_password_title">Zabezpiecz eksportowane archiwum</string>
+    <string name="set_wpp_capture_password_body">Wybierz hasło o długości co najmniej 12 znaków. Eksportowany plik .wppx zostanie ponownie zaszyfrowany, aby można go było odszyfrować poza tym urządzeniem. Hasło nie jest zapisywane. Zachowaj je osobno i udostępniaj tylko zamierzonemu odbiorcy.</string>
+    <string name="set_wpp_capture_password_label">Hasło eksportu</string>
+    <string name="set_wpp_capture_password_continue">Wybierz plik</string>
 </resources>
