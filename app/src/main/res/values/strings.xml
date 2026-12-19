@@ -871,4 +871,8 @@
     <string name="set_wpp_capture_export">Export encrypted WPP archive</string>
     <string name="set_wpp_capture_exported">Encrypted WPP archive exported.</string>
     <string name="set_wpp_capture_export_failed">Could not export the encrypted WPP archive.</string>
+    <string name="set_wpp_capture_password_title">Protect the exported archive</string>
+    <string name="set_wpp_capture_password_body">Choose a passphrase of at least 12 characters. The exported .wppx file is encrypted separately so it can be decrypted outside this device. The passphrase is not saved; keep it separately and share it only with the intended recipient.</string>
+    <string name="set_wpp_capture_password_label">Export passphrase</string>
+    <string name="set_wpp_capture_password_continue">Choose file</string>
 </resources>
