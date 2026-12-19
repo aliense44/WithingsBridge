@@ -3,16 +3,19 @@ package pl.local.withingsbridge.data
 import android.content.Context
 import android.net.Uri
 import android.util.AtomicFile
-import android.util.Base64
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.security.KeyStore
+import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.PBEKeySpec
+import javax.crypto.spec.SecretKeySpec
+import javax.crypto.SecretKeyFactory
 
 /**
  * Opt-in, local-only capture of the WPP stored-measurement response.
@@ -82,17 +85,60 @@ class WppDiagnosticCaptureStore(context: Context) {
         }
     }
 
-    /** Copies the encrypted archive verbatim to a user-selected destination. No plaintext export is created. */
+    /**
+     * Exports a password-encrypted, portable copy. The at-rest archive remains Keystore-encrypted; this export can be
+     * decrypted on another machine only with the passphrase chosen by the user. The passphrase is never persisted.
+     */
     @Synchronized
-    fun exportEncrypted(uri: Uri): Boolean {
-        if (!hasCapture) return false
-        return try {
+    fun exportEncrypted(uri: Uri, password: CharArray): Boolean {
+        if (!hasCapture || password.size < MIN_EXPORT_PASSWORD_LENGTH) return false
+        var internalPlain: ByteArray? = null
+        var externalCiphertext: ByteArray? = null
+        var passwordKey: ByteArray? = null
+        try {
+            val stored = archive.baseFile.readBytes()
+            require(stored.size > HEADER_SIZE && stored.size <= MAX_CAPTURE_BYTES + METADATA_ALLOWANCE + HEADER_SIZE)
+            require(stored.copyOfRange(0, HEADER.size).contentEquals(HEADER))
+            val internalIv = stored.copyOfRange(HEADER.size, HEADER.size + IV_LENGTH)
+            val internalEncrypted = stored.copyOfRange(HEADER.size + IV_LENGTH, stored.size)
+            val decrypt = Cipher.getInstance(CIPHER_TRANSFORMATION)
+            decrypt.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(GCM_TAG_LENGTH_BITS, internalIv))
+            decrypt.updateAAD(HEADER)
+            internalPlain = decrypt.doFinal(internalEncrypted)
+            stored.fill(0)
+            internalIv.fill(0)
+            internalEncrypted.fill(0)
+
+            val salt = ByteArray(EXPORT_SALT_LENGTH).also(SecureRandom()::nextBytes)
+            val iv = ByteArray(IV_LENGTH).also(SecureRandom()::nextBytes)
+            val exportHeader = EXPORT_HEADER + salt + iv
+            val spec = PBEKeySpec(password, salt, PBKDF2_ITERATIONS, EXPORT_KEY_BITS)
+            passwordKey = try {
+                SecretKeyFactory.getInstance(PBKDF2_ALGORITHM).generateSecret(spec).encoded
+            } finally {
+                spec.clearPassword()
+            }
+            val encrypt = Cipher.getInstance(CIPHER_TRANSFORMATION)
+            encrypt.init(Cipher.ENCRYPT_MODE, SecretKeySpec(passwordKey, "AES"), GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv))
+            encrypt.updateAAD(exportHeader)
+            externalCiphertext = encrypt.doFinal(internalPlain)
+
             appContext.contentResolver.openOutputStream(uri, "wt")?.use { destination ->
-                archive.baseFile.inputStream().use { source -> source.copyTo(destination) }
+                destination.write(exportHeader)
+                destination.write(externalCiphertext)
+                destination.flush()
             } ?: return false
-            true
+            salt.fill(0)
+            iv.fill(0)
+            exportHeader.fill(0)
+            return true
         } catch (_: Exception) {
-            false
+            return false
+        } finally {
+            internalPlain?.fill(0)
+            externalCiphertext?.fill(0)
+            passwordKey?.fill(0)
+            password.fill('\u0000')
         }
     }
 
@@ -147,6 +193,12 @@ class WppDiagnosticCaptureStore(context: Context) {
         private const val CIPHER_TRANSFORMATION = "AES/GCM/NoPadding"
         private const val IV_LENGTH = 12
         private const val FORMAT_VERSION = 1
+        private const val MIN_EXPORT_PASSWORD_LENGTH = 12
+        private const val EXPORT_SALT_LENGTH = 16
+        private const val PBKDF2_ITERATIONS = 310_000
+        private const val EXPORT_KEY_BITS = 256
+        private const val PBKDF2_ALGORITHM = "PBKDF2WithHmacSHA256"
+        private val EXPORT_HEADER = byteArrayOf(0x57, 0x50, 0x50, 0x58, 0x01) // "WPPX", portable export v1
         private const val MAX_CAPTURE_BYTES = 2 * 1024 * 1024
         private const val MAX_PAYLOADS = 4096
         private const val METADATA_ALLOWANCE = 64 * 1024
