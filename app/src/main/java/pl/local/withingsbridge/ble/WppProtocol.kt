@@ -262,6 +262,7 @@ internal object WppMeasurementParser {
                         finishRecord()
                         ended = true
                         break@payloadLoop
+                    }
                     else -> if (currentUid != null) extensionObjects += rawObject
                 }
             }
