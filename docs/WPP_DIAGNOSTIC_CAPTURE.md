@@ -32,7 +32,7 @@ A response that fails the existing outer TLV framing checks or does not end with
 The capture records:
 
 - capture timestamp in Unix epoch milliseconds;
-- expected stored-measurement count reported by the scale when available (-1 represents unavailable in the portable plaintext format);
+- expected stored-measurement count reported by the scale when reliable and non-negative (-1 represents unavailable in the portable plaintext format; negative status values are normalized to this sentinel);
 - actual number of parsed measurement records;
 - response-wide number of structurally parsed TLV objects;
 - number of original response payloads;

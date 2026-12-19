@@ -42,7 +42,7 @@ internal object WppCapturePayloadCodec {
             DataOutputStream(buffer).use { output ->
                 output.writeInt(FORMAT_VERSION)
                 output.writeLong(capturedAtMillis)
-                output.writeInt(expectedCount ?: UNKNOWN_COUNT)
+                output.writeInt(expectedCount?.takeIf { it >= 0 } ?: UNKNOWN_COUNT)
                 output.writeInt(actualCount)
                 output.writeInt(objectCount)
                 output.writeInt(payloads.size)

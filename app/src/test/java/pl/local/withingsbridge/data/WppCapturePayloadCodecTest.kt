@@ -52,6 +52,22 @@ class WppCapturePayloadCodecTest {
     }
 
     @Test
+    fun negativeExpectedCountIsNormalizedToUnavailableSentinel() {
+        val encoded = WppCapturePayloadCodec.encode(
+            payloads = listOf(byteArrayOf(0x01, 0x00, 0x00, 0x00)),
+            expectedCount = -2,
+            actualCount = 0,
+            objectCount = 1,
+            capturedAtMillis = 1,
+        )
+        try {
+            assertNull(WppCapturePayloadCodec.decode(encoded).expectedCount)
+        } finally {
+            encoded.fill(0)
+        }
+    }
+
+    @Test
     fun rejectsCaptureOverPayloadCountAndByteLimits() {
         val tooManyPayloads = List(WppCapturePayloadCodec.MAX_PAYLOADS + 1) { byteArrayOf() }
         assertIllegalArgument { WppCapturePayloadCodec.encode(tooManyPayloads, null, 0, 0) }
