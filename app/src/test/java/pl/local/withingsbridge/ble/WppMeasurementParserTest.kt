@@ -133,6 +133,62 @@ class WppMeasurementParserTest {
         assertEquals(11L, parsed.records.last().uid)
     }
 
+    @Test
+    fun preservesAndDecodesKnownMeasurementExtensionsWithoutAssigningMeaning() {
+        val metaPayload = tlv(
+            Wpp.T_STORED_META,
+            meta(uid = 31, userCount = 1, userIds = listOf(27), attribution = 0, timestamp = 1_800_000_031),
+        ) + tlv(Wpp.T_STORED_META_EXTEND, byteArrayOf(7))
+        val extensionPayload = tlv(Wpp.T_STORED_DATA_EXTEND_POS, byteArrayOf(3)) +
+            tlv(Wpp.T_ALGO_PARAM, u16(0x1234) + u32(0x01020304)) +
+            tlv(Wpp.T_MEASURE_ATTRIBUT, u32(0x12345678)) +
+            tlv(0x7777, byteArrayOf(0x55, 0x66)) +
+            data(type = 1, raw = 72_000, exponent = -3) +
+            tlv(Wpp.T_NULL, byteArrayOf())
+
+        val parsed = WppMeasurementParser.parsePayloads(listOf(metaPayload, extensionPayload))
+        val record = parsed.records.single()
+
+        assertTrue(parsed.endedWithNull)
+        assertEquals(7, record.algorithm)
+        assertEquals(3, record.dataExtendPosition)
+        assertEquals(0x12345678L, record.measureAttribut)
+        assertEquals(listOf(WppAlgoParam(0x1234, 0x01020304)), record.algoParams)
+        assertEquals(
+            listOf(Wpp.T_STORED_META_EXTEND, Wpp.T_STORED_DATA_EXTEND_POS, Wpp.T_ALGO_PARAM, Wpp.T_MEASURE_ATTRIBUT, 0x7777),
+            record.extensionObjects.map { it.type },
+        )
+        assertEquals(7, parsed.rawObjects.size)
+        assertEquals(1, parsed.rawObjects.first { it.type == Wpp.T_STORED_DATA_EXTEND_POS }.payloadIndex)
+        assertEquals(0, parsed.rawObjects.first { it.type == Wpp.T_STORED_DATA_EXTEND_POS }.offset)
+        assertEquals(listOf(0x7777), record.extensionObjects.filter { it.type !in setOf(
+            Wpp.T_STORED_META_EXTEND, Wpp.T_STORED_DATA_EXTEND_POS, Wpp.T_ALGO_PARAM, Wpp.T_MEASURE_ATTRIBUT,
+        ) }.map { it.type })
+    }
+
+    @Test
+    fun preservesMalformedExtensionBytesEvenWhenTheyCannotBeDecoded() {
+        val payload = tlv(
+            Wpp.T_STORED_META,
+            meta(uid = 32, userCount = 0, userIds = emptyList(), attribution = 0, timestamp = 1_800_000_032),
+        ) + tlv(Wpp.T_ALGO_PARAM, byteArrayOf(0x01, 0x02, 0x03)) +
+            tlv(Wpp.T_MEASURE_ATTRIBUT, byteArrayOf(0x04, 0x05)) +
+            tlv(Wpp.T_NULL, byteArrayOf())
+
+        val parsed = WppMeasurementParser.parsePayloads(listOf(payload))
+        val record = parsed.records.single()
+
+        assertTrue(record.algoParams.isEmpty())
+        assertEquals(null, record.measureAttribut)
+        assertEquals(
+            listOf(
+                Wpp.T_ALGO_PARAM to listOf<Byte>(1, 2, 3),
+                Wpp.T_MEASURE_ATTRIBUT to listOf<Byte>(4, 5),
+            ),
+            record.extensionObjects.map { it.type to it.value.toList() },
+        )
+    }
+
     private fun meta(uid: Long, userCount: Int, userIds: List<Long>, attribution: Int, timestamp: Long): ByteArray =
         u32(uid) + byteArrayOf(userCount.toByte(), userIds.size.toByte()) + userIds.fold(byteArrayOf()) { acc, id -> acc + u32(id) } +
             byteArrayOf(attribution.toByte()) + u32(timestamp)
