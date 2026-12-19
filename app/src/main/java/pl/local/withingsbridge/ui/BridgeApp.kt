@@ -146,6 +146,8 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
     val keyMessage by viewModel.keyMessage.collectAsStateWithLifecycle()
     val klStatus by viewModel.klStatus.collectAsStateWithLifecycle()
     val bleScanDiagnostics by viewModel.bleScanDiagnostics.collectAsStateWithLifecycle()
+    val wppCaptureEnabled by viewModel.wppCaptureEnabled.collectAsStateWithLifecycle()
+    val wppCaptureAvailable by viewModel.wppCaptureAvailable.collectAsStateWithLifecycle()
     val autoBle by viewModel.autoBle.collectAsStateWithLifecycle()
     val autoExportSettings by viewModel.autoExportSettings.collectAsStateWithLifecycle()
     val healthReadback by viewModel.healthReadback.collectAsStateWithLifecycle()
@@ -261,6 +263,16 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
     }
     val configurationExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) viewModel.exportConfiguration(uri)
+    }
+    val wppCaptureExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream"),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val exported = viewModel.exportWppCapture(uri)
+                viewModel.reportStatus(context.ls(if (exported) R.string.set_wpp_capture_exported else R.string.set_wpp_capture_export_failed))
+            }
+        }
     }
     var configurationImportMode by remember { mutableStateOf<ConfigurationImportMode?>(null) }
     val configurationImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -422,6 +434,10 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                             healthStatus = healthStatus,
                             status = status,
                             bleScanDiagnostics = bleScanDiagnostics,
+                             wppCaptureEnabled = wppCaptureEnabled,
+                             wppCaptureAvailable = wppCaptureAvailable,
+                             onWppCaptureEnabled = viewModel::setWppCaptureEnabled,
+                             onExportWppCapture = { wppCaptureExportLauncher.launch("withings-bridge-wpp-capture.wppd") },
                             autoBle = autoBle,
                             autoExportSettings = autoExportSettings,
                             healthReadback = healthReadback,
@@ -806,6 +822,10 @@ private fun SettingsPage(
     healthStatus: String,
     status: String,
     bleScanDiagnostics: pl.local.withingsbridge.ble.BleScanSnapshot,
+    wppCaptureEnabled: Boolean,
+    wppCaptureAvailable: Boolean,
+    onWppCaptureEnabled: (Boolean) -> Unit,
+    onExportWppCapture: () -> Unit,
     autoBle: AutoBleSnapshot,
     autoExportSettings: AutomaticExportSettings,
     healthReadback: Map<String, String>,
@@ -1052,6 +1072,22 @@ private fun SettingsPage(
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.set_diag_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(stringResource(R.string.set_wpp_capture_title), fontWeight = FontWeight.Medium)
+                        Text(stringResource(R.string.set_wpp_capture_body), style = MaterialTheme.typography.bodySmall)
+                    }
+                    Switch(checked = wppCaptureEnabled, onCheckedChange = onWppCaptureEnabled)
+                }
+                Text(
+                    stringResource(if (wppCaptureAvailable) R.string.set_wpp_capture_available else R.string.set_wpp_capture_empty),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                OutlinedButton(
+                    onClick = onExportWppCapture,
+                    enabled = wppCaptureAvailable,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(stringResource(R.string.set_wpp_capture_export)) }
                 Text(stringResource(R.string.set_diag_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE))
                 Text(if (bleScanDiagnostics.scanning) stringResource(R.string.set_diag_scanning_on) else stringResource(R.string.set_diag_scanning_off))
                 Text(stringResource(R.string.set_diag_devices, bleScanDiagnostics.allDetectedDevices))
