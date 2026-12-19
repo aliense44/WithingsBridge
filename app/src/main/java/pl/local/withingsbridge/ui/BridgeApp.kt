@@ -316,6 +316,7 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
             if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.refreshHealthStatus()
                 viewModel.refreshAutoBleStatus()
+                viewModel.refreshWppCaptureAvailability()
                 batteryOptimizationIgnored = AutoBleController.batteryOptimizationIgnored(context)
             }
         }
