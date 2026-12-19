@@ -201,7 +201,7 @@ interface LocalProfilesDao {
 
 @Database(
     entities = [MeasurementEntity::class, WppProfileMapping::class, LocalProfile::class, ProfileHeightChange::class, DeletedMeasurement::class],
-    version = 8,
+    version = 9,
     exportSchema = true,
 )
 abstract class BridgeDatabase : RoomDatabase() {
@@ -306,6 +306,13 @@ abstract class BridgeDatabase : RoomDatabase() {
             }
         }
 
+        /** Preserve the WPP diagnostic metadata column introduced by app schema v9. */
+        val MIGRATION_8_9 = object : androidx.room.migration.Migration(8, 9) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE measurements ADD COLUMN wppDiagnostics TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun get(context: Context): BridgeDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, BridgeDatabase::class.java, "withings_bridge.db")
                 .addMigrations(MIGRATION_1_2)
@@ -315,6 +322,7 @@ abstract class BridgeDatabase : RoomDatabase() {
                 .addMigrations(MIGRATION_5_6)
                 .addMigrations(MIGRATION_6_7)
                 .addMigrations(MIGRATION_7_8)
+                .addMigrations(MIGRATION_8_9)
                 .build().also { instance = it }
         }
     }
