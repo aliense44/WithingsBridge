@@ -31,6 +31,9 @@ internal object Wpp {
     const val T_STORED_META = 278
     const val T_STORED_META_EXTEND = 299
     const val T_STORED_DATA = 279
+    const val T_STORED_DATA_EXTEND_POS = 2451
+    const val T_ALGO_PARAM = 2489
+    const val T_MEASURE_ATTRIBUT = 2530
     const val T_NULL = 256
 
     fun baseCommand(command: Int): Int = command and 0x3fff
@@ -94,7 +97,7 @@ internal object Wpp {
             val length = readU16(payload, offset + 2)
             offset += 4
             require(length <= payload.size - offset) { "Incomplete WPP TLV value" }
-            items += Tlv(type, payload.copyOfRange(offset, offset + length))
+            items += Tlv(type, payload.copyOfRange(offset, offset + length), offset - 4)
             offset += length
         }
         return items
@@ -116,7 +119,7 @@ internal object Wpp {
     )
 }
 
-internal data class Tlv(val type: Int, val value: ByteArray)
+internal data class Tlv(val type: Int, val value: ByteArray, val offset: Int = -1)
 
 internal data class WppValue(val type: Int, val rawValue: Int, val exponent: Int) {
     val value: Double get() = rawValue.toDouble() * 10.0.pow(exponent)
@@ -131,6 +134,14 @@ internal data class WppMeasurement(
     val algorithm: Int?,
     val timestampSeconds: Long?,
     val values: List<WppValue>,
+    /** Position extension as reported by StoredMeasureDataExtendPos; interpretation is intentionally deferred. */
+    val dataExtendPosition: Int? = null,
+    /** Raw unsigned value from MeasureAttribut; bit-level meaning is not assumed. */
+    val measureAttribut: Long? = null,
+    /** All AlgoParam entries in wire order. Their semantic meaning is not inferred here. */
+    val algoParams: List<WppAlgoParam> = emptyList(),
+    /** Raw extension and currently unknown TLVs encountered while this record was open. */
+    val extensionObjects: List<WppRawObject> = emptyList(),
 ) {
     /** WPP userIdCnt and the userIds array are separate fields; only this prefix is valid. */
     val validUserIds: List<Long>
@@ -144,7 +155,22 @@ internal data class WppMeasurement(
     val isGuest: Boolean get() = attribution == 1
 }
 
-internal data class ParsedMeasurements(val records: List<WppMeasurement>, val endedWithNull: Boolean)
+internal data class WppAlgoParam(val id: Int, val value: Int)
+
+internal data class WppRawObject(
+    val type: Int,
+    val value: ByteArray,
+    val payloadIndex: Int,
+    /** Byte offset of the four-byte TLV header inside its WPP payload. */
+    val offset: Int,
+)
+
+internal data class ParsedMeasurements(
+    val records: List<WppMeasurement>,
+    val endedWithNull: Boolean,
+    /** Every TLV in the stored-list payloads, including objects not understood by this app. */
+    val rawObjects: List<WppRawObject> = emptyList(),
+)
 
 internal object WppMeasurementParser {
     fun parsePayloads(payloads: List<ByteArray>): ParsedMeasurements {
@@ -156,11 +182,19 @@ internal object WppMeasurementParser {
         var algorithm: Int? = null
         var timestamp: Long? = null
         var values = mutableListOf<WppValue>()
+        var dataExtendPosition: Int? = null
+        var measureAttribut: Long? = null
+        var algoParams = mutableListOf<WppAlgoParam>()
+        var extensionObjects = mutableListOf<WppRawObject>()
+        val rawObjects = mutableListOf<WppRawObject>()
         var ended = false
 
         fun finishRecord() {
             if (currentUid != null || timestamp != null || values.isNotEmpty()) {
-                records += WppMeasurement(currentUid, validUserIdCount, userIds, attribution, algorithm, timestamp, values.toList())
+                records += WppMeasurement(
+                    currentUid, validUserIdCount, userIds, attribution, algorithm, timestamp, values.toList(),
+                    dataExtendPosition, measureAttribut, algoParams.toList(), extensionObjects.toList(),
+                )
             }
             currentUid = null
             validUserIdCount = null
@@ -169,10 +203,16 @@ internal object WppMeasurementParser {
             algorithm = null
             timestamp = null
             values = mutableListOf()
+            dataExtendPosition = null
+            measureAttribut = null
+            algoParams = mutableListOf()
+            extensionObjects = mutableListOf()
         }
 
-        payloadLoop@ for (payload in payloads) {
+        payloadLoop@ for ((payloadIndex, payload) in payloads.withIndex()) {
             for (item in Wpp.parseTlvs(payload)) {
+                val rawObject = WppRawObject(item.type, item.value.copyOf(), payloadIndex, item.offset)
+                rawObjects += rawObject
                 when (item.type) {
                     Wpp.T_STORED_META -> {
                         finishRecord()
@@ -189,7 +229,27 @@ internal object WppMeasurementParser {
                             timestamp = Wpp.readU32(b, attribOffset + 1)
                         }
                     }
-                    Wpp.T_STORED_META_EXTEND -> if (item.value.isNotEmpty()) algorithm = item.value[0].toInt() and 0xff
+                    Wpp.T_STORED_META_EXTEND -> {
+                        extensionObjects += rawObject
+                        if (item.value.isNotEmpty()) algorithm = item.value[0].toInt() and 0xff
+                    }
+                    Wpp.T_STORED_DATA_EXTEND_POS -> {
+                        extensionObjects += rawObject
+                        if (item.value.isNotEmpty()) dataExtendPosition = item.value[0].toInt() and 0xff
+                    }
+                    Wpp.T_ALGO_PARAM -> {
+                        extensionObjects += rawObject
+                        if (item.value.size >= 6) {
+                            algoParams += WppAlgoParam(
+                                id = Wpp.readU16(item.value, 0).toShort().toInt(),
+                                value = Wpp.readU32(item.value, 2).toInt(),
+                            )
+                        }
+                    }
+                    Wpp.T_MEASURE_ATTRIBUT -> {
+                        extensionObjects += rawObject
+                        if (item.value.size >= 4) measureAttribut = Wpp.readU32(item.value, 0)
+                    }
                     Wpp.T_STORED_DATA -> {
                         if (item.value.size >= 8) {
                             val raw = Wpp.readU32(item.value, 0).toInt()
@@ -202,12 +262,12 @@ internal object WppMeasurementParser {
                         finishRecord()
                         ended = true
                         break@payloadLoop
-                    }
+                    else -> if (currentUid != null) extensionObjects += rawObject
                 }
             }
         }
         if (!ended) finishRecord()
-        return ParsedMeasurements(records, ended)
+        return ParsedMeasurements(records, ended, rawObjects)
     }
 }
 
