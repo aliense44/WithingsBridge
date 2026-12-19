@@ -148,6 +148,8 @@ internal class ScaleBleClient(
     private var connectRunnable: Runnable? = null
     private val frameDecoder = WppFrameDecoder()
     private val storedPayloads = mutableListOf<ByteArray>()
+    /** Count reported by StoredMeasureStatus; null means the scale did not provide a usable status object. */
+    private var storedExpectedCount: Int? = null
     private val replyTimeout = Runnable {
         val details = protocolContext(command = null, response = "timeout")
         diagnostics.add("BLE: timeout; $details")
@@ -960,6 +962,7 @@ internal class ScaleBleClient(
             State.WAIT_STORED_STATUS -> {
                 val status = objects.firstOrNull { it.type == Wpp.T_STORED_STATUS }?.value
                 val count = status?.takeIf { it.size >= 7 }?.let { Wpp.readU16(it, 0).toShort().toInt() }
+                storedExpectedCount = count
                 if (count != null) diagnostics.add("BLE: the scale reports $count stored measurements.")
                 storedPayloads.clear()
                 state = State.WAIT_STORED_LIST
@@ -971,7 +974,22 @@ internal class ScaleBleClient(
                     val parsed = runCatching { WppMeasurementParser.parsePayloads(storedPayloads) }
                         .getOrElse { return fail(str(R.string.ble_fail_list_unsafe)) }
                     if (!parsed.endedWithNull) return fail(str(R.string.ble_fail_list_unterminated))
-                    backgroundEvent("BG_MEASUREMENTS_READ", "records=${parsed.records.size}; terminator=valid")
+                    val expected = storedExpectedCount
+                    val actual = parsed.records.size
+                    val completeness = when {
+                        expected == null || expected < 0 -> "unknown"
+                        expected == actual -> "match"
+                        else -> "mismatch"
+                    }
+                    diagnostics.add(
+                        "BLE: stored-list completeness; expected=${expected ?: "unknown"}; actual=$actual; " +
+                            "result=$completeness; parsedObjects=${parsed.rawObjects.size}.",
+                    )
+                    backgroundEvent(
+                        "BG_STORED_LIST_COMPLETENESS",
+                        "expected=${expected ?: "unknown"}; actual=$actual; result=$completeness; objects=${parsed.rawObjects.size}",
+                    )
+                    backgroundEvent("BG_MEASUREMENTS_READ", "records=$actual; terminator=valid")
                     state = State.SAVING
                     onStatus(str(R.string.ble_status_found_records, parsed.records.size))
                     startLocalSave(parsed.records)
