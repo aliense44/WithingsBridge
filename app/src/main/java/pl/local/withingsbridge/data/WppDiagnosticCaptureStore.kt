@@ -105,7 +105,7 @@ class WppDiagnosticCaptureStore(context: Context) {
             val internalIv = stored.copyOfRange(HEADER.size, HEADER.size + IV_LENGTH)
             val internalEncrypted = stored.copyOfRange(HEADER.size + IV_LENGTH, stored.size)
             val decrypt = Cipher.getInstance(CIPHER_TRANSFORMATION)
-            decrypt.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(GCM_TAG_LENGTH_BITS, internalIv))
+            decrypt.init(Cipher.DECRYPT_MODE, getExistingKey(), GCMParameterSpec(GCM_TAG_LENGTH_BITS, internalIv))
             decrypt.updateAAD(HEADER)
             internalPlain = decrypt.doFinal(internalEncrypted)
             stored.fill(0)
@@ -165,6 +165,13 @@ class WppDiagnosticCaptureStore(context: Context) {
             }
         }
         return buffer.toByteArray()
+    }
+
+    private fun getExistingKey(): SecretKey {
+        val keyStore = KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
+        check(keyStore.containsAlias(KEY_ALIAS)) { "WPP diagnostic Keystore key is missing." }
+        return keyStore.getKey(KEY_ALIAS, null) as? SecretKey
+            ?: error("WPP diagnostic Keystore key is unavailable.")
     }
 
     private fun getOrCreateKey(): SecretKey {
