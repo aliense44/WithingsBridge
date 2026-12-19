@@ -865,7 +865,7 @@
     <string name="vm_measurement_import_done" formatted="true">Zaimportowano %1$d nowych odczytów. Importowane odczyty pozostają lokalne i nie są automatycznie eksportowane do Health Connect.</string>
     <string name="vm_measurement_import_failed" formatted="true">Import pomiarów nie powiódł się (%1$s).</string>
     <string name="set_wpp_capture_title">Rejestrowanie surowych danych WPP (opcjonalne)</string>
-    <string name="set_wpp_capture_body">Domyślnie wyłączone. Po włączeniu następna zakończona odpowiedź z listą pomiarów zostanie zapisana lokalnie w archiwum szyfrowanym AES-GCM. Może zawierać wrażliwe dane pomiarowe i nieznane pola protokołu. Nic nie jest wysyłane automatycznie. Klucz KL i sekrety uwierzytelniające nie są dołączane.</string>
+    <string name="set_wpp_capture_body">Domyślnie wyłączone. Po włączeniu następna zakończona odpowiedź z listą pomiarów zostanie zapisana lokalnie w archiwum szyfrowanym AES-GCM. Może zawierać wrażliwe dane pomiarowe, identyfikatory użytkowników wagi i nieznane pola protokołu. Nic nie jest wysyłane automatycznie. Klucz KL i sekrety uwierzytelniające nie są dołączane.</string>
     <string name="set_wpp_capture_available">Na tym urządzeniu jest dostępne zaszyfrowane przechwycenie WPP.</string>
     <string name="set_wpp_capture_empty">Brak zaszyfrowanego przechwycenia WPP. Włącz rejestrowanie i wykonaj synchronizację wagi.</string>
     <string name="set_wpp_capture_export">Eksportuj zaszyfrowane archiwum WPP</string>
