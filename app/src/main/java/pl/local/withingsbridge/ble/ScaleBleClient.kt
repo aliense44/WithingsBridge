@@ -69,6 +69,7 @@ internal class ScaleBleClient(
     private val onFinished: (Boolean, String?) -> Unit = { _, _ -> },
     private val onBackgroundEvent: ((String, String) -> Unit)? = null,
     private val onPhase: (SyncPhase, SyncFailure) -> Unit = { _, _ -> },
+    private val onWppCaptureStored: () -> Unit = {},
 ) {
     private val appContext = context.applicationContext
 
@@ -1006,6 +1007,7 @@ internal class ScaleBleClient(
                                 if (saved) "WPP diagnostic capture: encrypted stored-list archive saved locally."
                                 else "WPP diagnostic capture: archive was not saved; check storage, capture size or Keystore.",
                             )
+                            if (saved) onWppCaptureStored()
                         }
                     }
                     state = State.SAVING
