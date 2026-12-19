@@ -56,3 +56,15 @@ All integers are big-endian.
 | repeated payload | uint32 length + bytes | Original WPP payload bytes, including TLV headers and values |
 
 The payloads are captured before interpretation and remain in their original stored-list order. No TLV object IDs or measurement-value IDs are rewritten in the archive.
+
+## Decrypting an exported archive
+
+On a trusted computer with Python 3:
+
+```powershell
+py -m pip install cryptography
+py tools/decrypt_wpp_capture.py .\withings-bridge-wpp-capture.wppx
+```
+
+The script prompts for the passphrase and writes a JSON file containing the session metadata and each original payload
+as hexadecimal. Do not post the plaintext JSON publicly; it contains raw measurement and scale-user data.
