@@ -970,7 +970,9 @@ internal class ScaleBleClient(
                 val count = status?.takeIf { it.size >= 7 }?.let { Wpp.readU16(it, 0).toShort().toInt() }
                 storedExpectedCount = count
                 if (count != null) diagnostics.add("BLE: the scale reports $count stored measurements.")
-                clearStoredPayloads()
+                // Reset only the previous response bytes here. The expected count just received must survive
+                // until the stored-list response is parsed and its completeness is classified.
+                clearStoredPayloadBytes()
                 state = State.WAIT_STORED_LIST
                 send(Wpp.storedActionFrame(1))
             }
@@ -1092,9 +1094,14 @@ internal class ScaleBleClient(
     }
 
     /** Erases stored-list raw bytes as soon as the parser/capture no longer needs them. */
-    private fun clearStoredPayloads() {
+    private fun clearStoredPayloadBytes() {
         storedPayloads.forEach { it.fill(0) }
         storedPayloads.clear()
+    }
+
+    /** Clears both response bytes and expected-count metadata when a complete session is abandoned or consumed. */
+    private fun clearStoredPayloads() {
+        clearStoredPayloadBytes()
         storedExpectedCount = null
     }
 
