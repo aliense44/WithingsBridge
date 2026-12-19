@@ -158,7 +158,7 @@ class WppMeasurementParserTest {
             listOf(Wpp.T_STORED_META_EXTEND, Wpp.T_STORED_DATA_EXTEND_POS, Wpp.T_ALGO_PARAM, Wpp.T_MEASURE_ATTRIBUT, 0x7777),
             record.extensionObjects.map { it.type },
         )
-        assertEquals(7, parsed.rawObjects.size)
+        assertEquals(8, parsed.rawObjects.size)
         assertEquals(1, parsed.rawObjects.first { it.type == Wpp.T_STORED_DATA_EXTEND_POS }.payloadIndex)
         assertEquals(0, parsed.rawObjects.first { it.type == Wpp.T_STORED_DATA_EXTEND_POS }.offset)
         assertEquals(listOf(0x7777), record.extensionObjects.filter { it.type !in setOf(
