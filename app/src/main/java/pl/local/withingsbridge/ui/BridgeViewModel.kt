@@ -28,6 +28,7 @@ import pl.local.withingsbridge.ble.SyncResult
 import pl.local.withingsbridge.ble.BleScanSnapshot
 import pl.local.withingsbridge.data.BridgeDatabase
 import pl.local.withingsbridge.data.Diagnostics
+import pl.local.withingsbridge.data.WppDiagnosticCaptureStore
 import pl.local.withingsbridge.data.MeasurementEntity
 import pl.local.withingsbridge.data.MeasurementCsv
 import pl.local.withingsbridge.data.MeasurementExportFormat
@@ -82,6 +83,11 @@ class BridgeViewModel private constructor(
     internal constructor(application: Application, secretStore: LocalSecretStore) : this(application, secretStore, Unit)
 
     private val diagnostics = Diagnostics(application)
+    private val wppCaptureStore = WppDiagnosticCaptureStore(application)
+    private val _wppCaptureEnabled = MutableStateFlow(wppCaptureStore.isEnabled)
+    val wppCaptureEnabled = _wppCaptureEnabled.asStateFlow()
+    private val _wppCaptureAvailable = MutableStateFlow(wppCaptureStore.hasCapture)
+    val wppCaptureAvailable = _wppCaptureAvailable.asStateFlow()
     private val repository = MeasurementRepository(BridgeDatabase.get(application))
     private val configurationBackup = ConfigurationBackupStore(application, BridgeDatabase.get(application))
     private val healthConnect = HealthConnectBridge(application)
@@ -1131,6 +1137,27 @@ class BridgeViewModel private constructor(
             val archived = repository.archiveProfile(profile)
             _status.value = if (archived) getApplication<Application>().ls(R.string.vm_profile_archived) else getApplication<Application>().ls(R.string.vm_profile_not_found)
         }
+    }
+
+    fun setWppCaptureEnabled(enabled: Boolean) {
+        wppCaptureStore.setEnabled(enabled)
+        _wppCaptureEnabled.value = enabled
+        diagnostics.add("WPP diagnostic capture: user opt-in changed; enabled=$enabled.")
+    }
+
+    suspend fun exportWppCapture(uri: Uri): Boolean = withContext(Dispatchers.IO) {
+        val exported = wppCaptureStore.exportEncrypted(uri)
+        _wppCaptureAvailable.value = wppCaptureStore.hasCapture
+        diagnostics.add(if (exported) {
+            "WPP diagnostic capture: encrypted archive exported by explicit user action."
+        } else {
+            "WPP diagnostic capture: encrypted archive export failed or no capture exists."
+        })
+        exported
+    }
+
+    fun refreshWppCaptureAvailability() {
+        _wppCaptureAvailable.value = wppCaptureStore.hasCapture
     }
 
     suspend fun diagnosticsText(): String = withContext(Dispatchers.IO) { diagnostics.copyableText() }
