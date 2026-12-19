@@ -47,6 +47,8 @@ data class MeasurementEntity(
     val exportError: String?,
     /** Mapping generation that produced the Health Connect records; older rows need an explicit backfill. */
     @ColumnInfo(defaultValue = "1") val exportMappingVersion: Int = 1,
+    /** Diagnostic metadata carried forward from schema v9; raw WPP archives are stored separately. */
+    @ColumnInfo(defaultValue = "''") val wppDiagnostics: String = "",
 )
 
 @Entity(tableName = "wpp_profile_mappings")
