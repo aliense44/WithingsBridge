@@ -42,7 +42,7 @@ class RoomMigrationInstrumentedTest {
             legacy.close()
 
             val database = Room.databaseBuilder(context, BridgeDatabase::class.java, databaseName)
-                .addMigrations(BridgeDatabase.MIGRATION_1_2, BridgeDatabase.MIGRATION_2_3, BridgeDatabase.MIGRATION_3_4, BridgeDatabase.MIGRATION_4_5, BridgeDatabase.MIGRATION_5_6, BridgeDatabase.MIGRATION_6_7, BridgeDatabase.MIGRATION_7_8)
+                .addMigrations(BridgeDatabase.MIGRATION_1_2, BridgeDatabase.MIGRATION_2_3, BridgeDatabase.MIGRATION_3_4, BridgeDatabase.MIGRATION_4_5, BridgeDatabase.MIGRATION_5_6, BridgeDatabase.MIGRATION_6_7, BridgeDatabase.MIGRATION_7_8, BridgeDatabase.MIGRATION_8_9)
                 .build()
             try {
                 val migrated = database.measurements().findById("synthetic-migration-row")
@@ -80,7 +80,7 @@ class RoomMigrationInstrumentedTest {
                 close()
             }
             val database = Room.databaseBuilder(context, BridgeDatabase::class.java, databaseName)
-                .addMigrations(BridgeDatabase.MIGRATION_4_5, BridgeDatabase.MIGRATION_5_6, BridgeDatabase.MIGRATION_6_7, BridgeDatabase.MIGRATION_7_8)
+                .addMigrations(BridgeDatabase.MIGRATION_4_5, BridgeDatabase.MIGRATION_5_6, BridgeDatabase.MIGRATION_6_7, BridgeDatabase.MIGRATION_7_8, BridgeDatabase.MIGRATION_8_9)
                 .build()
             try {
                 val measurement = database.measurements().findById("v4-measurement")
@@ -183,7 +183,7 @@ class RoomMigrationInstrumentedTest {
             }
 
             val database = Room.databaseBuilder(context, BridgeDatabase::class.java, databaseName)
-                .addMigrations(BridgeDatabase.MIGRATION_6_7, BridgeDatabase.MIGRATION_7_8)
+                .addMigrations(BridgeDatabase.MIGRATION_6_7, BridgeDatabase.MIGRATION_7_8, BridgeDatabase.MIGRATION_8_9)
                 .build()
             try {
                 val measurement = database.measurements().findById("v4-measurement")
@@ -235,7 +235,7 @@ class RoomMigrationInstrumentedTest {
                 helper.close()
             }
             val database = Room.databaseBuilder(context, BridgeDatabase::class.java, databaseName)
-                .addMigrations(BridgeDatabase.MIGRATION_7_8)
+                .addMigrations(BridgeDatabase.MIGRATION_7_8, BridgeDatabase.MIGRATION_8_9)
                 .build()
             try {
                 val profile = database.localProfiles().find("User 1")
