@@ -76,6 +76,8 @@ The parser also exposes these observed extension objects on the measurement reco
 | 2489 | `AlgoParam` | signed 16-bit ID and signed 32-bit value | retained in wire order; IDs/values are not interpreted |
 | 2530 | `MeasureAttribut` | unsigned 32-bit value | retained as `measureAttribut`; bit-level meaning is not inferred |
 
+This is currently an in-memory parser result only. `MeasurementRepository` and the Room entity do not yet persist these extension fields or the complete `rawObjects` collection, and the BLE client currently records only the object count in its normal diagnostic log. Durable encrypted capture/export is a separate implementation step and is not included in this change set.
+
 The object IDs and field widths above come from the generated object classes in the decompiled Withings application.
 Their association with the currently open measurement group follows the stored-list object order parsed by Bridge; the
 exact semantic scope of every extension still needs confirmation against a captured WBS13 session and the original
