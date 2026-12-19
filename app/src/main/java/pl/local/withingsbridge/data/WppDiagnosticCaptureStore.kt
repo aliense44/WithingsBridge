@@ -20,8 +20,9 @@ import javax.crypto.SecretKeyFactory
 /**
  * Opt-in, local-only capture of the WPP stored-measurement response.
  *
- * The archive contains raw stored-list TLV payloads and non-identifying session counts only. It never receives a
- * Bluetooth address, KL, challenge, authentication response, account key, or any other credential.
+ * The archive contains raw stored-list TLV payloads, which can include sensitive measurements and scale user IDs, plus
+ * session counts. It never receives a Bluetooth address, KL, challenge, authentication response, account key, or any
+ * other credential.
  */
 class WppDiagnosticCaptureStore(context: Context) {
     private val appContext = context.applicationContext
@@ -32,7 +33,7 @@ class WppDiagnosticCaptureStore(context: Context) {
         get() = preferences.getBoolean(KEY_ENABLED, false)
 
     val hasCapture: Boolean
-        get() = archive.baseFile.exists() && archive.baseFile.length() > HEADER_SIZE
+        get() = runCatching { archive.openRead().use { it.available() > HEADER_SIZE } }.getOrDefault(false)
 
     fun setEnabled(enabled: Boolean) {
         preferences.edit().putBoolean(KEY_ENABLED, enabled).apply()
@@ -69,6 +70,7 @@ class WppDiagnosticCaptureStore(context: Context) {
             val iv = cipher.iv
             require(iv.size == IV_LENGTH) { "Unexpected AES-GCM IV length." }
 
+            archive.baseFile.parentFile?.mkdirs()
             output = archive.startWrite()
             output.write(HEADER)
             output.write(iv)
@@ -99,7 +101,7 @@ class WppDiagnosticCaptureStore(context: Context) {
         var externalCiphertext: ByteArray? = null
         var passwordKey: ByteArray? = null
         try {
-            val stored = archive.baseFile.readBytes()
+            val stored = archive.openRead().use { it.readBytes() }
             require(stored.size > HEADER_SIZE && stored.size <= MAX_CAPTURE_BYTES + METADATA_ALLOWANCE + HEADER_SIZE)
             require(stored.copyOfRange(0, HEADER.size).contentEquals(HEADER))
             val internalIv = stored.copyOfRange(HEADER.size, HEADER.size + IV_LENGTH)
