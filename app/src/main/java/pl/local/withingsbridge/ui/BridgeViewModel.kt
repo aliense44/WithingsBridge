@@ -28,6 +28,8 @@ import pl.local.withingsbridge.ble.SyncResult
 import pl.local.withingsbridge.ble.BleScanSnapshot
 import pl.local.withingsbridge.data.BridgeDatabase
 import pl.local.withingsbridge.data.Diagnostics
+import pl.local.withingsbridge.data.WppCaptureExportResult
+import pl.local.withingsbridge.data.WppDiagnosticCaptureStore
 import pl.local.withingsbridge.data.MeasurementEntity
 import pl.local.withingsbridge.data.MeasurementCsv
 import pl.local.withingsbridge.data.MeasurementExportFormat
@@ -82,6 +84,12 @@ class BridgeViewModel private constructor(
     internal constructor(application: Application, secretStore: LocalSecretStore) : this(application, secretStore, Unit)
 
     private val diagnostics = Diagnostics(application)
+    private val wppCaptureStore = WppDiagnosticCaptureStore(application)
+    private val _wppCaptureEnabled = MutableStateFlow(wppCaptureStore.isEnabled)
+    val wppCaptureEnabled = _wppCaptureEnabled.asStateFlow()
+    // Archive metadata is read asynchronously; never touch AtomicFile on the main thread.
+    private val _wppCaptureAvailable = MutableStateFlow(false)
+    val wppCaptureAvailable = _wppCaptureAvailable.asStateFlow()
     private val repository = MeasurementRepository(BridgeDatabase.get(application))
     private val healthConnect = HealthConnectBridge(application)
     private val healthActivity = HealthActivityBridge(application)
@@ -186,6 +194,7 @@ class BridgeViewModel private constructor(
         onStatus = { _status.value = it },
         onScanDiagnostics = { _bleScanDiagnostics.value = it },
         onPhase = { phase, failure -> SyncCoordinator.publish(token, phase, failure) },
+        onWppCaptureStored = { refreshWppCaptureAvailability() },
         onFinished = { _, _ ->
             SyncCoordinator.release(token)
             if (manualToken == token) {
@@ -208,6 +217,7 @@ class BridgeViewModel private constructor(
     )
 
     init {
+        refreshWppCaptureAvailability()
         viewModelScope.launch {
             autoBleStateStore.lastSyncChanges().collect { millis ->
                 // The worker writes the same definition to SharedPreferences; mirror it into the UI state immediately.
@@ -1044,6 +1054,29 @@ class BridgeViewModel private constructor(
         viewModelScope.launch {
             val archived = repository.archiveProfile(profile)
             _status.value = if (archived) getApplication<Application>().ls(R.string.vm_profile_archived) else getApplication<Application>().ls(R.string.vm_profile_not_found)
+        }
+    }
+
+    fun setWppCaptureEnabled(enabled: Boolean) {
+        wppCaptureStore.setEnabled(enabled)
+        _wppCaptureEnabled.value = enabled
+        diagnostics.add("WPP diagnostic capture: user opt-in changed; enabled=$enabled.")
+    }
+
+    suspend fun exportWppCapture(uri: Uri, password: CharArray): WppCaptureExportResult = try {
+        withContext(Dispatchers.IO) {
+            val result = wppCaptureStore.exportEncrypted(uri, password)
+            _wppCaptureAvailable.value = runCatching { wppCaptureStore.hasCapture }.getOrDefault(false)
+            diagnostics.add("WPP diagnostic capture: explicit export completed; result=${result.name}.")
+            result
+        }
+    } finally {
+        password.fill('\u0000')
+    }
+
+    fun refreshWppCaptureAvailability() {
+        viewModelScope.launch(Dispatchers.IO) {
+            _wppCaptureAvailable.value = runCatching { wppCaptureStore.hasCapture }.getOrDefault(false)
         }
     }
 

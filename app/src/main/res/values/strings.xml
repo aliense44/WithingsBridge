@@ -843,4 +843,20 @@
     <string name="set_data_export_create">Create file</string>
     <string name="vm_measurement_export_done" formatted="true">Saved %1$d measurement groups as %2$s.</string>
     <string name="vm_measurement_export_failed" formatted="true">Measurement export failed (%1$s).</string>
+    <string name="set_wpp_capture_title">Capture raw WPP measurements (optional)</string>
+    <string name="set_wpp_capture_body">Off by default. When enabled, the next complete authenticated stored-list response is saved locally as an encrypted archive. It may contain sensitive measurement data, scale user IDs and unknown protocol fields. KL, authentication secrets and Bluetooth addresses are not captured. Nothing is uploaded automatically. Turning capture off stops future captures but keeps an existing archive available for export.</string>
+    <string name="set_wpp_capture_available">An encrypted WPP capture is available on this device.</string>
+    <string name="set_wpp_capture_empty">No encrypted WPP capture is available yet. Enable capture and complete a scale sync.</string>
+    <string name="set_wpp_capture_export">Export encrypted WPP archive</string>
+    <string name="set_wpp_capture_exported">Encrypted WPP archive exported.</string>
+    <string name="set_wpp_capture_export_failed">Could not export the encrypted WPP archive.</string>
+    <string name="set_wpp_capture_no_capture">No WPP capture is available to export.</string>
+    <string name="set_wpp_capture_password_too_short">The export passphrase must contain at least 12 characters.</string>
+    <string name="set_wpp_capture_key_missing">The local archive key is missing. The existing capture was preserved but cannot be decrypted on this device.</string>
+    <string name="set_wpp_capture_key_unavailable">The local archive key is unavailable or invalidated. The existing capture was preserved.</string>
+    <string name="set_wpp_capture_archive_corrupt">The local WPP archive is damaged or failed authentication. No export was created.</string>
+    <string name="set_wpp_capture_password_title">Protect the exported archive</string>
+    <string name="set_wpp_capture_password_body">Choose a passphrase of at least 12 characters. The exported .wppx file is encrypted separately so it can be decrypted outside this device. The passphrase is not saved; keep it separately and share it only with the intended recipient.</string>
+    <string name="set_wpp_capture_password_label">Export passphrase</string>
+    <string name="set_wpp_capture_password_continue">Choose file</string>
 </resources>

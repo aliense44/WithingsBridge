@@ -71,6 +71,7 @@ internal class ScaleBleClient(
     private val onFinished: (Boolean, String?) -> Unit = { _, _ -> },
     private val onBackgroundEvent: ((String, String) -> Unit)? = null,
     private val onPhase: (SyncPhase, SyncFailure) -> Unit = { _, _ -> },
+    private val onWppCaptureStored: () -> Unit = {},
 ) {
     private val appContext = context.applicationContext
 
@@ -1068,8 +1069,10 @@ internal class ScaleBleClient(
                         objectCount = objectCount,
                     )
                 ) {
-                    WppCaptureStoreResult.SAVED ->
+                    WppCaptureStoreResult.SAVED -> {
                         diagnostics.add("WPP diagnostic capture: complete stored-list saved to the encrypted local archive.")
+                        onWppCaptureStored()
+                    }
                     WppCaptureStoreResult.DISABLED -> Unit
                     else ->
                         diagnostics.add("WPP diagnostic capture: completed stored-list was not saved; status=${result.name}.")
