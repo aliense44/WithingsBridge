@@ -195,6 +195,7 @@ class BridgeViewModel private constructor(
         onStatus = { _status.value = it },
         onScanDiagnostics = { _bleScanDiagnostics.value = it },
         onPhase = { phase, failure -> SyncCoordinator.publish(token, phase, failure) },
+        onWppCaptureStored = { _wppCaptureAvailable.value = wppCaptureStore.hasCapture },
         onFinished = { _, _ ->
             SyncCoordinator.release(token)
             if (manualToken == token) {
