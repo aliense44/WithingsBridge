@@ -243,7 +243,13 @@ internal fun shortReferenceStatus(indicator: ReferenceIndicator): String = when 
     )
     EvidenceClass.MANUFACTURER_OBSERVED -> stringResource(
         R.string.indicator_wbs13_observed_status,
-        stringResource((indicator.category ?: ReferenceCategory.NORMAL).zoneRes()),
+        stringResource(
+            when (indicator.category ?: ReferenceCategory.NORMAL) {
+                ReferenceCategory.LOW, ReferenceCategory.BELOW -> R.string.indicator_wbs13_category_low
+                ReferenceCategory.NORMAL -> R.string.indicator_wbs13_category_normal
+                ReferenceCategory.ABOVE, ReferenceCategory.HIGH -> R.string.indicator_wbs13_category_high
+            },
+        ),
     )
     EvidenceClass.RESEARCH -> {
         val zone = MetricEvidenceLogic.researchBmiZone(indicator.value, indicator.researchMarkers)
