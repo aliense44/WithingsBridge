@@ -865,4 +865,7 @@
     <string name="metric_info_wbs13_thresholds" formatted="true">Observed normal interval: %1$s-%2$s%%.</string>
     <string name="metric_info_wbs13_profile_scope" formatted="true">Calibration profile: %1$s.</string>
     <string name="metric_source_withings_observed_name">Withings Body Smart app — single-profile observed reference</string>
+    <string name="indicator_wbs13_category_low">below the normal range</string>
+    <string name="indicator_wbs13_category_normal">within the normal range</string>
+    <string name="indicator_wbs13_category_high">above the normal range</string>
 </resources>
