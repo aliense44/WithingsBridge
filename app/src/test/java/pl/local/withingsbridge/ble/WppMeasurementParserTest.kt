@@ -136,12 +136,12 @@ class WppMeasurementParserTest {
         assertEquals(2, record.values.size)
 
         assertEquals(
-            0,
-            parsed.rawObjects.single { it.type == Wpp.T_STORED_DATA }.measurementIndex,
+            listOf(0, 1),
+            parsed.rawObjects.filter { it.type == Wpp.T_STORED_DATA }.map { it.measurementIndex },
         )
         assertEquals(
-            0,
-            parsed.rawObjects.single { it.type == Wpp.T_ALGORITHM_VERSION }.measurementIndex,
+            listOf(0, 1),
+            parsed.rawObjects.filter { it.type == Wpp.T_ALGORITHM_VERSION }.map { it.measurementIndex },
         )
 
         val first = record.values[0]

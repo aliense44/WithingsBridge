@@ -9,10 +9,10 @@ class ReleaseVersionTest {
         listOf(File("build.gradle.kts"), File("app/build.gradle.kts")).first { it.isFile }
 
     @Test
-    fun releaseVersionIsTwoThreeFourWithExpectedVersionCode() {
+    fun releaseVersionIsTwoThreeFiveWithExpectedVersionCode() {
         val text = gradleFile().readText()
 
-        assertTrue("versionName must be 2.3.4", Regex("versionName\\s*=\\s*\"2\\.3\\.4\"").containsMatchIn(text))
-        assertTrue("versionCode must be 18", Regex("versionCode\\s*=\\s*18\\b").containsMatchIn(text))
+        assertTrue("versionName must be 2.3.5", Regex("versionName\\s*=\\s*\"2\\.3\\.5\"").containsMatchIn(text))
+        assertTrue("versionCode must be 19", Regex("versionCode\\s*=\\s*19\\b").containsMatchIn(text))
     }
 }
