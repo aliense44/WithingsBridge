@@ -1,5 +1,6 @@
 package pl.local.withingsbridge.ui
 
+import pl.local.withingsbridge.data.BiologicalSex
 import pl.local.withingsbridge.data.LocalProfile
 import pl.local.withingsbridge.data.ProfileAge
 import pl.local.withingsbridge.data.ProfileDemographics

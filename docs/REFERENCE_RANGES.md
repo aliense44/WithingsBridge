@@ -82,3 +82,23 @@ Activity never changes BMI, Gallagher body-fat/fat-mass markers, FMI/FFMI or VFI
 - Withings metric comparison: [Withings support](https://support.withings.com/hc/en-us/articles/48036464765585-Scales-Comparing-Metrics-and-Features).
 
 These sources are recorded so future work does not silently turn a research model into a clinical norm. They are not used to colour every row.
+
+
+## Screenshot-observed WBS13 composition calibration
+
+A narrowly scoped calibration has been added for the exact profile cell visible in the supplied Withings Body Smart screenshots: male, age 25–40 at the measurement date, height 175 cm. It is not presented as a published or universal Withings algorithm and is not extrapolated to other profiles.
+
+The screenshots show the following percentage intervals:
+
+| Metric | Normal interval |
+|---|---:|
+| Muscle mass | 59.0–75.7% |
+| Lean mass | 62.0–79.5% |
+| Body water | 44.0–55.4% |
+| Bone mass | 3.0–3.9% |
+
+WPP provides these component masses in kg. For the reference status only, the app calculates component mass / body weight from the same weigh-in × 100. Original stored values are not modified. Missing or invalid same-weigh-in body weight makes the reference unavailable.
+
+Body-fat screenshots show a low boundary of 12% and a very-high boundary of 32%, but do not expose the normal/high transition. The app therefore does not invent a complete manufacturer classification from those partial observations; the existing Gallagher comparison remains explicitly labelled as research context.
+
+The calibration is evidence from one user-visible app profile, not a medical reference interval. It must be expanded only when additional Withings screenshots or primary documentation establish the corresponding demographic and height-dependent thresholds.
