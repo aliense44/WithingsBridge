@@ -241,6 +241,10 @@ internal fun shortReferenceStatus(indicator: ReferenceIndicator): String = when 
     EvidenceClass.MANUFACTURER -> stringResource(
         if (indicator.category == ReferenceCategory.HIGH) R.string.indicator_vfi_status_high else R.string.indicator_vfi_status_normal,
     )
+    EvidenceClass.MANUFACTURER_OBSERVED -> stringResource(
+        R.string.indicator_wbs13_observed_status,
+        stringResource((indicator.category ?: ReferenceCategory.NORMAL).zoneRes()),
+    )
     EvidenceClass.RESEARCH -> {
         val zone = MetricEvidenceLogic.researchBmiZone(indicator.value, indicator.researchMarkers)
         if (zone == null) {
@@ -285,6 +289,13 @@ private fun ReferenceEvidenceBar(indicator: ReferenceIndicator) {
             EvidenceClass.MANUFACTURER -> {
                 val normalHigh = indicator.normalHigh ?: return@Canvas
                 segment(left, x(normalHigh), ReferenceCategory.NORMAL.color())
+                segment(x(normalHigh), right, ReferenceCategory.HIGH.color())
+            }
+            EvidenceClass.MANUFACTURER_OBSERVED -> {
+                val normalLow = indicator.normalLow ?: return@Canvas
+                val normalHigh = indicator.normalHigh ?: return@Canvas
+                segment(left, x(normalLow), ReferenceCategory.LOW.color())
+                segment(x(normalLow), x(normalHigh), ReferenceCategory.NORMAL.color())
                 segment(x(normalHigh), right, ReferenceCategory.HIGH.color())
             }
             EvidenceClass.RESEARCH -> {
@@ -336,6 +347,12 @@ internal fun IndicatorLegend(indicators: List<DualMetricIndicators>) {
             LegendLine(
                 colors = listOf(ReferenceCategory.NORMAL.color(), ReferenceCategory.HIGH.color()),
                 text = stringResource(R.string.indicator_legend_vfi),
+            )
+        }
+        if (references.any { it.evidenceClass == EvidenceClass.MANUFACTURER_OBSERVED }) {
+            LegendLine(
+                colors = listOf(ReferenceCategory.LOW.color(), ReferenceCategory.NORMAL.color(), ReferenceCategory.HIGH.color()),
+                text = stringResource(R.string.indicator_legend_wbs13_observed),
             )
         }
         if (references.any { it.evidenceClass == EvidenceClass.RESEARCH }) {

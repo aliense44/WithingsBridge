@@ -6,7 +6,7 @@ import pl.local.withingsbridge.data.ProfileDemographics
 import kotlin.math.abs
 
 /** The evidence class is shown with every reference indicator so a device scale is never presented as a clinical norm. */
-internal enum class EvidenceClass { CLINICAL, CLINICAL_DERIVED, MANUFACTURER, RESEARCH }
+internal enum class EvidenceClass { CLINICAL, CLINICAL_DERIVED, MANUFACTURER, MANUFACTURER_OBSERVED, RESEARCH }
 
 /** Four visual bands shared by BMI, BMI-derived weight and the Gallagher BMI equivalents. */
 internal enum class ResearchBmiZone { BELOW_18_5, FROM_18_5_TO_24_9, FROM_25_TO_29_9, AT_LEAST_30 }
@@ -32,6 +32,8 @@ internal data class ReferenceIndicator(
     val evidenceClass: EvidenceClass,
     /** Research BMI-equivalent marker values; these are not manufacturer or clinical categories. */
     val researchMarkers: List<Double> = emptyList(),
+    /** Profile identity for a narrowly scoped, screenshot-observed WBS13 calibration. */
+    val observedProfileDescription: String? = null,
 )
 
 internal data class PredictiveIndicator(val predictedReeKcal: Double)
@@ -146,6 +148,9 @@ internal object MetricEvidenceLogic {
                 evidenceClass = EvidenceClass.MANUFACTURER,
             ) to null
         }
+        if (row.metric in setOf(DetailMetric.LEAN, DetailMetric.MUSCLE, DetailMetric.WATER, DetailMetric.BONE)) {
+            return observedCompositionReference(row, profile, measuredAtMillis, heightCm, selectedWeightKg)
+        }
         if (row.metric != DetailMetric.BMI && row.metric != DetailMetric.WEIGHT) {
             return null to ReferenceUnavailable.NO_REFERENCE
         }
@@ -185,6 +190,59 @@ internal object MetricEvidenceLogic {
             highStart = highStart,
             category = ReferenceRanges.bmiCategory(row.value / (heightMeters * heightMeters)),
             evidenceClass = EvidenceClass.CLINICAL_DERIVED,
+        ) to null
+    }
+
+    /**
+     * Narrow calibration transcribed from the user's WBS13 app screenshots. It is enabled only
+     * for the observed demographic cell (male, age 25–40, 175 cm), never extrapolated.
+     * WPP stores components in kg; the Withings screen expresses them as a percentage of the
+     * same weigh-in's body weight.
+     */
+    private fun observedCompositionReference(
+        row: DetailRow,
+        profile: LocalProfile?,
+        measuredAtMillis: Long,
+        heightCm: Int?,
+        selectedWeightKg: Double?,
+    ): Pair<ReferenceIndicator?, ReferenceUnavailable?> {
+        if (profile == null) return null to ReferenceUnavailable.NO_PROFILE
+        val demographics = ProfileDemographics.from(profile)
+        if (demographics.dateOfBirth == null) return null to ReferenceUnavailable.NO_DATE_OF_BIRTH
+        if (demographics.biologicalSex == null) return null to ReferenceUnavailable.NO_SEX
+        val age = ProfileAge.completedYearsAt(demographics.dateOfBirth, measuredAtMillis)
+            ?: return null to ReferenceUnavailable.INVALID_VALUE
+        if (demographics.biologicalSex != BiologicalSex.MALE || age !in 25..40 || heightCm != 175) {
+            return null to ReferenceUnavailable.NO_REFERENCE
+        }
+        val weight = selectedWeightKg?.takeIf { it.isFinite() && it > 0.0 }
+            ?: return null to ReferenceUnavailable.NO_WEIGHT
+        val (normalLow, normalHigh) = when (row.metric) {
+            DetailMetric.MUSCLE -> 59.0 to 75.7
+            DetailMetric.LEAN -> 62.0 to 79.5
+            DetailMetric.WATER -> 44.0 to 55.4
+            DetailMetric.BONE -> 3.0 to 3.9
+            else -> return null to ReferenceUnavailable.NO_REFERENCE
+        }
+        val percent = row.value / weight * 100.0
+        if (!percent.isFinite() || percent < 0.0 || percent > 100.0) {
+            return null to ReferenceUnavailable.INVALID_VALUE
+        }
+        val category = when {
+            percent < normalLow -> ReferenceCategory.LOW
+            percent <= normalHigh -> ReferenceCategory.NORMAL
+            else -> ReferenceCategory.HIGH
+        }
+        return ReferenceIndicator(
+            metric = row.metric,
+            value = percent,
+            scaleLow = 0.0,
+            scaleHigh = 100.0,
+            normalLow = normalLow,
+            normalHigh = normalHigh,
+            category = category,
+            evidenceClass = EvidenceClass.MANUFACTURER_OBSERVED,
+            observedProfileDescription = "male, age 25–40, height 175 cm",
         ) to null
     }
 
