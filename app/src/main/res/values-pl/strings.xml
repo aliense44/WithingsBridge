@@ -865,4 +865,7 @@
     <string name="metric_info_wbs13_thresholds" formatted="true">Zaobserwowany zakres normalny: %1$s-%2$s%%.</string>
     <string name="metric_info_wbs13_profile_scope" formatted="true">Profil kalibracyjny: %1$s.</string>
     <string name="metric_source_withings_observed_name">Withings Body Smart — zakres zaobserwowany dla jednego profilu</string>
+    <string name="indicator_wbs13_category_low">poniżej zakresu normalnego</string>
+    <string name="indicator_wbs13_category_normal">w zakresie normalnym</string>
+    <string name="indicator_wbs13_category_high">powyżej zakresu normalnego</string>
 </resources>
