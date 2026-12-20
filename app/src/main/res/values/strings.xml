@@ -861,8 +861,8 @@
     <string name="set_wpp_capture_password_continue">Choose file</string>
     <string name="indicator_wbs13_observed_status" formatted="true">Observed WBS13 range: %1$s</string>
     <string name="indicator_legend_wbs13_observed">Profile-specific WBS13 reference observed in the Withings app: low, normal and high. Available only for the matching captured profile.</string>
-    <string name="indicator_wbs13_observed_note">This comparison uses percentages calculated from the scale's component mass and body weight from the same weigh-in. The thresholds were transcribed from one Withings Body Smart app profile (male, age 25–40, 175 cm); they are not a published universal WBS13 algorithm and are not extrapolated to other profiles.</string>
-    <string name="metric_info_wbs13_thresholds" formatted="true">Observed normal interval: %1$s–%2$s%%.</string>
+    <string name="indicator_wbs13_observed_note">This comparison uses percentages calculated from component mass and body weight from the same weigh-in. Thresholds were transcribed from one Withings Body Smart app profile (male, age 25-40, 175 cm). They are not a published universal WBS13 algorithm and are not extrapolated to other profiles.</string>
+    <string name="metric_info_wbs13_thresholds" formatted="true">Observed normal interval: %1$s-%2$s%%.</string>
     <string name="metric_info_wbs13_profile_scope" formatted="true">Calibration profile: %1$s.</string>
     <string name="metric_source_withings_observed_name">Withings Body Smart app — single-profile observed reference</string>
 </resources>

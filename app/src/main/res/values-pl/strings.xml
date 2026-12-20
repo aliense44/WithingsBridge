@@ -861,8 +861,8 @@
     <string name="set_wpp_capture_password_continue">Wybierz plik</string>
     <string name="indicator_wbs13_observed_status" formatted="true">Zaobserwowany zakres WBS13: %1$s</string>
     <string name="indicator_legend_wbs13_observed">Zakres referencyjny WBS13 odczytany z aplikacji Withings dla jednego profilu: niski, normalny i wysoki. Dostępny tylko dla zgodnego profilu.</string>
-    <string name="indicator_wbs13_observed_note">Porównanie wykorzystuje procent obliczony z masy składnika i masy ciała z tego samego ważenia. Progi przepisano z jednego profilu aplikacji Withings Body Smart (mężczyzna, wiek 25–40 lat, 175 cm). Nie jest to opublikowany, uniwersalny algorytm WBS13; nie przenosimy tych progów na inne profile.</string>
-    <string name="metric_info_wbs13_thresholds" formatted="true">Zaobserwowany zakres normalny: %1$s–%2$s%%.</string>
+    <string name="indicator_wbs13_observed_note">Porownanie wykorzystuje procent obliczony z masy skladnika i masy ciala z tego samego wazenia. Progi przepisano z jednego profilu aplikacji Withings Body Smart (mezczyzna, wiek 25-40 lat, 175 cm). Nie jest to opublikowany, uniwersalny algorytm WBS13 i nie przenosimy tych progow na inne profile.</string>
+    <string name="metric_info_wbs13_thresholds" formatted="true">Zaobserwowany zakres normalny: %1$s-%2$s%%.</string>
     <string name="metric_info_wbs13_profile_scope" formatted="true">Profil kalibracyjny: %1$s.</string>
     <string name="metric_source_withings_observed_name">Withings Body Smart — zakres zaobserwowany dla jednego profilu</string>
 </resources>
