@@ -326,14 +326,15 @@ internal class ConfigurationBackupStore(
         }
         val profileByName = profiles.associateBy { it.name.lowercase() }
 
-        val wppMappings = root.getJSONArray("wpp_mappings").toObjects().map { row ->
+        val wppMappings = root.getJSONArray("wpp_mappings").toObjects().mapNotNull { row ->
             val sourceId = row.requiredLong("source_user_id")
             require(sourceId > 0L) { "Invalid WPP source user ID in backup." }
             val profile = row.requiredString("local_profile").trim()
             require(profile.isNotEmpty()) { "Invalid WPP profile mapping in backup." }
             val target = profileByName[profile.lowercase()]
                 ?: error("A WPP mapping refers to a missing profile.")
-            require(!target.archived) { "A WPP mapping refers to an archived profile." }
+            // Legacy 2.3.3 restore skipped mappings for archived profiles. Keep that compatibility.
+            if (target.archived) return@mapNotNull null
             val createdAt = row.requiredLong("created_at_millis")
             require(createdAt > 0L) { "Invalid WPP mapping timestamp in backup." }
             WppProfileMapping(sourceId, target.name, createdAt)
@@ -367,13 +368,14 @@ internal class ConfigurationBackupStore(
             "Backup contains duplicate height-history entries."
         }
 
-        val activityMappings = root.getJSONArray("activity_mappings").toObjects().map { row ->
+        val activityMappings = root.getJSONArray("activity_mappings").toObjects().mapNotNull { row ->
             val source = row.requiredString("source_key").trim()
             require(source.isNotEmpty() && source.length <= 512) { "Invalid activity source key in backup." }
             val profile = row.requiredString("profile_name").trim()
             val target = profileByName[profile.lowercase()]
                 ?: error("An activity mapping refers to a missing profile.")
-            require(!target.archived) { "An activity mapping refers to an archived profile." }
+            // Legacy 2.3.3 import skipped mappings for archived profiles instead of failing the whole restore.
+            if (target.archived) return@mapNotNull null
             val type = runCatching { ActivityRecordType.valueOf(row.requiredString("record_type")) }
                 .getOrElse { error("Invalid activity record type in backup.") }
             ActivitySourceMapping(source, type, target.name)
