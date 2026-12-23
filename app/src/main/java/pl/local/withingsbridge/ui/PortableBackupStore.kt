@@ -10,7 +10,6 @@ import org.json.JSONObject
 import pl.local.withingsbridge.data.BridgeDatabase
 import pl.local.withingsbridge.data.DeletedMeasurement
 import pl.local.withingsbridge.data.MeasurementEntity
-import pl.local.withingsbridge.data.LocalProfile
 import pl.local.withingsbridge.security.EncryptedBackupCodec
 import pl.local.withingsbridge.security.LocalSecretStore
 import java.nio.charset.StandardCharsets
