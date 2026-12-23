@@ -209,7 +209,7 @@ internal class PortableBackupStore(
                                 val safeRows = snapshot.records.filterNot { it.id in suppressed }
                                 val reconciledRows = ensureMeasurementProfileReferences(safeRows)
                                 val insertedRows = dao.insertAllIgnore(reconciledRows)
-                                if (incomingTombstones.isNotEmpty()) dao.deleteByIds(incomingTombstones.toList())
+                                if (suppressed.isNotEmpty()) dao.deleteByIds(suppressed.toList())
                                 addedMeasurements = insertedRows.count { it != -1L }
                             }
                         }
