@@ -220,8 +220,8 @@ internal class ConfigurationBackupStore(
         mappingsDao.upsertAll(importedWppMappings)
         profilesDao.insertHeightChanges(importedHeightChanges + preservedHeightChanges)
 
-        val activeTargetProfiles = (if (mode == ConfigurationImportMode.MERGE) existingProfiles else emptyList()) +
-            importedProfiles + preservedProfiles
+        // In MERGE, imported profiles replace case-insensitive name collisions in Room; use the same winner here.
+        val activeTargetProfiles = targetProfileByName.values.toList() + preservedProfiles
         val activeTargetProfileNames = activeTargetProfiles.filterNot(LocalProfile::archived)
             .mapTo(mutableSetOf()) { it.name.lowercase() }
         val activityMappingsAfterCommit = if (mode == ConfigurationImportMode.MERGE) {
