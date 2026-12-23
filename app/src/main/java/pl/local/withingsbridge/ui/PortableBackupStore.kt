@@ -328,7 +328,7 @@ internal class PortableBackupStore(
             attribution = row.nullableInt("attribution"),
             guest = row.requiredBoolean("guest"),
             manualProfile = row.nullableString("manual_profile")?.trim()?.also {
-                require(it.isNotEmpty() && it.length <= 80) { "Invalid profile assignment in measurement backup." }
+                require(it.isNotEmpty()) { "Invalid profile assignment in measurement backup." }
             },
             exportApproved = row.requiredBoolean("export_approved"),
             weightKg = number("weight_kg"),
