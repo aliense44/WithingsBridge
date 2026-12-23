@@ -191,18 +191,17 @@ internal class PortableBackupStore(
                             dao.clearDeleted()
                             val suppressed = snapshot.deleted.map { it.id }.toSet()
                             val safeRows = snapshot.records.filterNot { it.id in suppressed }
-                            dao.replaceAll(safeRows)
+                            addedMeasurements = dao.replaceAll(safeRows).size
                             dao.insertDeleted(snapshot.deleted)
-                            addedMeasurements = safeRows.size
                         } else {
                             val existingTombstones = dao.deletedIds().toHashSet()
                             val incomingTombstones = snapshot.deleted.map { it.id }.toSet()
                             dao.insertDeleted(snapshot.deleted)
                             val suppressed = existingTombstones + incomingTombstones
                             val safeRows = snapshot.records.filterNot { it.id in suppressed }
-                            dao.insertAllIgnore(safeRows)
+                            val insertedRows = dao.insertAllIgnore(safeRows)
                             if (incomingTombstones.isNotEmpty()) dao.deleteByIds(incomingTombstones.toList())
-                            addedMeasurements = safeRows.size
+                            addedMeasurements = insertedRows.count { it != -1L }
                         }
                     }
                 }

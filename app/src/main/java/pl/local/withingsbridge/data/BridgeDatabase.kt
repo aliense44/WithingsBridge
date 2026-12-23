@@ -20,10 +20,10 @@ interface MeasurementsDao {
     suspend fun getAll(): List<MeasurementEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun replaceAll(rows: List<MeasurementEntity>)
+    suspend fun replaceAll(rows: List<MeasurementEntity>): List<Long>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertAllIgnore(rows: List<MeasurementEntity>)
+    suspend fun insertAllIgnore(rows: List<MeasurementEntity>): List<Long>
 
     @Query("SELECT * FROM measurements ORDER BY measuredAtMillis DESC LIMIT 1")
     fun observeLatest(): Flow<MeasurementEntity?>
