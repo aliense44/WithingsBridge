@@ -259,26 +259,16 @@ internal class PortableBackupStore(
         rows: List<MeasurementEntity>,
     ): List<MeasurementEntity> {
         val profilesDao = database.localProfiles()
-        val knownProfiles = profilesDao.getAll().associateBy { it.name.lowercase() }.toMutableMap()
-        val profilesToCreate = linkedMapOf<String, LocalProfile>()
-        val reconciled = rows.map { row ->
-            val rawName = row.manualProfile ?: return@map row
-            val name = rawName.trim()
-            require(name.isNotEmpty() && name.length <= 80) { "Invalid profile assignment in measurement backup." }
-            val key = name.lowercase()
-            val profile = knownProfiles[key] ?: profilesToCreate[key] ?: LocalProfile(
-                name = name,
-                exportConsent = false,
-                autoExportEnabled = false,
-                archived = true,
-            ).also {
-                profilesToCreate[key] = it
-                knownProfiles[key] = it
-            }
-            row.copy(manualProfile = profile.name)
+        val plan = BackupProfilePolicy.planMeasurementReferences(
+            referencedNames = rows.map { it.manualProfile },
+            existingProfiles = profilesDao.getAll(),
+        )
+        if (plan.profilesToCreate.isNotEmpty()) {
+            profilesDao.upsertAll(plan.profilesToCreate)
         }
-        if (profilesToCreate.isNotEmpty()) profilesDao.upsertAll(profilesToCreate.values.toList())
-        return reconciled
+        return rows.map { row ->
+            row.copy(manualProfile = plan.canonicalName(row.manualProfile))
+        }
     }
 
     private fun parseMeasurements(root: JSONObject): MeasurementSnapshot {
