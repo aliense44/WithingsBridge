@@ -119,7 +119,7 @@ internal class ConfigurationBackupStore(
                 .putNullable("language_tag", language.savedTag)
                 .put("language_chosen", language.chosen))
 
-        root.toString(2)
+        return root.toString(2)
     }
 
     suspend fun validate(content: String) = withContext(Dispatchers.IO) {
