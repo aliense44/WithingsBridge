@@ -79,7 +79,7 @@ internal class PortableBackupStore(
                     val encrypted = try {
                         EncryptedBackupCodec.encrypt(clearBytes, passwordCopy)
                     } finally {
-                        passwordCopy.fill('\\u0000')
+                        passwordCopy.fill('\u0000')
                     }
                     try {
                         require(encrypted.size <= MAX_ENVELOPE_BYTES) { "Backup file is too large." }
@@ -131,7 +131,7 @@ internal class PortableBackupStore(
             val decrypted = try {
                 EncryptedBackupCodec.decrypt(encrypted, passwordCopy)
             } finally {
-                passwordCopy.fill('\\u0000')
+                passwordCopy.fill('\u0000')
                 encrypted.fill(0)
             }
             clearBytes = decrypted
@@ -174,7 +174,7 @@ internal class PortableBackupStore(
                     val saveStatus = try {
                         secretStore.saveOffMain(keyToSave)
                     } finally {
-                        keyToSave.fill('\\u0000')
+                        keyToSave.fill('\u0000')
                     }
                     require(saveStatus.usable) { "Could not securely save the KL key (" + saveStatus.stage + ")." }
                 }
@@ -212,7 +212,7 @@ internal class PortableBackupStore(
                         when {
                             previousKl != null -> {
                                 val restore = previousKl!!.copyOf()
-                                val status = try { secretStore.saveOffMain(restore) } finally { restore.fill('\\u0000') }
+                                val status = try { secretStore.saveOffMain(restore) } finally { restore.fill('\u0000') }
                                 require(status.usable) { "Could not restore the previous KL key." }
                             }
                             previousKlWasAbsent -> secretStore.removeOffMain()
@@ -223,7 +223,7 @@ internal class PortableBackupStore(
                 }
                 throw failure
             } finally {
-                previousKl?.fill('\\u0000')
+                previousKl?.fill('\u0000')
             }
 
             PortableBackupImportSummary(
