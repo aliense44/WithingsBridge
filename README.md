@@ -9,7 +9,7 @@ Independent open-source project for local synchronization of compatible Withings
 
 Withings Bridge reads stored measurements over Bluetooth Low Energy, keeps the history on the phone and can export user-approved records to Health Connect. It does not use a Withings cloud account for synchronization.
 
-**Current version:** 2.3.3 (versionCode 17).
+**Current version:** 2.4.0 (versionCode 20).
 
 > This is an independent project. It is not an official Withings product and is not sponsored, endorsed or supported by Withings. “Withings” is used only to identify compatible hardware. The included app logo is the Withings Bridge logo, not a Withings logo.
 
@@ -35,6 +35,12 @@ The target hardware is the Withings Body Smart (WBS13) and a Samsung Galaxy S23 
 Compatibility depends on the scale firmware, Android Bluetooth stack, pairing state and availability of its local association secret (KL). Open an issue with redacted diagnostics if a different setup is tested. Never attach a real KL, account credential, database or raw measurement capture.
 
 The WBS13 measures the whole body only. It provides no segmental data for arms, legs or trunk, and the app neither shows nor implies any.
+
+## Version 2.4.0
+
+- Profile-scoped body-composition reference indicators use explicitly stored demographic data and historical height where required; unsupported or unsubstantiated ranges remain unavailable.
+- Password-protected portable backups include profile configuration, local measurement history and deletion markers, with optional KL inclusion only after explicit user selection.
+- WPP diagnostic capture is optional and disabled by default; measurement import/export remains available in CSV and JSON formats.
 
 ## Version 2.3.3
 

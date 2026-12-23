@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import pl.local.withingsbridge.R
 import pl.local.withingsbridge.data.LocalProfile
 import pl.local.withingsbridge.data.MeasurementEntity
+import pl.local.withingsbridge.data.MeasurementMapper
 import pl.local.withingsbridge.data.MeasurementHistoryGroup
 import pl.local.withingsbridge.data.ProfileHeightChange
 import pl.local.withingsbridge.data.ProfileHeightTimeline
@@ -261,7 +262,7 @@ internal fun MeasurementDetailPage(
 
         AssignmentCard(group, groupKey, profiles, onAssign)
 
-        WppDetailsCard(group)
+        WppDetailsCard(group, rows)
         Spacer(Modifier.height(8.dp))
     }
 
@@ -360,9 +361,14 @@ private fun AssignmentCard(
 }
 
 @Composable
-private fun WppDetailsCard(group: MeasurementHistoryGroup) {
+private fun WppDetailsCard(group: MeasurementHistoryGroup, rows: List<DetailRow>) {
     var expanded by rememberSaveable(group.key) { mutableStateOf(false) }
     val records = group.records
+    val rawEntries = records.flatMap { record -> record.rawValues.split(';').filter(String::isNotBlank) }
+    val rawTypes = rawEntries.mapNotNull { it.substringBefore(':').toIntOrNull() }.distinct().sorted()
+    val unmappedTypes = rawTypes.filterNot { type -> MeasurementMapper.isKnownType(type) }
+    val directMetricCount = rows.count { it.source == ValueSource.SCALE }
+    val calculatedMetricCount = rows.count { it.source == ValueSource.CALCULATED }
     BridgeCard {
         Text(stringResource(R.string.detail_source_records), style = MaterialTheme.typography.titleMedium)
         Text(
@@ -374,6 +380,24 @@ private fun WppDetailsCard(group: MeasurementHistoryGroup) {
             Text(stringResource(if (expanded) R.string.detail_hide_wpp else R.string.detail_show_wpp))
         }
         if (expanded) {
+            Text(
+                stringResource(
+                    R.string.detail_wpp_audit_summary,
+                    rawEntries.size,
+                    rawTypes.size,
+                    directMetricCount,
+                    calculatedMetricCount,
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (unmappedTypes.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.detail_wpp_unknown_types, unmappedTypes.joinToString(", ")),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = BridgePalette.teal,
+                )
+            }
             val dash = stringResource(R.string.value_none)
             records.forEachIndexed { index, record ->
                 Text(
@@ -390,6 +414,13 @@ private fun WppDetailsCard(group: MeasurementHistoryGroup) {
                 )
                 if (record.rawValues.isNotBlank()) {
                     Text(stringResource(R.string.detail_wpp_raw, record.rawValues), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (record.wppDiagnostics.isNotBlank()) {
+                    Text(
+                        stringResource(R.string.detail_wpp_extended_metadata, record.wppDiagnostics),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }

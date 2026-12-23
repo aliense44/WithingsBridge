@@ -9,7 +9,7 @@ Niezależny projekt open source do lokalnej synchronizacji zgodnych wag Withings
 
 Withings Bridge odczytuje zapisane pomiary przez Bluetooth Low Energy, przechowuje historię lokalnie i może eksportować zatwierdzone przez użytkownika rekordy do Health Connect. Synchronizacja nie używa chmury Withings.
 
-**Aktualna wersja:** 2.3.3 (versionCode 17).
+**Aktualna wersja:** 2.4.0 (versionCode 20).
 
 > To niezależny projekt, nieoficjalny produkt Withings; firma go nie sponsoruje, nie zatwierdza ani nie wspiera. Nazwa „Withings” służy wyłącznie do wskazania zgodnego sprzętu. Logo aplikacji należy do Withings Bridge.
 
@@ -30,6 +30,12 @@ Docelowy sprzęt to Withings Body Smart (WBS13) i telefon klasy Samsung Galaxy S
 Zgodność zależy od oprogramowania wagi, stosu Bluetooth Androida, stanu parowania i dostępności lokalnego sekretu powiązania (KL). Jeśli testujesz inną konfigurację, zgłoś issue ze zredagowaną diagnostyką. Nigdy nie dołączaj prawdziwego KL, danych logowania, bazy ani surowych zapisów pomiarów.
 
 WBS13 mierzy wyłącznie całe ciało. Nie dostarcza danych segmentalnych dla rąk, nóg i tułowia, a aplikacja ich nie pokazuje ani nie sugeruje.
+
+## Wersja 2.4.0
+
+- Wskaźniki i kontekst zakresów składu ciała są przypisane do profilu; wymagane dane demograficzne i historyczny wzrost są wykorzystywane jawnie, a nieuzasadnione zakresy pozostają niedostępne.
+- Hasłem chroniona kopia przenośna obejmuje konfigurację profili, lokalną historię pomiarów i znaczniki usunięć. KL można dołączyć wyłącznie po osobnym zaznaczeniu tej opcji.
+- Rejestrowanie diagnostyki WPP jest opcjonalne i domyślnie wyłączone. Import i eksport pomiarów CSV/JSON pozostają dostępne.
 
 ## Wersja 2.3.3
 

@@ -54,6 +54,7 @@ private fun ReferenceSource(indicator: ReferenceIndicator) {
             ReferenceRanges.BMI_SOURCE_URL,
         )
         EvidenceClass.MANUFACTURER -> SourceLink(stringResource(R.string.metric_source_withings_name), null)
+        EvidenceClass.MANUFACTURER_OBSERVED -> SourceLink(stringResource(R.string.metric_source_withings_observed_name), null)
         EvidenceClass.RESEARCH -> SourceLink(
             stringResource(R.string.metric_source_gallagher_name),
             ReferenceModels.GALLAGHER_SOURCE_URL,
@@ -137,6 +138,17 @@ private fun ReferenceInfo(indicators: DualMetricIndicators) {
             }
         }
         EvidenceClass.MANUFACTURER -> InfoText(stringResource(R.string.indicator_legend_vfi))
+        EvidenceClass.MANUFACTURER_OBSERVED -> {
+            InfoText(stringResource(R.string.indicator_legend_wbs13_observed))
+            val low = indicator.normalLow
+            val high = indicator.normalHigh
+            if (low != null && high != null) {
+                InfoText(stringResource(R.string.metric_info_wbs13_thresholds, formatDecimal(low), formatDecimal(high)))
+            }
+            indicator.observedProfileDescription?.let {
+                InfoText(stringResource(R.string.metric_info_wbs13_profile_scope, it))
+            }
+        }
         EvidenceClass.RESEARCH -> {
             InfoText(stringResource(R.string.indicator_legend_gallagher))
             if (indicator.researchMarkers.size == 3) {
@@ -162,6 +174,13 @@ private fun LimitationTexts(row: DetailRow, indicators: DualMetricIndicators) {
         DetailMetric.BODY_FAT -> InfoText(stringResource(R.string.indicator_gallagher_note))
         DetailMetric.FAT_MASS -> InfoText(stringResource(R.string.indicator_gallagher_fat_mass_note))
         DetailMetric.VISCERAL_FAT -> InfoText(stringResource(R.string.indicator_vfi_note))
+        DetailMetric.LEAN, DetailMetric.MUSCLE, DetailMetric.WATER, DetailMetric.BONE -> {
+            if (indicators.reference?.evidenceClass == EvidenceClass.MANUFACTURER_OBSERVED) {
+                InfoText(stringResource(R.string.indicator_wbs13_observed_note))
+            } else {
+                InfoText(stringResource(R.string.metric_info_no_norm))
+            }
+        }
         DetailMetric.BMR -> InfoText(stringResource(R.string.metric_info_bmr_limits))
         else -> {
             if (indicators.referenceUnavailable == ReferenceUnavailable.NO_REFERENCE) {

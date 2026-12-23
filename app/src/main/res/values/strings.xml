@@ -169,6 +169,9 @@
     <string name="detail_hide_wpp">Hide WPP diagnostics</string>
     <string name="detail_wpp_source" formatted="true">WPP source %1$d · UID=%2$s; userIdCnt=%3$s; users=%4$s; sourceUserId=%5$s; algo=%6$s</string>
     <string name="detail_wpp_raw" formatted="true">WPP types and values: %1$s</string>
+    <string name="detail_wpp_audit_summary" formatted="true">Raw WPP values: %1$d · unique types: %2$d\nDisplayed from scale: %3$d · calculated by Bridge: %4$d</string>
+    <string name="detail_wpp_unknown_types" formatted="true">Type IDs unknown to the current Bridge WPP map: %1$s</string>
+    <string name="detail_wpp_extended_metadata" formatted="true">WPP algorithm and extension metadata:\n%1$s</string>
     <string name="value_none">—</string>
     <string name="profile_label_wpp_map" formatted="true">Profile: %1$s (WPP mapping)</string>
     <string name="profile_label_manual" formatted="true">Profile: %1$s (manual)</string>
@@ -840,28 +843,81 @@
     <string name="set_data_export_create">Create file</string>
     <string name="vm_measurement_export_done" formatted="true">Saved %1$d measurement groups as %2$s.</string>
     <string name="vm_measurement_export_failed" formatted="true">Measurement export failed (%1$s).</string>
-    <string name="set_kl_show">Show KL</string>
-    <string name="set_kl_hide">Hide KL</string>
-    <string name="set_kl_copy">Copy KL</string>
-    <string name="set_kl_warning">The KL key is confidential. Do not share or give it to anyone. It provides access to your scale connection.</string>
-    <string name="kl_clip_label">KL key</string>
-    <string name="set_kl_copied">KL key copied to clipboard.</string>
-    <string name="set_delete_final_title">Final confirmation</string>
-    <string name="set_delete_final_body" formatted="true">Are you sure you want to delete all %1$d readings? This action cannot be undone. Profiles, mappings, KL and Health Connect data will remain unchanged.</string>
-    <string name="set_delete_final_confirm">YES, DELETE ALL READINGS</string>
-    <string name="set_data_import_button">Import measurement results (CSV/JSON)</string>
-    <string name="set_config_backup_title">Configuration backup</string>
-    <string name="set_config_backup_body">Includes profiles, profile height history, WPP and activity source mappings, automatic export options, language and profile display preferences. Measurement history is handled separately. KL is never included. Bluetooth background scan registration and Android permissions remain device-specific.</string>
-    <string name="set_config_backup_export">Export configuration</string>
-    <string name="set_config_backup_import">Import configuration</string>
-    <string name="set_config_import_mode_title">How should the configuration be imported?</string>
-    <string name="set_config_import_mode_body">Restore replaces existing profiles, mappings and saved preferences with the backup. Merge keeps current entries and adds or updates entries from the backup. Neither option changes measurement history, KL or Health Connect records.</string>
-    <string name="set_config_restore">Restore backup</string>
-    <string name="set_config_merge">Merge</string>
-    <string name="vm_config_export_done">Configuration backup exported. KL and measurements were excluded.</string>
-    <string name="vm_config_export_failed" formatted="true">Configuration export failed (%1$s).</string>
-    <string name="vm_config_import_done" formatted="true">Configuration imported: %1$d profiles, %2$d WPP mappings, %3$d activity mappings.</string>
-    <string name="vm_config_import_failed" formatted="true">Configuration import failed (%1$s).</string>
-    <string name="vm_measurement_import_done" formatted="true">Imported %1$d new measurement rows. Imported rows remain local and are not automatically exported to Health Connect.</string>
-    <string name="vm_measurement_import_failed" formatted="true">Measurement import failed (%1$s).</string>
+    <string name="set_wpp_capture_title">Capture raw WPP measurements (optional)</string>
+    <string name="set_wpp_capture_body">Off by default. When enabled, the next complete authenticated stored-list response is saved locally as an encrypted archive. It may contain sensitive measurement data, scale user IDs and unknown protocol fields. KL, authentication secrets and Bluetooth addresses are not captured. Nothing is uploaded automatically. Turning capture off stops future captures but keeps an existing archive available for export.</string>
+    <string name="set_wpp_capture_available">An encrypted WPP capture is available on this device.</string>
+    <string name="set_wpp_capture_empty">No encrypted WPP capture is available yet. Enable capture and complete a scale sync.</string>
+    <string name="set_wpp_capture_export">Export encrypted WPP archive</string>
+    <string name="set_wpp_capture_exported">Encrypted WPP archive exported.</string>
+    <string name="set_wpp_capture_export_failed">Could not export the encrypted WPP archive.</string>
+    <string name="set_wpp_capture_no_capture">No WPP capture is available to export.</string>
+    <string name="set_wpp_capture_password_too_short">The export passphrase must contain at least 12 characters.</string>
+    <string name="set_wpp_capture_key_missing">The local archive key is missing. The existing capture was preserved but cannot be decrypted on this device.</string>
+    <string name="set_wpp_capture_key_unavailable">The local archive key is unavailable or invalidated. The existing capture was preserved.</string>
+    <string name="set_wpp_capture_archive_corrupt">The local WPP archive is damaged or failed authentication. No export was created.</string>
+    <string name="set_wpp_capture_password_title">Protect the exported archive</string>
+    <string name="set_wpp_capture_password_body">Choose a passphrase of at least 12 characters. The exported .wppx file is encrypted separately so it can be decrypted outside this device. The passphrase is not saved; keep it separately and share it only with the intended recipient.</string>
+    <string name="set_wpp_capture_password_label">Export passphrase</string>
+    <string name="set_wpp_capture_password_continue">Choose file</string>
+    <string name="indicator_wbs13_observed_status" formatted="true">Observed WBS13 range: %1$s</string>
+    <string name="indicator_legend_wbs13_observed">Profile-specific WBS13 reference observed in the Withings app: low, normal and high. Available only for the matching captured profile.</string>
+    <string name="indicator_wbs13_observed_note">This comparison uses percentages calculated from component mass and body weight from the same weigh-in. Thresholds were transcribed from one Withings Body Smart app profile (male, age 25-40, 175 cm). They are not a published universal WBS13 algorithm and are not extrapolated to other profiles.</string>
+    <string name="metric_info_wbs13_thresholds" formatted="true">Observed normal interval: %1$s-%2$s%%.</string>
+    <string name="metric_info_wbs13_profile_scope" formatted="true">Calibration profile: %1$s.</string>
+    <string name="metric_source_withings_observed_name">Withings Body Smart app — single-profile observed reference</string>
+    <string name="indicator_wbs13_category_low">below the normal range</string>
+    <string name="indicator_wbs13_category_normal">within the normal range</string>
+    <string name="indicator_wbs13_category_high">above the normal range</string>
+    <string name="vm_portable_backup_export_done">Encrypted backup saved.</string>
+    <string name="vm_portable_backup_import_done" formatted="true">Backup restored. Added %1$d measurement records.</string>
+    <string name="vm_portable_backup_failed" formatted="true">Backup operation failed (%1$s).</string>
+    <string name="set_portable_backup_description">Create a password-protected backup containing profile configuration and complete local measurement history. The KL key is optional and is never exported in plaintext.</string>
+    <string name="set_portable_backup_create">Create encrypted backup</string>
+    <string name="set_portable_backup_restore">Restore encrypted backup</string>
+    <string name="set_portable_backup_create_title">Create encrypted backup</string>
+    <string name="set_portable_backup_create_body">Choose a passphrase of at least 12 characters. The same passphrase will be required on the new device. Keep it separately; it is not saved by the app.</string>
+    <string name="set_portable_backup_password">Backup passphrase</string>
+    <string name="set_portable_backup_include_kl">Include the KL key (optional, encrypted)</string>
+    <string name="set_portable_backup_kl_unavailable">No verified KL key is currently stored, so it cannot be included.</string>
+    <string name="set_portable_backup_restore_title">Restore encrypted backup</string>
+    <string name="set_portable_backup_restore_body">Enter the passphrase used when creating the backup. Select which parts to restore. KL is never restored unless you explicitly select it.</string>
+    <string name="set_portable_backup_restore_configuration">Restore profile configuration and preferences</string>
+    <string name="set_portable_backup_restore_measurements">Restore complete measurement history</string>
+    <string name="set_portable_backup_restore_kl">Restore the KL key (explicit opt-in)</string>
+    <string name="set_portable_backup_mode">Import mode</string>
+    <string name="set_portable_backup_mode_restore">Replace selected data</string>
+    <string name="set_portable_backup_mode_merge">Merge with current data</string>
+    <string name="set_portable_backup_restore_warning">Replace deletes the selected local sections before restoring. Merge keeps existing measurements and adds missing ones; deleted-record markers remain authoritative. Review the selected sections before continuing.</string>
+    <string name="set_portable_backup_continue">Choose file</string>
+    <string name="wz_restore_backup_button">Restore from a backup</string>
+    <string name="wz_restore_backup_title">Restore a previous Withings Bridge backup</string>
+    <string name="wz_restore_backup_body">Select your encrypted .wbbak file and enter its passphrase. Profile configuration and the complete local measurement history will be restored using Replace mode. The KL key is optional and is restored only when selected.</string>
+    <string name="wz_restore_backup_kl">Restore the KL key from this backup</string>
+
+<string name="set_kl_show">Show KL</string>
+<string name="set_kl_hide">Hide KL</string>
+<string name="set_kl_copy">Copy KL</string>
+<string name="set_kl_warning">The KL key is confidential. Do not share or give it to anyone. It provides access to your scale connection.</string>
+<string name="kl_clip_label">KL key</string>
+<string name="set_kl_copied">KL key copied to clipboard.</string>
+<string name="set_delete_final_title">Final confirmation</string>
+<string name="set_delete_final_body" formatted="true">Are you sure you want to delete all %1$d readings? This action cannot be undone. Profiles, mappings, KL and Health Connect data will remain unchanged.</string>
+<string name="set_delete_final_confirm">YES, DELETE ALL READINGS</string>
+<string name="set_data_import_button">Import measurement results (CSV/JSON)</string>
+<string name="set_config_backup_title">Configuration backup</string>
+<string name="set_config_backup_body">Includes profiles, profile height history, WPP and activity source mappings, automatic export options, language and profile display preferences. Measurement history is handled separately. KL is never included. Bluetooth background scan registration and Android permissions remain device-specific.</string>
+<string name="set_config_backup_export">Export configuration</string>
+<string name="set_config_backup_import">Import configuration</string>
+<string name="set_config_import_mode_title">How should the configuration be imported?</string>
+<string name="set_config_import_mode_body">Restore replaces existing profiles, mappings and saved preferences with the backup. Merge keeps current entries and adds or updates entries from the backup. Neither option changes measurement history, KL or Health Connect records.</string>
+<string name="set_config_restore">Restore backup</string>
+<string name="set_config_merge">Merge</string>
+<string name="vm_config_export_done">Configuration backup exported. KL and measurements were excluded.</string>
+<string name="vm_config_export_failed" formatted="true">Configuration export failed (%1$s).</string>
+<string name="vm_config_import_done" formatted="true">Configuration imported: %1$d profiles, %2$d WPP mappings, %3$d activity mappings.</string>
+<string name="vm_config_import_failed" formatted="true">Configuration import failed (%1$s).</string>
+<string name="vm_measurement_import_done" formatted="true">Imported %1$d new measurement rows. Imported rows remain local and are not automatically exported to Health Connect.</string>
+<string name="vm_measurement_import_failed" formatted="true">Measurement import failed (%1$s).</string>
+    <string name="set_config_legacy_import_button">Import older configuration backup</string>
+    <string name="set_config_legacy_import_body">For configuration JSON backups created by older releases. Measurement CSV/JSON imports remain available separately.</string>
 </resources>

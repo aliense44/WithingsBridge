@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.WindowInsets
@@ -120,6 +121,14 @@ private enum class SubPage(val labelRes: Int) {
     SETTINGS(R.string.sub_settings),
 }
 
+private data class PendingPortableBackupImport(
+    val password: String,
+    val mode: ConfigurationImportMode,
+    val restoreConfiguration: Boolean,
+    val restoreMeasurements: Boolean,
+    val restoreKl: Boolean,
+)
+
 @Composable
 fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
     val context = LocalContext.current
@@ -146,6 +155,8 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
     val keyMessage by viewModel.keyMessage.collectAsStateWithLifecycle()
     val klStatus by viewModel.klStatus.collectAsStateWithLifecycle()
     val bleScanDiagnostics by viewModel.bleScanDiagnostics.collectAsStateWithLifecycle()
+    val wppCaptureEnabled by viewModel.wppCaptureEnabled.collectAsStateWithLifecycle()
+    val wppCaptureAvailable by viewModel.wppCaptureAvailable.collectAsStateWithLifecycle()
     val autoBle by viewModel.autoBle.collectAsStateWithLifecycle()
     val autoExportSettings by viewModel.autoExportSettings.collectAsStateWithLifecycle()
     val healthReadback by viewModel.healthReadback.collectAsStateWithLifecycle()
@@ -169,14 +180,6 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
     var tabName by rememberSaveable { mutableStateOf(Tab.TODAY.name) }
     var subPageName by rememberSaveable { mutableStateOf<String?>(null) }
     var profileKey by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(configurationImportVersion) {
-        if (configurationImportVersion > 0) {
-            defaultProfileMode = profilePreferences.defaultMode()
-            pinnedProfile = profilePreferences.pinnedProfile()
-            lastUsedProfile = profilePreferences.lastUsedProfile()
-            profileKey = null
-        }
-    }
     val tab = Tab.valueOf(tabName)
     val subPage = subPageName?.let { SubPage.valueOf(it) }
     val selection = ProfileSelectionLogic.resolve(profileKey, orderedProfiles)
@@ -190,6 +193,14 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
     LaunchedEffect(profiles, defaultProfileMode, lastUsedProfile, pinnedProfile) {
         if (profileKey == null && profiles.isNotEmpty()) {
             profileKey = ProfilePreferenceLogic.initialKey(defaultProfileMode, lastUsedProfile, pinnedProfile, profiles)
+        }
+    }
+    LaunchedEffect(configurationImportVersion) {
+        if (configurationImportVersion > 0) {
+            defaultProfileMode = profilePreferences.defaultMode()
+            pinnedProfile = profilePreferences.pinnedProfile()
+            lastUsedProfile = profilePreferences.lastUsedProfile()
+            profileKey = null
         }
     }
     val scope = rememberCoroutineScope()
@@ -250,6 +261,11 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
         viewModel.refreshActivityPermissionState()
     }
     var requestedMeasurementExportProfile by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingPortableExport by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    var pendingPortableImport by remember { mutableStateOf<PendingPortableBackupImport?>(null) }
+    // This short-lived value exists only while the user is moving from the password dialog to the SAF picker.
+    var pendingWppCapturePassword by remember { mutableStateOf<String?>(null) }
+    var legacyConfigurationImportMode by remember { mutableStateOf<ConfigurationImportMode?>(null) }
     val measurementsCsvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(MeasurementExportFormat.CSV.mimeType)) { uri ->
         if (uri != null) viewModel.exportMeasurementData(uri, MeasurementExportFormat.CSV, requestedMeasurementExportProfile)
     }
@@ -259,14 +275,57 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
     val measurementImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) viewModel.importMeasurementData(uri)
     }
-    val configurationExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) viewModel.exportConfiguration(uri)
-    }
-    var configurationImportMode by remember { mutableStateOf<ConfigurationImportMode?>(null) }
-    val configurationImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        val mode = configurationImportMode
-        configurationImportMode = null
+    val legacyConfigurationImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val mode = legacyConfigurationImportMode
+        legacyConfigurationImportMode = null
         if (uri != null && mode != null) viewModel.importConfiguration(uri, mode)
+    }
+    val portableBackupExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream"),
+    ) { uri ->
+        val pending = pendingPortableExport
+        pendingPortableExport = null
+        if (uri != null && pending != null) {
+            viewModel.exportPortableBackup(uri, pending.first.toCharArray(), pending.second)
+        }
+    }
+    val portableBackupImportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        val pending = pendingPortableImport
+        pendingPortableImport = null
+        if (uri != null && pending != null) {
+            viewModel.importPortableBackup(
+                uri = uri,
+                password = pending.password.toCharArray(),
+                mode = pending.mode,
+                restoreConfiguration = pending.restoreConfiguration,
+                restoreMeasurements = pending.restoreMeasurements,
+                restoreKl = pending.restoreKl,
+            )
+        }
+    }
+
+    val wppCaptureExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream"),
+    ) { uri ->
+        val password = pendingWppCapturePassword
+        pendingWppCapturePassword = null
+        if (uri != null && password != null) {
+            scope.launch {
+                val result = viewModel.exportWppCapture(uri, password.toCharArray())
+                val messageRes = when (result) {
+                    pl.local.withingsbridge.data.WppCaptureExportResult.EXPORTED -> R.string.set_wpp_capture_exported
+                    pl.local.withingsbridge.data.WppCaptureExportResult.NO_CAPTURE -> R.string.set_wpp_capture_no_capture
+                    pl.local.withingsbridge.data.WppCaptureExportResult.PASSWORD_TOO_SHORT -> R.string.set_wpp_capture_password_too_short
+                    pl.local.withingsbridge.data.WppCaptureExportResult.KEY_MISSING -> R.string.set_wpp_capture_key_missing
+                    pl.local.withingsbridge.data.WppCaptureExportResult.KEY_UNAVAILABLE -> R.string.set_wpp_capture_key_unavailable
+                    pl.local.withingsbridge.data.WppCaptureExportResult.ARCHIVE_CORRUPT -> R.string.set_wpp_capture_archive_corrupt
+                    pl.local.withingsbridge.data.WppCaptureExportResult.EXPORT_FAILED -> R.string.set_wpp_capture_export_failed
+                }
+                viewModel.reportStatus(context.ls(messageRes))
+            }
+        }
     }
 
     val requestSync = {
@@ -301,6 +360,7 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
             if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.refreshHealthStatus()
                 viewModel.refreshAutoBleStatus()
+                viewModel.refreshWppCaptureAvailability()
                 batteryOptimizationIgnored = AutoBleController.batteryOptimizationIgnored(context)
             }
         }
@@ -314,6 +374,7 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                 klStatus = klStatus,
                 keyInput = keyInput,
                 keyMessage = keyMessage,
+                status = status,
                 syncState = syncState,
                 lastSyncAtMillis = listOfNotNull(manualLastSyncAt, autoBle.lastSyncMillis).maxOrNull(),
                 healthStatus = healthStatus,
@@ -322,6 +383,16 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                 batteryIgnored = batteryOptimizationIgnored,
                 currentLanguage = currentLanguage,
                 onLanguageSelected = onLanguageSelected,
+                onImportBackup = { password, restoreKl ->
+                    pendingPortableImport = PendingPortableBackupImport(
+                        password = password,
+                        mode = ConfigurationImportMode.RESTORE,
+                        restoreConfiguration = true,
+                        restoreMeasurements = true,
+                        restoreKl = restoreKl,
+                    )
+                    portableBackupImportLauncher.launch(arrayOf("*/*"))
+                },
                 onOpenBatterySettings = openBatterySettings,
                 onRecheckBattery = { batteryOptimizationIgnored = AutoBleController.batteryOptimizationIgnored(context) },
                 sourceUserIds = knownSourceUserIds,
@@ -422,6 +493,30 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                             healthStatus = healthStatus,
                             status = status,
                             bleScanDiagnostics = bleScanDiagnostics,
+                            wppCaptureEnabled = wppCaptureEnabled,
+                            wppCaptureAvailable = wppCaptureAvailable,
+                            onWppCaptureEnabled = viewModel::setWppCaptureEnabled,
+                            onExportWppCapture = { password ->
+                                pendingWppCapturePassword = password
+                                wppCaptureExportLauncher.launch("withings-bridge-wpp-capture.wppx")
+                            },
+                            onCreatePortableBackup = { password, includeKl ->
+                                pendingPortableExport = password to includeKl
+                                portableBackupExportLauncher.launch("withings-bridge-backup.wbbak")
+                            },
+                            onImportPortableBackup = { password, mode, restoreConfiguration, restoreMeasurements, restoreKl ->
+                                pendingPortableImport = PendingPortableBackupImport(
+                                    password, mode, restoreConfiguration, restoreMeasurements, restoreKl,
+                                )
+                                portableBackupImportLauncher.launch(arrayOf("*/*"))
+                            },
+                            onImportMeasurements = {
+                                measurementImportLauncher.launch(arrayOf("text/csv", "application/json", "text/comma-separated-values"))
+                            },
+                            onImportLegacyConfiguration = { mode ->
+                                legacyConfigurationImportMode = mode
+                                legacyConfigurationImportLauncher.launch(arrayOf("application/json", "text/plain"))
+                            },
                             autoBle = autoBle,
                             autoExportSettings = autoExportSettings,
                             healthReadback = healthReadback,
@@ -451,17 +546,6 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                                 viewModel.saveKl(chars)
                             },
                             onRemoveKey = viewModel::removeKl,
-                            onReadKl = viewModel::readKlForDisplay,
-                            onCopyKl = {
-                                scope.launch {
-                                    val value = viewModel.readKlForDisplay()
-                                    if (value != null) {
-                                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                        clipboard.setPrimaryClip(ClipData.newPlainText(context.ls(R.string.kl_clip_label), value))
-                                        viewModel.reportStatus(context.ls(R.string.set_kl_copied))
-                                    }
-                                }
-                            },
                             onManualSync = requestSync,
                             measurementCount = count,
                             onExportLocalData = { format, profileName ->
@@ -470,12 +554,6 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                                     MeasurementExportFormat.CSV -> measurementsCsvLauncher.launch("withings-bridge-pomiary.csv")
                                     MeasurementExportFormat.JSON -> measurementsJsonLauncher.launch("withings-bridge-pomiary.json")
                                 }
-                            },
-                            onImportMeasurements = { measurementImportLauncher.launch(arrayOf("text/csv", "application/json", "text/comma-separated-values")) },
-                            onExportConfiguration = { configurationExportLauncher.launch("withings-bridge-konfiguracja.json") },
-                            onImportConfiguration = { mode ->
-                                configurationImportMode = mode
-                                configurationImportLauncher.launch(arrayOf("application/json", "text/plain"))
                             },
                             onDeleteLocalHistory = viewModel::deleteLocalHistory,
                             onHealthPermission = { healthPermissionLauncher.launch(viewModel.healthPermissions) },
@@ -806,6 +884,12 @@ private fun SettingsPage(
     healthStatus: String,
     status: String,
     bleScanDiagnostics: pl.local.withingsbridge.ble.BleScanSnapshot,
+    wppCaptureEnabled: Boolean,
+    wppCaptureAvailable: Boolean,
+    onWppCaptureEnabled: (Boolean) -> Unit,
+    onExportWppCapture: (String) -> Unit,
+    onCreatePortableBackup: (String, Boolean) -> Unit,
+    onImportPortableBackup: (String, ConfigurationImportMode, Boolean, Boolean, Boolean) -> Unit,
     autoBle: AutoBleSnapshot,
     autoExportSettings: AutomaticExportSettings,
     healthReadback: Map<String, String>,
@@ -831,14 +915,11 @@ private fun SettingsPage(
     onKeyInput: (String) -> Unit,
     onSaveKey: () -> Unit,
     onRemoveKey: () -> Unit,
-    onReadKl: suspend () -> String?,
-    onCopyKl: () -> Unit,
     onManualSync: () -> Unit,
     measurementCount: Int,
     onExportLocalData: (MeasurementExportFormat, String?) -> Unit,
     onImportMeasurements: () -> Unit,
-    onExportConfiguration: () -> Unit,
-    onImportConfiguration: (ConfigurationImportMode) -> Unit,
+    onImportLegacyConfiguration: (ConfigurationImportMode) -> Unit,
     onDeleteLocalHistory: () -> Unit,
     onHealthPermission: () -> Unit,
     onHealthReadPermission: () -> Unit,
@@ -866,18 +947,27 @@ private fun SettingsPage(
     val hasKl = klStatus.usable
     val diagnosticsScope = rememberCoroutineScope()
     var confirmDeleteHistory by rememberSaveable { mutableStateOf(false) }
-    var confirmDeleteHistoryFinal by rememberSaveable { mutableStateOf(false) }
     var confirmClearDiagnostics by rememberSaveable { mutableStateOf(false) }
     var showDiagnostics by rememberSaveable { mutableStateOf(false) }
     var diagnosticsText by remember { mutableStateOf<String?>(null) }
     var loadingDiagnostics by remember { mutableStateOf(false) }
     var editingKl by rememberSaveable { mutableStateOf(!hasKl) }
-    var revealedKl by remember { mutableStateOf<String?>(null) }
     var showMeasurementExportDialog by rememberSaveable { mutableStateOf(false) }
-    var showConfigurationImportDialog by rememberSaveable { mutableStateOf(false) }
+    var showLegacyConfigurationImportDialog by rememberSaveable { mutableStateOf(false) }
     var exportFormatName by rememberSaveable { mutableStateOf(MeasurementExportFormat.CSV.name) }
     var exportProfileName by rememberSaveable { mutableStateOf("") }
     var exportProfileMenuExpanded by remember { mutableStateOf(false) }
+    var showWppExportPasswordDialog by rememberSaveable { mutableStateOf(false) }
+    var wppExportPassword by remember { mutableStateOf("") }
+    var showPortableBackupExportDialog by rememberSaveable { mutableStateOf(false) }
+    var portableExportPassword by remember { mutableStateOf("") }
+    var portableExportIncludeKl by rememberSaveable { mutableStateOf(false) }
+    var showPortableBackupImportDialog by rememberSaveable { mutableStateOf(false) }
+    var portableImportPassword by remember { mutableStateOf("") }
+    var portableRestoreConfiguration by rememberSaveable { mutableStateOf(true) }
+    var portableRestoreMeasurements by rememberSaveable { mutableStateOf(true) }
+    var portableRestoreKl by rememberSaveable { mutableStateOf(false) }
+    var portableImportModeName by rememberSaveable { mutableStateOf(ConfigurationImportMode.RESTORE.name) }
     LaunchedEffect(hasKl) { editingKl = !hasKl }
     LaunchedEffect(showDiagnostics) {
         if (showDiagnostics && diagnosticsText == null && !loadingDiagnostics) {
@@ -911,18 +1001,9 @@ private fun SettingsPage(
                 Text(stringResource(R.string.set_kl_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 if (hasKl && !editingKl) {
                     StatusBadge(stringResource(R.string.kl_saved_verified), positive = true)
-                    if (revealedKl == null) {
-                        SecondaryButton(stringResource(R.string.set_kl_show), onClick = {
-                            diagnosticsScope.launch { revealedKl = onReadKl() }
-                        }, modifier = Modifier.fillMaxWidth())
-                    } else {
-                        Text(revealedKl!!, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyLarge)
-                        SecondaryButton(stringResource(R.string.set_kl_hide), onClick = { revealedKl = null }, modifier = Modifier.fillMaxWidth())
-                    }
-                    OutlinedButton(onClick = onCopyKl, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_kl_copy)) }
-                    Text(stringResource(R.string.set_kl_warning), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                    SecondaryButton(stringResource(R.string.set_kl_change), onClick = { editingKl = true; onKeyInput(""); revealedKl = null }, modifier = Modifier.fillMaxWidth())
-                    OutlinedButton(onClick = { revealedKl = null; onRemoveKey() }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_kl_remove_short)) }
+                    Text(stringResource(R.string.set_kl_hidden), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    SecondaryButton(stringResource(R.string.set_kl_change), onClick = { editingKl = true; onKeyInput("") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedButton(onClick = onRemoveKey, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_kl_remove_short)) }
                 } else {
                     Text(klStatus.userMessage(LocalContext.current))
                     SecureKlTextField(
@@ -932,7 +1013,7 @@ private fun SettingsPage(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     PrimaryButton(stringResource(R.string.set_kl_save), onSaveKey, Modifier.fillMaxWidth(), enabled = KlInput.isValid(keyInput))
-                    if (hasKl) OutlinedButton(onClick = { revealedKl = null; onRemoveKey() }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_kl_remove)) }
+                    if (hasKl) OutlinedButton(onClick = onRemoveKey, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_kl_remove)) }
                 }
                 keyMessage?.takeIf { !hasKl || editingKl }?.let { Text(it, color = MaterialTheme.colorScheme.secondary) }
                 Text(stringResource(R.string.set_kl_protected), style = MaterialTheme.typography.bodySmall)
@@ -1052,6 +1133,22 @@ private fun SettingsPage(
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.set_diag_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(stringResource(R.string.set_wpp_capture_title), fontWeight = FontWeight.Medium)
+                        Text(stringResource(R.string.set_wpp_capture_body), style = MaterialTheme.typography.bodySmall)
+                    }
+                    Switch(checked = wppCaptureEnabled, onCheckedChange = onWppCaptureEnabled)
+                }
+                Text(
+                    stringResource(if (wppCaptureAvailable) R.string.set_wpp_capture_available else R.string.set_wpp_capture_empty),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                OutlinedButton(
+                    onClick = { showWppExportPasswordDialog = true },
+                    enabled = wppCaptureAvailable,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(stringResource(R.string.set_wpp_capture_export)) }
                 Text(stringResource(R.string.set_diag_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE))
                 Text(if (bleScanDiagnostics.scanning) stringResource(R.string.set_diag_scanning_on) else stringResource(R.string.set_diag_scanning_off))
                 Text(stringResource(R.string.set_diag_devices, bleScanDiagnostics.allDetectedDevices))
@@ -1131,18 +1228,21 @@ private fun SettingsPage(
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.set_data_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(stringResource(R.string.set_data_body, measurementCount), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.set_portable_backup_description), style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(onClick = { showPortableBackupExportDialog = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.set_portable_backup_create))
+                }
+                OutlinedButton(onClick = { showPortableBackupImportDialog = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.set_portable_backup_restore))
+                }
                 OutlinedButton(onClick = { showMeasurementExportDialog = true }, enabled = measurementCount > 0, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_data_export_button)) }
                 OutlinedButton(onClick = onImportMeasurements, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_data_import_button)) }
+                Text(stringResource(R.string.set_config_legacy_import_body), style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(onClick = { showLegacyConfigurationImportDialog = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.set_config_legacy_import_button))
+                }
                 OutlinedButton(onClick = { confirmDeleteHistory = true }, enabled = measurementCount > 0, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_data_delete)) }
                 Text(stringResource(R.string.set_data_delete_note), style = MaterialTheme.typography.bodySmall)
-            }
-        }
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.set_config_backup_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(stringResource(R.string.set_config_backup_body), style = MaterialTheme.typography.bodySmall)
-                OutlinedButton(onClick = onExportConfiguration, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_config_backup_export)) }
-                OutlinedButton(onClick = { showConfigurationImportDialog = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_config_backup_import)) }
             }
         }
         Card(Modifier.fillMaxWidth()) {
@@ -1157,28 +1257,6 @@ private fun SettingsPage(
         }
         Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
         Spacer(Modifier.height(8.dp))
-    }
-    if (showConfigurationImportDialog) {
-        AlertDialog(
-            onDismissRequest = { showConfigurationImportDialog = false },
-            title = { Text(stringResource(R.string.set_config_import_mode_title)) },
-            text = { Text(stringResource(R.string.set_config_import_mode_body)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    showConfigurationImportDialog = false
-                    onImportConfiguration(ConfigurationImportMode.RESTORE)
-                }) { Text(stringResource(R.string.set_config_restore)) }
-            },
-            dismissButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = {
-                        showConfigurationImportDialog = false
-                        onImportConfiguration(ConfigurationImportMode.MERGE)
-                    }) { Text(stringResource(R.string.set_config_merge)) }
-                    TextButton(onClick = { showConfigurationImportDialog = false }) { Text(stringResource(R.string.cancel)) }
-                }
-            },
-        )
     }
     if (showMeasurementExportDialog) {
         val selectedExportProfile = exportProfiles.firstOrNull { it.name == exportProfileName }
@@ -1250,6 +1328,242 @@ private fun SettingsPage(
         )
     }
 
+    if (showLegacyConfigurationImportDialog) {
+        AlertDialog(
+            onDismissRequest = { showLegacyConfigurationImportDialog = false },
+            title = { Text(stringResource(R.string.set_config_import_mode_title)) },
+            text = { Text(stringResource(R.string.set_config_import_mode_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showLegacyConfigurationImportDialog = false
+                    onImportLegacyConfiguration(ConfigurationImportMode.RESTORE)
+                }) { Text(stringResource(R.string.set_config_restore)) }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = {
+                        showLegacyConfigurationImportDialog = false
+                        onImportLegacyConfiguration(ConfigurationImportMode.MERGE)
+                    }) { Text(stringResource(R.string.set_config_merge)) }
+                    TextButton(onClick = { showLegacyConfigurationImportDialog = false }) { Text(stringResource(R.string.cancel)) }
+                }
+            },
+        )
+    }
+    if (showPortableBackupExportDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showPortableBackupExportDialog = false
+                portableExportPassword = ""
+                portableExportIncludeKl = false
+            },
+            title = { Text(stringResource(R.string.set_portable_backup_create_title)) },
+            text = {
+                Column(
+                    Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(stringResource(R.string.set_portable_backup_create_body))
+                    OutlinedTextField(
+                        value = portableExportPassword,
+                        onValueChange = { portableExportPassword = it },
+                        label = { Text(stringResource(R.string.set_portable_backup_password)) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (hasKl) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = portableExportIncludeKl,
+                                onCheckedChange = { portableExportIncludeKl = it },
+                            )
+                            Text(stringResource(R.string.set_portable_backup_include_kl))
+                        }
+                    } else {
+                        Text(
+                            stringResource(R.string.set_portable_backup_kl_unavailable),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = portableExportPassword.length >= 12,
+                    onClick = {
+                        val password = portableExportPassword
+                        val includeKl = portableExportIncludeKl
+                        portableExportPassword = ""
+                        portableExportIncludeKl = false
+                        showPortableBackupExportDialog = false
+                        onCreatePortableBackup(password, includeKl)
+                    },
+                ) { Text(stringResource(R.string.set_portable_backup_continue)) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showPortableBackupExportDialog = false
+                    portableExportPassword = ""
+                    portableExportIncludeKl = false
+                }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
+
+    if (showPortableBackupImportDialog) {
+        val selectedImportMode = ConfigurationImportMode.valueOf(portableImportModeName)
+        AlertDialog(
+            onDismissRequest = {
+                showPortableBackupImportDialog = false
+                portableImportPassword = ""
+                portableRestoreConfiguration = true
+                portableRestoreMeasurements = true
+                portableRestoreKl = false
+                portableImportModeName = ConfigurationImportMode.RESTORE.name
+            },
+            title = { Text(stringResource(R.string.set_portable_backup_restore_title)) },
+            text = {
+                Column(
+                    Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(stringResource(R.string.set_portable_backup_restore_body))
+                    OutlinedTextField(
+                        value = portableImportPassword,
+                        onValueChange = { portableImportPassword = it },
+                        label = { Text(stringResource(R.string.set_portable_backup_password)) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = portableRestoreConfiguration,
+                            onCheckedChange = { portableRestoreConfiguration = it },
+                        )
+                        Text(stringResource(R.string.set_portable_backup_restore_configuration))
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = portableRestoreMeasurements,
+                            onCheckedChange = { portableRestoreMeasurements = it },
+                        )
+                        Text(stringResource(R.string.set_portable_backup_restore_measurements))
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = portableRestoreKl,
+                            onCheckedChange = { portableRestoreKl = it },
+                        )
+                        Text(stringResource(R.string.set_portable_backup_restore_kl))
+                    }
+                    Text(stringResource(R.string.set_portable_backup_mode), fontWeight = FontWeight.Medium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = selectedImportMode == ConfigurationImportMode.RESTORE,
+                            onClick = { portableImportModeName = ConfigurationImportMode.RESTORE.name },
+                            label = { Text(stringResource(R.string.set_portable_backup_mode_restore)) },
+                        )
+                        FilterChip(
+                            selected = selectedImportMode == ConfigurationImportMode.MERGE,
+                            onClick = { portableImportModeName = ConfigurationImportMode.MERGE.name },
+                            label = { Text(stringResource(R.string.set_portable_backup_mode_merge)) },
+                        )
+                    }
+                    Text(
+                        stringResource(R.string.set_portable_backup_restore_warning),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (selectedImportMode == ConfigurationImportMode.RESTORE) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = portableImportPassword.length >= 12 &&
+                        (portableRestoreConfiguration || portableRestoreMeasurements || portableRestoreKl),
+                    onClick = {
+                        val password = portableImportPassword
+                        val restoreConfiguration = portableRestoreConfiguration
+                        val restoreMeasurements = portableRestoreMeasurements
+                        val restoreKl = portableRestoreKl
+                        val mode = selectedImportMode
+                        portableImportPassword = ""
+                        portableRestoreConfiguration = true
+                        portableRestoreMeasurements = true
+                        portableRestoreKl = false
+                        portableImportModeName = ConfigurationImportMode.RESTORE.name
+                        showPortableBackupImportDialog = false
+                        onImportPortableBackup(
+                            password,
+                            mode,
+                            restoreConfiguration,
+                            restoreMeasurements,
+                            restoreKl,
+                        )
+                    },
+                ) { Text(stringResource(R.string.set_portable_backup_continue)) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showPortableBackupImportDialog = false
+                    portableImportPassword = ""
+                    portableRestoreConfiguration = true
+                    portableRestoreMeasurements = true
+                    portableRestoreKl = false
+                    portableImportModeName = ConfigurationImportMode.RESTORE.name
+                }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
+
+    if (showWppExportPasswordDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showWppExportPasswordDialog = false
+                wppExportPassword = ""
+            },
+            title = { Text(stringResource(R.string.set_wpp_capture_password_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.set_wpp_capture_password_body))
+                    OutlinedTextField(
+                        value = wppExportPassword,
+                        onValueChange = { wppExportPassword = it },
+                        label = { Text(stringResource(R.string.set_wpp_capture_password_label)) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = wppExportPassword.length >= 12,
+                    onClick = {
+                        val password = wppExportPassword
+                        wppExportPassword = ""
+                        showWppExportPasswordDialog = false
+                        onExportWppCapture(password)
+                    },
+                ) { Text(stringResource(R.string.set_wpp_capture_password_continue)) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showWppExportPasswordDialog = false
+                    wppExportPassword = ""
+                }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
+
     if (confirmClearDiagnostics) {
         AlertDialog(
             onDismissRequest = { confirmClearDiagnostics = false },
@@ -1284,24 +1598,9 @@ private fun SettingsPage(
             title = { Text(stringResource(R.string.set_delete_title)) },
             text = { Text(stringResource(R.string.set_delete_body, measurementCount)) },
             confirmButton = {
-                TextButton(onClick = { confirmDeleteHistory = false; confirmDeleteHistoryFinal = true }) { Text(stringResource(R.string.set_delete_confirm)) }
+                TextButton(onClick = { confirmDeleteHistory = false; onDeleteLocalHistory() }) { Text(stringResource(R.string.set_delete_confirm)) }
             },
             dismissButton = { TextButton(onClick = { confirmDeleteHistory = false }) { Text(stringResource(R.string.cancel)) } },
-        )
-    }
-    if (confirmDeleteHistoryFinal) {
-        AlertDialog(
-            onDismissRequest = { confirmDeleteHistoryFinal = false },
-            title = { Text(stringResource(R.string.set_delete_final_title)) },
-            text = { Text(stringResource(R.string.set_delete_final_body, measurementCount)) },
-            confirmButton = {
-                TextButton(onClick = { confirmDeleteHistoryFinal = false; onDeleteLocalHistory() }) {
-                    Text(stringResource(R.string.set_delete_final_confirm))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmDeleteHistoryFinal = false }) { Text(stringResource(R.string.cancel)) }
-            },
         )
     }
 }

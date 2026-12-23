@@ -169,6 +169,9 @@
     <string name="detail_hide_wpp">Ukryj diagnostykę WPP</string>
     <string name="detail_wpp_source" formatted="true">Źródło WPP %1$d · UID=%2$s; userIdCnt=%3$s; users=%4$s; sourceUserId=%5$s; algo=%6$s</string>
     <string name="detail_wpp_raw" formatted="true">Typy i wartości WPP: %1$s</string>
+    <string name="detail_wpp_audit_summary" formatted="true">Surowe wartości WPP: %1$d · unikalne typy: %2$d\nWyświetlane z wagi: %3$d · obliczone przez Bridge: %4$d</string>
+    <string name="detail_wpp_unknown_types" formatted="true">Typy nierozpoznane przez obecną mapę WPP Bridge: %1$s</string>
+    <string name="detail_wpp_extended_metadata" formatted="true">Metadane algorytmu i rozszerzenia WPP:\n%1$s</string>
     <string name="value_none">—</string>
     <string name="profile_label_wpp_map" formatted="true">Profil: %1$s (mapowanie WPP)</string>
     <string name="profile_label_manual" formatted="true">Profil: %1$s (ręcznie)</string>
@@ -840,28 +843,81 @@
     <string name="set_data_export_create">Utwórz plik</string>
     <string name="vm_measurement_export_done" formatted="true">Zapisano %1$d grup pomiarów w formacie %2$s.</string>
     <string name="vm_measurement_export_failed" formatted="true">Eksport pomiarów nie powiódł się (%1$s).</string>
-    <string name="set_kl_show">Pokaż KL</string>
-    <string name="set_kl_hide">Ukryj KL</string>
-    <string name="set_kl_copy">Kopiuj KL</string>
-    <string name="set_kl_warning">Klucz KL jest poufny. Nie udostępniaj go ani nie przekazuj nikomu. Umożliwia dostęp do Twojego połączenia z wagą.</string>
-    <string name="kl_clip_label">Klucz KL</string>
-    <string name="set_kl_copied">Klucz KL skopiowany do schowka.</string>
-    <string name="set_delete_final_title">Ostatnie potwierdzenie</string>
-    <string name="set_delete_final_body" formatted="true">Czy na pewno usunąć wszystkie %1$d odczytów? Tej operacji nie można cofnąć. Profile, przypisania, klucz KL i dane w Health Connect pozostaną bez zmian.</string>
-    <string name="set_delete_final_confirm">TAK, USUŃ WSZYSTKIE ODCZYTY</string>
-    <string name="set_data_import_button">Importuj wyniki pomiarów (CSV/JSON)</string>
-    <string name="set_config_backup_title">Kopia konfiguracji</string>
-    <string name="set_config_backup_body">Zawiera profile, historię wzrostu, przypisania WPP i źródeł aktywności, ustawienia automatycznego eksportu, język oraz preferencje wyświetlania profili. Historię pomiarów kopiuje się osobno. KL nigdy nie jest dołączany. Rejestracja automatycznego skanowania Bluetooth i uprawnienia Androida pozostają ustawieniami danego telefonu.</string>
-    <string name="set_config_backup_export">Eksportuj konfigurację</string>
-    <string name="set_config_backup_import">Importuj konfigurację</string>
-    <string name="set_config_import_mode_title">Jak zaimportować konfigurację?</string>
-    <string name="set_config_import_mode_body">Przywrócenie zastępuje obecne profile, przypisania i zapisane preferencje danymi z kopii. Scalanie zachowuje obecne wpisy i dodaje lub aktualizuje wpisy z kopii. Żadna opcja nie zmienia historii pomiarów, KL ani danych w Health Connect.</string>
-    <string name="set_config_restore">Przywróć kopię</string>
-    <string name="set_config_merge">Scal</string>
-    <string name="vm_config_export_done">Wyeksportowano kopię konfiguracji. KL i pomiary nie zostały dołączone.</string>
-    <string name="vm_config_export_failed" formatted="true">Eksport konfiguracji nie powiódł się (%1$s).</string>
-    <string name="vm_config_import_done" formatted="true">Zaimportowano konfigurację: profile %1$d, przypisania WPP %2$d, przypisania aktywności %3$d.</string>
-    <string name="vm_config_import_failed" formatted="true">Import konfiguracji nie powiódł się (%1$s).</string>
-    <string name="vm_measurement_import_done" formatted="true">Zaimportowano %1$d nowych odczytów. Importowane odczyty pozostają lokalne i nie są automatycznie eksportowane do Health Connect.</string>
-    <string name="vm_measurement_import_failed" formatted="true">Import pomiarów nie powiódł się (%1$s).</string>
+    <string name="set_wpp_capture_title">Rejestrowanie surowych danych WPP (opcjonalne)</string>
+    <string name="set_wpp_capture_body">Domyślnie wyłączone. Po włączeniu następna kompletna, uwierzytelniona odpowiedź z listą pomiarów zostanie zapisana lokalnie w zaszyfrowanym archiwum. Może zawierać wrażliwe dane pomiarowe, identyfikatory użytkowników wagi i nieznane pola protokołu. KL, sekrety uwierzytelniające ani adres Bluetooth nie są przechwytywane. Nic nie jest wysyłane automatycznie. Wyłączenie rejestrowania zatrzymuje kolejne zapisy, ale zachowuje istniejące archiwum do eksportu.</string>
+    <string name="set_wpp_capture_available">Na tym urządzeniu jest dostępne zaszyfrowane przechwycenie WPP.</string>
+    <string name="set_wpp_capture_empty">Brak zaszyfrowanego przechwycenia WPP. Włącz rejestrowanie i wykonaj synchronizację wagi.</string>
+    <string name="set_wpp_capture_export">Eksportuj zaszyfrowane archiwum WPP</string>
+    <string name="set_wpp_capture_exported">Zaszyfrowane archiwum WPP zostało wyeksportowane.</string>
+    <string name="set_wpp_capture_export_failed">Nie udało się wyeksportować zaszyfrowanego archiwum WPP.</string>
+    <string name="set_wpp_capture_no_capture">Brak archiwum WPP do wyeksportowania.</string>
+    <string name="set_wpp_capture_password_too_short">Hasło eksportu musi mieć co najmniej 12 znaków.</string>
+    <string name="set_wpp_capture_key_missing">Brakuje lokalnego klucza archiwum. Istniejące przechwycenie zachowano, ale nie można go odszyfrować na tym urządzeniu.</string>
+    <string name="set_wpp_capture_key_unavailable">Lokalny klucz archiwum jest niedostępny lub unieważniony. Istniejące przechwycenie zachowano.</string>
+    <string name="set_wpp_capture_archive_corrupt">Lokalne archiwum WPP jest uszkodzone lub nie przeszło uwierzytelnienia. Nie utworzono eksportu.</string>
+    <string name="set_wpp_capture_password_title">Zabezpiecz eksportowane archiwum</string>
+    <string name="set_wpp_capture_password_body">Wybierz hasło o długości co najmniej 12 znaków. Eksportowany plik .wppx zostanie ponownie zaszyfrowany, aby można go było odszyfrować poza tym urządzeniem. Hasło nie jest zapisywane. Zachowaj je osobno i udostępniaj tylko zamierzonemu odbiorcy.</string>
+    <string name="set_wpp_capture_password_label">Hasło eksportu</string>
+    <string name="set_wpp_capture_password_continue">Wybierz plik</string>
+    <string name="indicator_wbs13_observed_status" formatted="true">Zaobserwowany zakres WBS13: %1$s</string>
+    <string name="indicator_legend_wbs13_observed">Zakres referencyjny WBS13 odczytany z aplikacji Withings dla jednego profilu: niski, normalny i wysoki. Dostępny tylko dla zgodnego profilu.</string>
+    <string name="indicator_wbs13_observed_note">Porownanie wykorzystuje procent obliczony z masy skladnika i masy ciala z tego samego wazenia. Progi przepisano z jednego profilu aplikacji Withings Body Smart (mezczyzna, wiek 25-40 lat, 175 cm). Nie jest to opublikowany, uniwersalny algorytm WBS13 i nie przenosimy tych progow na inne profile.</string>
+    <string name="metric_info_wbs13_thresholds" formatted="true">Zaobserwowany zakres normalny: %1$s-%2$s%%.</string>
+    <string name="metric_info_wbs13_profile_scope" formatted="true">Profil kalibracyjny: %1$s.</string>
+    <string name="metric_source_withings_observed_name">Withings Body Smart — zakres zaobserwowany dla jednego profilu</string>
+    <string name="indicator_wbs13_category_low">poniżej zakresu normalnego</string>
+    <string name="indicator_wbs13_category_normal">w zakresie normalnym</string>
+    <string name="indicator_wbs13_category_high">powyżej zakresu normalnego</string>
+    <string name="vm_portable_backup_export_done">Zaszyfrowana kopia zapasowa została zapisana.</string>
+    <string name="vm_portable_backup_import_done" formatted="true">Przywrócono kopię zapasową. Dodano %1$d rekordów pomiarowych.</string>
+    <string name="vm_portable_backup_failed" formatted="true">Operacja kopii zapasowej nie powiodła się (%1$s).</string>
+    <string name="set_portable_backup_description">Utwórz kopię chronioną hasłem, zawierającą konfigurację profili i pełną lokalną historię pomiarów. Klucz KL jest opcjonalny i nigdy nie jest eksportowany jawnym tekstem.</string>
+    <string name="set_portable_backup_create">Utwórz zaszyfrowaną kopię</string>
+    <string name="set_portable_backup_restore">Przywróć zaszyfrowaną kopię</string>
+    <string name="set_portable_backup_create_title">Utwórz zaszyfrowaną kopię</string>
+    <string name="set_portable_backup_create_body">Wybierz hasło o długości co najmniej 12 znaków. To samo hasło będzie potrzebne na nowym urządzeniu. Zachowaj je osobno — aplikacja go nie zapisuje.</string>
+    <string name="set_portable_backup_password">Hasło kopii zapasowej</string>
+    <string name="set_portable_backup_include_kl">Dołącz klucz KL (opcjonalnie, zaszyfrowany)</string>
+    <string name="set_portable_backup_kl_unavailable">Nie ma obecnie zapisanego i zweryfikowanego klucza KL, więc nie można go dołączyć.</string>
+    <string name="set_portable_backup_restore_title">Przywróć zaszyfrowaną kopię</string>
+    <string name="set_portable_backup_restore_body">Podaj hasło użyte podczas tworzenia kopii. Wybierz, które dane przywrócić. KL nie zostanie przywrócony, jeśli jawnie go nie zaznaczysz.</string>
+    <string name="set_portable_backup_restore_configuration">Przywróć konfigurację profili i ustawienia</string>
+    <string name="set_portable_backup_restore_measurements">Przywróć pełną historię pomiarów</string>
+    <string name="set_portable_backup_restore_kl">Przywróć klucz KL (wymaga jawnej zgody)</string>
+    <string name="set_portable_backup_mode">Tryb importu</string>
+    <string name="set_portable_backup_mode_restore">Zastąp wybrane dane</string>
+    <string name="set_portable_backup_mode_merge">Scal z obecnymi danymi</string>
+    <string name="set_portable_backup_restore_warning">Zastąpienie usuwa wybrane lokalne sekcje przed przywróceniem. Scalanie zachowuje obecne pomiary i dodaje brakujące; znaczniki usuniętych rekordów nadal mają pierwszeństwo. Przed kontynuowaniem sprawdź zaznaczone sekcje.</string>
+    <string name="set_portable_backup_continue">Wybierz plik</string>
+    <string name="wz_restore_backup_button">Przywróć dane z kopii zapasowej</string>
+    <string name="wz_restore_backup_title">Przywracanie kopii Withings Bridge</string>
+    <string name="wz_restore_backup_body">Wskaż zaszyfrowany plik .wbbak i podaj hasło. Konfiguracja profili oraz pełna lokalna historia pomiarów zostaną przywrócone w trybie Zastąp. Klucz KL jest opcjonalny i zostanie przywrócony wyłącznie po zaznaczeniu.</string>
+    <string name="wz_restore_backup_kl">Przywróć klucz KL z tej kopii</string>
+
+<string name="set_kl_show">Pokaż KL</string>
+<string name="set_kl_hide">Ukryj KL</string>
+<string name="set_kl_copy">Kopiuj KL</string>
+<string name="set_kl_warning">Klucz KL jest poufny. Nie udostępniaj go ani nie przekazuj nikomu. Umożliwia dostęp do Twojego połączenia z wagą.</string>
+<string name="kl_clip_label">Klucz KL</string>
+<string name="set_kl_copied">Klucz KL skopiowany do schowka.</string>
+<string name="set_delete_final_title">Ostatnie potwierdzenie</string>
+<string name="set_delete_final_body" formatted="true">Czy na pewno usunąć wszystkie %1$d odczytów? Tej operacji nie można cofnąć. Profile, przypisania, klucz KL i dane w Health Connect pozostaną bez zmian.</string>
+<string name="set_delete_final_confirm">TAK, USUŃ WSZYSTKIE ODCZYTY</string>
+<string name="set_data_import_button">Importuj wyniki pomiarów (CSV/JSON)</string>
+<string name="set_config_backup_title">Kopia konfiguracji</string>
+<string name="set_config_backup_body">Zawiera profile, historię wzrostu, przypisania WPP i źródeł aktywności, ustawienia automatycznego eksportu, język oraz preferencje wyświetlania profili. Historię pomiarów kopiuje się osobno. KL nigdy nie jest dołączany. Rejestracja automatycznego skanowania Bluetooth i uprawnienia Androida pozostają ustawieniami danego telefonu.</string>
+<string name="set_config_backup_export">Eksportuj konfigurację</string>
+<string name="set_config_backup_import">Importuj konfigurację</string>
+<string name="set_config_import_mode_title">Jak zaimportować konfigurację?</string>
+<string name="set_config_import_mode_body">Przywrócenie zastępuje obecne profile, przypisania i zapisane preferencje danymi z kopii. Scalanie zachowuje obecne wpisy i dodaje lub aktualizuje wpisy z kopii. Żadna opcja nie zmienia historii pomiarów, KL ani danych w Health Connect.</string>
+<string name="set_config_restore">Przywróć kopię</string>
+<string name="set_config_merge">Scal</string>
+<string name="vm_config_export_done">Wyeksportowano kopię konfiguracji. KL i pomiary nie zostały dołączone.</string>
+<string name="vm_config_export_failed" formatted="true">Eksport konfiguracji nie powiódł się (%1$s).</string>
+<string name="vm_config_import_done" formatted="true">Zaimportowano konfigurację: profile %1$d, przypisania WPP %2$d, przypisania aktywności %3$d.</string>
+<string name="vm_config_import_failed" formatted="true">Import konfiguracji nie powiódł się (%1$s).</string>
+<string name="vm_measurement_import_done" formatted="true">Zaimportowano %1$d nowych odczytów. Importowane odczyty pozostają lokalne i nie są automatycznie eksportowane do Health Connect.</string>
+<string name="vm_measurement_import_failed" formatted="true">Import pomiarów nie powiódł się (%1$s).</string>
+    <string name="set_config_legacy_import_button">Importuj starszą kopię konfiguracji</string>
+    <string name="set_config_legacy_import_body">Dla kopii konfiguracji JSON utworzonych przez starsze wersje. Import pomiarów CSV/JSON jest dostępny osobno.</string>
 </resources>

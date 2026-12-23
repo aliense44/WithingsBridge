@@ -20,6 +20,53 @@ import kotlinx.coroutines.flow.first
 
 @RunWith(AndroidJUnit4::class)
 class RoomMigrationInstrumentedTest {
+
+    @Test
+    fun migration8To9PreservesExistingRowsAndAllowsDiagnosticRoundTrip() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val databaseName = "migration-v8-v9-test-${System.nanoTime()}.db"
+        val helper = FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name(databaseName)
+                .callback(object : SupportSQLiteOpenHelper.Callback(8) {
+                    override fun onCreate(db: SupportSQLiteDatabase) {
+                        db.execSQL(
+                            "CREATE TABLE measurements (" +
+                                "id TEXT NOT NULL PRIMARY KEY, weightKg REAL NOT NULL)",
+                        )
+                        db.execSQL(
+                            "INSERT INTO measurements(id, weightKg) VALUES('existing-v8-row', 81.25)",
+                        )
+                    }
+
+                    override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+                })
+                .build(),
+        )
+        try {
+            val db = helper.writableDatabase
+            BridgeDatabase.MIGRATION_8_9.migrate(db)
+
+            db.query("SELECT id, weightKg, wppDiagnostics FROM measurements WHERE id = 'existing-v8-row'").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("existing-v8-row", cursor.getString(0))
+                assertEquals(81.25, cursor.getDouble(1), 0.0)
+                assertEquals("", cursor.getString(2))
+            }
+
+            db.execSQL(
+                "UPDATE measurements SET wppDiagnostics = 'Value[0]: type=177; raw=451' WHERE id = 'existing-v8-row'",
+            )
+            db.query("SELECT wppDiagnostics FROM measurements WHERE id = 'existing-v8-row'").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("Value[0]: type=177; raw=451", cursor.getString(0))
+            }
+        } finally {
+            helper.close()
+            context.deleteDatabase(databaseName)
+        }
+    }
+
     @Test
     fun freshDatabaseHasNoSeedProfilesOrMeasurementRows() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -42,7 +89,7 @@ class RoomMigrationInstrumentedTest {
             legacy.close()
 
             val database = Room.databaseBuilder(context, BridgeDatabase::class.java, databaseName)
-                .addMigrations(BridgeDatabase.MIGRATION_1_2, BridgeDatabase.MIGRATION_2_3, BridgeDatabase.MIGRATION_3_4, BridgeDatabase.MIGRATION_4_5, BridgeDatabase.MIGRATION_5_6, BridgeDatabase.MIGRATION_6_7, BridgeDatabase.MIGRATION_7_8)
+                .addMigrations(BridgeDatabase.MIGRATION_1_2, BridgeDatabase.MIGRATION_2_3, BridgeDatabase.MIGRATION_3_4, BridgeDatabase.MIGRATION_4_5, BridgeDatabase.MIGRATION_5_6, BridgeDatabase.MIGRATION_6_7, BridgeDatabase.MIGRATION_7_8, BridgeDatabase.MIGRATION_8_9)
                 .build()
             try {
                 val migrated = database.measurements().findById("synthetic-migration-row")
@@ -51,6 +98,7 @@ class RoomMigrationInstrumentedTest {
                 assertEquals("MANUAL", migrated.profileAssignmentSource)
                 assertEquals("User 1", migrated.manualProfile)
                 assertEquals("WYEKSPORTOWANO", migrated.exportStatus)
+                assertEquals("", migrated.wppDiagnostics)
 
                 val profile = database.localProfiles().find("User 1")
                 assertNotNull(profile)
@@ -80,7 +128,7 @@ class RoomMigrationInstrumentedTest {
                 close()
             }
             val database = Room.databaseBuilder(context, BridgeDatabase::class.java, databaseName)
-                .addMigrations(BridgeDatabase.MIGRATION_4_5, BridgeDatabase.MIGRATION_5_6, BridgeDatabase.MIGRATION_6_7, BridgeDatabase.MIGRATION_7_8)
+                .addMigrations(BridgeDatabase.MIGRATION_4_5, BridgeDatabase.MIGRATION_5_6, BridgeDatabase.MIGRATION_6_7, BridgeDatabase.MIGRATION_7_8, BridgeDatabase.MIGRATION_8_9)
                 .build()
             try {
                 val measurement = database.measurements().findById("v4-measurement")
@@ -183,7 +231,7 @@ class RoomMigrationInstrumentedTest {
             }
 
             val database = Room.databaseBuilder(context, BridgeDatabase::class.java, databaseName)
-                .addMigrations(BridgeDatabase.MIGRATION_6_7, BridgeDatabase.MIGRATION_7_8)
+                .addMigrations(BridgeDatabase.MIGRATION_6_7, BridgeDatabase.MIGRATION_7_8, BridgeDatabase.MIGRATION_8_9)
                 .build()
             try {
                 val measurement = database.measurements().findById("v4-measurement")
@@ -235,7 +283,7 @@ class RoomMigrationInstrumentedTest {
                 helper.close()
             }
             val database = Room.databaseBuilder(context, BridgeDatabase::class.java, databaseName)
-                .addMigrations(BridgeDatabase.MIGRATION_7_8)
+                .addMigrations(BridgeDatabase.MIGRATION_7_8, BridgeDatabase.MIGRATION_8_9)
                 .build()
             try {
                 val profile = database.localProfiles().find("User 1")

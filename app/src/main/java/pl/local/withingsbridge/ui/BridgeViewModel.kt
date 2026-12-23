@@ -28,6 +28,8 @@ import pl.local.withingsbridge.ble.SyncResult
 import pl.local.withingsbridge.ble.BleScanSnapshot
 import pl.local.withingsbridge.data.BridgeDatabase
 import pl.local.withingsbridge.data.Diagnostics
+import pl.local.withingsbridge.data.WppCaptureExportResult
+import pl.local.withingsbridge.data.WppDiagnosticCaptureStore
 import pl.local.withingsbridge.data.MeasurementEntity
 import pl.local.withingsbridge.data.MeasurementCsv
 import pl.local.withingsbridge.data.MeasurementExportFormat
@@ -82,8 +84,17 @@ class BridgeViewModel private constructor(
     internal constructor(application: Application, secretStore: LocalSecretStore) : this(application, secretStore, Unit)
 
     private val diagnostics = Diagnostics(application)
+    private val wppCaptureStore = WppDiagnosticCaptureStore(application)
+    private val _wppCaptureEnabled = MutableStateFlow(wppCaptureStore.isEnabled)
+    val wppCaptureEnabled = _wppCaptureEnabled.asStateFlow()
+    // Archive metadata is read asynchronously; never touch AtomicFile on the main thread.
+    private val _wppCaptureAvailable = MutableStateFlow(false)
+    val wppCaptureAvailable = _wppCaptureAvailable.asStateFlow()
     private val repository = MeasurementRepository(BridgeDatabase.get(application))
     private val configurationBackup = ConfigurationBackupStore(application, BridgeDatabase.get(application))
+    private val portableBackup = PortableBackupStore(application, BridgeDatabase.get(application), configurationBackup, secretStore)
+    private val _configurationImportVersion = MutableStateFlow(0)
+    val configurationImportVersion = _configurationImportVersion.asStateFlow()
     private val healthConnect = HealthConnectBridge(application)
     private val healthActivity = HealthActivityBridge(application)
     private val healthActivityPreferences = HealthActivityPreferences(application)
@@ -91,8 +102,6 @@ class BridgeViewModel private constructor(
     private val exportService = HealthExportService(application)
     // Keystore access can block; start from a neutral placeholder and refresh off the main thread in init.
     private val _klStatus = MutableStateFlow(KlStoreStatus(KlStoreStage.NOT_SAVED))
-    private val _configurationImportVersion = MutableStateFlow(0)
-    val configurationImportVersion = _configurationImportVersion.asStateFlow()
 
     val measurements = repository.measurements.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val latest = repository.latest.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -189,6 +198,7 @@ class BridgeViewModel private constructor(
         onStatus = { _status.value = it },
         onScanDiagnostics = { _bleScanDiagnostics.value = it },
         onPhase = { phase, failure -> SyncCoordinator.publish(token, phase, failure) },
+        onWppCaptureStored = { refreshWppCaptureAvailability() },
         onFinished = { _, _ ->
             SyncCoordinator.release(token)
             if (manualToken == token) {
@@ -211,6 +221,7 @@ class BridgeViewModel private constructor(
     )
 
     init {
+        refreshWppCaptureAvailability()
         viewModelScope.launch {
             autoBleStateStore.lastSyncChanges().collect { millis ->
                 // The worker writes the same definition to SharedPreferences; mirror it into the UI state immediately.
@@ -340,11 +351,6 @@ class BridgeViewModel private constructor(
         }
     }
 
-    suspend fun readKlForDisplay(): String? = withContext(Dispatchers.IO) {
-        val chars = runCatching { secretStore.read() }.getOrNull() ?: return@withContext null
-        try { String(chars) } finally { chars.fill('\u0000') }
-    }
-
     fun removeKl() {
         viewModelScope.launch {
             try {
@@ -469,23 +475,69 @@ class BridgeViewModel private constructor(
         }
     }
 
-
-    fun exportConfiguration(uri: Uri) {
+    internal fun exportPortableBackup(uri: Uri, password: CharArray, includeKl: Boolean) {
         viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    val content = configurationBackup.export()
-                    getApplication<Application>().contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use {
-                        it.write(content)
-                    } ?: error("Could not open the selected backup destination.")
-                }
+            try {
+                val summary = portableBackup.export(uri, password, includeKl)
+                diagnostics.add(
+                    "Backup: encrypted full backup exported; measurements=${summary.measurements}; " +
+                        "deleted_markers=${summary.deletedMeasurementMarkers}; profiles=${summary.profiles}; kl_included=${summary.includesKl}."
+                )
+                _status.value = getApplication<Application>().ls(R.string.vm_portable_backup_export_done)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                diagnostics.add("Backup: export failed; exception=${e.javaClass.simpleName}.")
+                _status.value = getApplication<Application>().ls(R.string.vm_portable_backup_failed, e.javaClass.simpleName)
+            } finally {
+                password.fill('\u0000')
             }
-            result.onSuccess {
-                diagnostics.add("Data: exported configuration backup; measurements and KL excluded.")
-                _status.value = getApplication<Application>().ls(R.string.vm_config_export_done)
-            }.onFailure { error ->
-                diagnostics.add("Data: configuration export failed; exception=${error.javaClass.simpleName}.")
-                _status.value = getApplication<Application>().ls(R.string.vm_config_export_failed, error.javaClass.simpleName)
+        }
+    }
+
+    internal fun importPortableBackup(
+        uri: Uri,
+        password: CharArray,
+        mode: ConfigurationImportMode,
+        restoreConfiguration: Boolean,
+        restoreMeasurements: Boolean,
+        restoreKl: Boolean,
+    ) {
+        viewModelScope.launch {
+            try {
+                val summary = portableBackup.import(
+                    uri = uri,
+                    password = password,
+                    mode = mode,
+                    restoreConfiguration = restoreConfiguration,
+                    restoreMeasurements = restoreMeasurements,
+                    restoreKl = restoreKl,
+                )
+                summary.configuration?.let {
+                    _configurationImportVersion.value += 1
+                    _activityMappings.value = healthActivityPreferences.mappings()
+                    _activityLegacyProfile.value = healthActivityPreferences.legacyDeviceProfile()
+                    _autoExportSettings.value = autoExportSettingsStore.read()
+                    if (_autoExportSettings.value.enabled) {
+                        AutomaticExportScheduler.scheduleEnabledProfiles(getApplication<Application>())
+                    }
+                }
+                if (summary.klRestored) _klStatus.value = secretStore.inspectOffMain()
+                diagnostics.add(
+                    "Backup: encrypted backup restored; measurements_added=${summary.measurementsAdded}; " +
+                        "measurements_in_backup=${summary.measurementsInBackup}; kl_restored=${summary.klRestored}."
+                )
+                _status.value = getApplication<Application>().ls(
+                    R.string.vm_portable_backup_import_done,
+                    summary.measurementsAdded,
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                diagnostics.add("Backup: import failed; exception=${e.javaClass.simpleName}.")
+                _status.value = getApplication<Application>().ls(R.string.vm_portable_backup_failed, e.javaClass.simpleName)
+            } finally {
+                password.fill('\u0000')
             }
         }
     }
@@ -1130,6 +1182,29 @@ class BridgeViewModel private constructor(
         viewModelScope.launch {
             val archived = repository.archiveProfile(profile)
             _status.value = if (archived) getApplication<Application>().ls(R.string.vm_profile_archived) else getApplication<Application>().ls(R.string.vm_profile_not_found)
+        }
+    }
+
+    fun setWppCaptureEnabled(enabled: Boolean) {
+        wppCaptureStore.setEnabled(enabled)
+        _wppCaptureEnabled.value = enabled
+        diagnostics.add("WPP diagnostic capture: user opt-in changed; enabled=$enabled.")
+    }
+
+    suspend fun exportWppCapture(uri: Uri, password: CharArray): WppCaptureExportResult = try {
+        withContext(Dispatchers.IO) {
+            val result = wppCaptureStore.exportEncrypted(uri, password)
+            _wppCaptureAvailable.value = runCatching { wppCaptureStore.hasCapture }.getOrDefault(false)
+            diagnostics.add("WPP diagnostic capture: explicit export completed; result=${result.name}.")
+            result
+        }
+    } finally {
+        password.fill('\u0000')
+    }
+
+    fun refreshWppCaptureAvailability() {
+        viewModelScope.launch(Dispatchers.IO) {
+            _wppCaptureAvailable.value = runCatching { wppCaptureStore.hasCapture }.getOrDefault(false)
         }
     }
 

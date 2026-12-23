@@ -107,6 +107,154 @@ class WppMeasurementParserTest {
         assertEquals(listOf(999), MeasurementMapper.unknownTypes(record.values))
     }
 
+
+    @Test
+    fun keepsAlgorithmVersionAlgoParamsFirmwarePositionAndUnknownTlvs() {
+        val payload = tlv(
+            Wpp.T_STORED_META,
+            meta(uid = 31, userCount = 1, userIds = listOf(27), attribution = 0, timestamp = 1_800_000_100),
+        ) +
+            tlv(Wpp.T_STORED_META_EXTEND, byteArrayOf(0)) +
+            tlv(Wpp.T_FIRMWARE_VERSION, u32(0x01020304L)) +
+            tlv(Wpp.T_MEASURE_ATTRIBUT, u32(9)) +
+            data(type = 177, raw = 451, exponent = 0) +
+            tlv(Wpp.T_ALGORITHM_VERSION, u32(77) + u32(4)) +
+            tlv(Wpp.T_ALGO_PARAM, u16(7) + u32(555)) +
+            tlv(Wpp.T_ALGO_PARAM, u16(8) + u32(666)) +
+            tlv(Wpp.T_STORED_DATA_EXTEND_POS, byteArrayOf(3)) +
+            data(type = 178, raw = 409, exponent = 0) +
+            tlv(Wpp.T_ALGORITHM_VERSION, u32(78) + u32(5)) +
+            tlv(3000, byteArrayOf(0xca.toByte(), 0xfe.toByte())) +
+            tlv(Wpp.T_NULL, byteArrayOf())
+
+        val parsed = WppMeasurementParser.parsePayloads(listOf(payload))
+        val record = parsed.records.single()
+
+        assertEquals(0, record.algorithm)
+        assertEquals(0x01020304, record.firmwareVersion)
+        assertEquals(9L, record.measureAttribut)
+        assertEquals(2, record.values.size)
+
+        assertEquals(
+            listOf(0, 1),
+            parsed.rawObjects.filter { it.type == Wpp.T_STORED_DATA }.map { it.measurementIndex },
+        )
+        assertEquals(
+            listOf(0, 1),
+            parsed.rawObjects.filter { it.type == Wpp.T_ALGORITHM_VERSION }.map { it.measurementIndex },
+        )
+
+        val first = record.values[0]
+        assertEquals(177, first.type)
+        assertEquals(451, first.rawValue)
+        assertEquals(3, first.position)
+        assertEquals(listOf(WppAlgorithmVersion(77, 4)), first.algorithmVersions)
+        assertEquals(listOf(WppAlgorithmParameter(7, 555), WppAlgorithmParameter(8, 666)), first.algorithmParameters)
+
+        val second = record.values[1]
+        assertEquals(178, second.type)
+        assertEquals(listOf(WppAlgorithmVersion(78, 5)), second.algorithmVersions)
+        assertTrue(second.algorithmParameters.isEmpty())
+
+        val unknownObject = record.rawObjects.single { it.type == 3000 }
+        assertEquals("CAFE", unknownObject.valueHex)
+        assertEquals(null, unknownObject.measurementIndex)
+
+        val diagnostic = WppDiagnosticFormatter.format(record)
+        assertTrue(diagnostic.contains("AlgorithmVersion: type=77, version=4"))
+        assertTrue(diagnostic.contains("AlgoParam: id=7, value=555"))
+        assertTrue(diagnostic.contains("valueHex=CAFE"))
+
+        val entity = MeasurementMapper.toEntity(record)
+        assertTrue(entity.wppDiagnostics.contains("AlgorithmVersion: type=77, version=4"))
+        assertTrue(entity.wppDiagnostics.contains("AlgoParam: id=7, value=555"))
+    }
+
+
+    @Test
+    fun preservesUnknownTlvBeforeFirstMeasurementWithoutInventingValueAssociation() {
+        val payload = tlv(3001, byteArrayOf(0x12, 0x34)) +
+            tlv(
+                Wpp.T_STORED_META,
+                meta(uid = 32, userCount = 1, userIds = listOf(27), attribution = 0, timestamp = 1_800_000_101),
+            ) +
+            data(type = 189, raw = 517, exponent = 0) +
+            tlv(Wpp.T_NULL, byteArrayOf())
+
+        val record = WppMeasurementParser.parsePayloads(listOf(payload)).records.single()
+        val leading = record.rawObjects.single { it.type == 3001 }
+
+        assertEquals("1234", leading.valueHex)
+        assertEquals(null, leading.measurementIndex)
+    }
+
+    @Test
+    fun malformedKnownExtensionLengthIsPreservedButNotDecoded() {
+        val payload = tlv(
+            Wpp.T_STORED_META,
+            meta(uid = 33, userCount = 1, userIds = listOf(27), attribution = 0, timestamp = 1_800_000_102),
+        ) +
+            data(type = 177, raw = 451, exponent = 0) +
+            tlv(Wpp.T_ALGO_PARAM, byteArrayOf(0x00, 0x07, 0x00)) +
+            tlv(Wpp.T_ALGORITHM_VERSION, byteArrayOf(0x00, 0x00, 0x00)) +
+            tlv(Wpp.T_NULL, byteArrayOf())
+
+        val parsed = WppMeasurementParser.parsePayloads(listOf(payload))
+        val record = parsed.records.single()
+        val value = record.values.single()
+
+        assertTrue(value.algorithmParameters.isEmpty())
+        assertTrue(value.algorithmVersions.isEmpty())
+        assertTrue(record.rawObjects.any { it.type == Wpp.T_ALGO_PARAM && it.measurementIndex == null })
+        assertTrue(record.rawObjects.any { it.type == Wpp.T_ALGORITHM_VERSION && it.measurementIndex == null })
+        assertEquals(
+            listOf(Wpp.T_STORED_META, Wpp.T_STORED_DATA, Wpp.T_ALGO_PARAM, Wpp.T_ALGORITHM_VERSION, Wpp.T_NULL),
+            parsed.rawObjects.map { it.type },
+        )
+        assertEquals("000700", parsed.rawObjects[2].valueHex)
+    }
+
+    @Test
+    fun rawObjectIndexPreservesWireOrderPayloadIndexesAndHeaderOffsets() {
+        val leadingUnknown = tlv(3001, byteArrayOf(0x12, 0x34))
+        val storedMeta = tlv(
+            Wpp.T_STORED_META,
+            meta(uid = 44, userCount = 0, userIds = emptyList(), attribution = 0, timestamp = 1_800_000_104),
+        )
+        val metaExtend = tlv(Wpp.T_STORED_META_EXTEND, byteArrayOf(9))
+        val firstPayload = leadingUnknown + storedMeta + metaExtend
+
+        val storedData = data(type = 177, raw = 451, exponent = 0)
+        // This is a structurally valid TLV whose known extension payload has an invalid length.
+        val malformedAlgoParam = tlv(Wpp.T_ALGO_PARAM, byteArrayOf(0x01, 0x02, 0x03))
+        val terminator = tlv(Wpp.T_NULL, byteArrayOf())
+        val secondPayload = storedData + malformedAlgoParam + terminator
+
+        val parsed = WppMeasurementParser.parsePayloads(listOf(firstPayload, secondPayload))
+
+        assertTrue(parsed.endedWithNull)
+        assertEquals(
+            listOf(3001, Wpp.T_STORED_META, Wpp.T_STORED_META_EXTEND, Wpp.T_STORED_DATA, Wpp.T_ALGO_PARAM, Wpp.T_NULL),
+            parsed.rawObjects.map { it.type },
+        )
+        assertEquals(listOf(0, 0, 0, 1, 1, 1), parsed.rawObjects.map { it.payloadIndex })
+        assertEquals(listOf(0, 6, 21, 0, 12, 19), parsed.rawObjects.map { it.offset })
+        assertEquals("1234", parsed.rawObjects.first().valueHex)
+        assertEquals("010203", parsed.rawObjects[4].valueHex)
+
+        val record = parsed.records.single()
+        val leading = record.rawObjects.single { it.type == 3001 }
+        assertEquals(null, leading.measurementIndex)
+        assertEquals(0, leading.payloadIndex)
+        assertEquals(0, leading.offset)
+
+        val malformed = record.rawObjects.single { it.type == Wpp.T_ALGO_PARAM }
+        assertEquals(null, malformed.measurementIndex)
+        assertEquals(1, malformed.payloadIndex)
+        assertEquals(12, malformed.offset)
+        assertTrue(record.values.single().algorithmParameters.isEmpty())
+    }
+
     @Test
     fun semanticDedupeDoesNotDependOnUnstableUidOrUserIds() {
         val values = listOf(WppValue(1, 72_000, -3), WppValue(8, 14_400, -3))

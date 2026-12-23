@@ -74,3 +74,34 @@ client record id (see [HEALTH_CONNECT_EXPORT.md](HEALTH_CONNECT_EXPORT.md)).
   preserved in `rawValues`.
 - BMI is a local, clearly marked calculation from weight and the profile height valid at the measurement time. It is
   never written to Health Connect, which has no BMI record type.
+
+
+## Extended WPP metadata retained by the audit build
+
+The parser also retains protocol extensions without assigning them a medical meaning:
+
+| WPP object ID | Object | Parsed fields | Scope |
+|---:|---|---|---|
+| 299 | StoredMeasureMetaExtend | `algo` | Measurement group |
+| 329 | AlgorithmVersion | `type`, `version` | Most recently received StoredMeasureData |
+| 330 | FirmwareVersion | `version` | Measurement group |
+| 2451 | StoredMeasureDataExtendPos | `position` | Most recently received StoredMeasureData |
+| 2489 | AlgoParam | `id`, `value` (multiple entries retained) | Most recently received StoredMeasureData |
+| 2530 | MeasureAttribut | unsigned `value` | Measurement group |
+
+The parser retains the raw value bytes of each structurally delimited TLV as hexadecimal data alongside decoded fields. `ParsedMeasurements.rawObjects` is the response-wide index in original wire order and includes known objects, unknown objects, malformed known-extension payloads, and the `T_NULL` terminator. Each entry records its original payload index and the byte offset of the four-byte TLV header within that payload. Per-record `WppMeasurement.rawObjects` remains a separate, conservative view: unknown objects are retained as group/unassociated objects and are not assigned to a measurement value. A malformed extension payload is retained even when its size prevents decoding. The original stored-list payload bytes remain the authoritative lossless source; the parser index does not rewrite them.
+
+This is diagnostic information only: no additional WPP type is mapped to a metric, no meaning is assigned to unknown fields, and no calculation or export behaviour changes as a result. The response-wide `ParsedMeasurements.rawObjects` index, its payload offsets, and the complete original payloads are not persisted in Room. The existing `wppDiagnostics` column continues to store the reduced, formatted per-record audit string produced by the mapper (including the raw HEX values that the current formatter already selects); it is not a substitute for the complete response-wide TLV index. The opt-in encrypted capture is a separate file-based feature and is not part of this parser change.
+
+
+### Raw-object association rules
+
+The original Withings parser associates `StoredMeasureDataExtendPos`, `AlgoParam` and `AlgorithmVersion` with the most recently received `StoredMeasureData` in the current group. The audit parser follows that ordering only for these known object classes. Their payload sizes and field widths are taken from the generated Withings WPP classes: position 1 byte, AlgoParam 6 bytes (`short id` + `int value`), AlgorithmVersion 8 bytes (`int type` + `int version`), FirmwareVersion 4 bytes, and MeasureAttribut 4 bytes.
+
+Unknown TLV objects are deliberately not assigned to a measurement value. They are retained as group/unassociated HEX payloads. Leading unknown objects received before the first StoredMeasureMeta are carried forward as unassociated objects in the first parsed group. This is diagnostic preservation, not a claim about their protocol meaning.
+
+### Raw TLV location metadata
+
+`Tlv.offset` is the byte offset of the TLV header (type + length), not the start of its value. `WppRawObject.payloadIndex` identifies which stored-list notification payload contained the object. These two fields allow an analyst to locate the raw value in the original payload without guessing how TLVs are associated across payload boundaries. `measurementIndex` is retained for compatibility with the current model and denotes a decoded value index only when that association is established by the existing parser rules; `null` means no such association was established.
+
+The strict TLV framing check is unchanged: a declared TLV length extending beyond the payload still causes parsing to fail as before. In that case the response bytes themselves must be preserved by the capture layer; the parser does not attempt to resynchronise or infer a new TLV boundary. Up to three trailing alignment bytes that do not form a complete four-byte TLV header are likewise not presented as TLV objects.
