@@ -241,7 +241,7 @@ internal class PortableBackupStore(
                 measurementsAdded = addedMeasurements,
                 measurementsInBackup = selectedMeasurements?.records?.size ?: 0,
                 deletedMeasurementMarkers = selectedMeasurements?.deleted?.size ?: 0,
-                configuration = configSummary,
+                configuration = configurationCommit?.summary,
                 klRestored = importedKl != null,
             )
         } finally {
