@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.4.0 — Biomarker references and portable backup
+
+- Version 2.4.0 (versionCode 20). Application id, namespace and signing configuration remain unchanged.
+- Added profile-scoped body-composition reference indicators with explicit demographic requirements and documented research limitations.
+- Added password-protected portable backup export/import for configuration, measurement history, deletion markers and optional KL key, with RESTORE and MERGE modes and transactional Room writes.
+- Preserved historical profile assignments and safely reconciled imported profile references.
+- Retained the WBS13 WPP diagnostic capture and decoder improvements from the preceding development line.
+- Updated release-version regression coverage.
+
+
 ## 2.3.4 — WPP audit build
 
 - Version 2.3.4 (versionCode 18). Dedicated audit branch based on the 2.3.3 development state.
