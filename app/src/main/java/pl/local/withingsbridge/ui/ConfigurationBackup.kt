@@ -49,6 +49,11 @@ internal class ConfigurationBackupStore(
     private val profilePreferences = ProfilePreferences(appContext)
 
     suspend fun export(): String = withContext(Dispatchers.IO) {
+        database.withTransaction { exportInTransaction() }
+    }
+
+    /** Reads the Room-backed parts of a backup while the caller owns the database snapshot transaction. */
+    suspend fun exportInTransaction(): String {
         val profiles = database.localProfiles().getAll()
         val activeProfileNames = profiles.filterNot(LocalProfile::archived)
             .mapTo(mutableSetOf()) { it.name.lowercase() }
