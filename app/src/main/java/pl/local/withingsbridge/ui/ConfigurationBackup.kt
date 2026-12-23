@@ -1,5 +1,6 @@
 package pl.local.withingsbridge.ui
 
+import java.math.BigDecimal
 import android.content.Context
 import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
@@ -419,24 +420,14 @@ internal class ConfigurationBackupStore(
 
     private fun JSONObject.requiredLong(key: String): Long {
         val value = get(key) as? Number ?: error("Invalid '$key' field in configuration backup.")
-        val doubleValue = value.toDouble()
-        require(doubleValue.isFinite() && doubleValue >= Long.MIN_VALUE.toDouble() && doubleValue <= Long.MAX_VALUE.toDouble()) {
-            "Invalid '$key' field in configuration backup."
-        }
-        val longValue = value.toLong()
-        require(longValue.toDouble() == doubleValue) { "Invalid '$key' field in configuration backup." }
-        return longValue
+        return runCatching { BigDecimal(value.toString()).longValueExact() }
+            .getOrElse { error("Invalid '$key' field in configuration backup.") }
     }
 
     private fun JSONObject.requiredInt(key: String): Int {
         val value = get(key) as? Number ?: error("Invalid '$key' field in configuration backup.")
-        val doubleValue = value.toDouble()
-        require(doubleValue.isFinite() && doubleValue >= Int.MIN_VALUE.toDouble() && doubleValue <= Int.MAX_VALUE.toDouble()) {
-            "Invalid '$key' field in configuration backup."
-        }
-        val intValue = value.toInt()
-        require(intValue.toDouble() == doubleValue) { "Invalid '$key' field in configuration backup." }
-        return intValue
+        return runCatching { BigDecimal(value.toString()).intValueExact() }
+            .getOrElse { error("Invalid '$key' field in configuration backup.") }
     }
 
     private fun JSONObject.nullableStringStrict(key: String): String? {
@@ -451,13 +442,8 @@ internal class ConfigurationBackupStore(
         val value = get(key)
         if (value === JSONObject.NULL) return null
         val number = value as? Number ?: error("Invalid '$key' field in configuration backup.")
-        val doubleValue = number.toDouble()
-        require(doubleValue.isFinite() && doubleValue >= Int.MIN_VALUE.toDouble() && doubleValue <= Int.MAX_VALUE.toDouble()) {
-            "Invalid '$key' field in configuration backup."
-        }
-        val intValue = number.toInt()
-        require(intValue.toDouble() == doubleValue) { "Invalid '$key' field in configuration backup." }
-        return intValue
+        return runCatching { BigDecimal(number.toString()).intValueExact() }
+            .getOrElse { error("Invalid '$key' field in configuration backup.") }
     }
 
     private fun JSONObject.putNullable(key: String, value: Any?): JSONObject =
