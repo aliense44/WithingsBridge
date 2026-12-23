@@ -91,6 +91,10 @@ class BridgeViewModel private constructor(
     private val _wppCaptureAvailable = MutableStateFlow(false)
     val wppCaptureAvailable = _wppCaptureAvailable.asStateFlow()
     private val repository = MeasurementRepository(BridgeDatabase.get(application))
+    private val configurationBackup = ConfigurationBackupStore(application, BridgeDatabase.get(application))
+    private val portableBackup = PortableBackupStore(application, BridgeDatabase.get(application), configurationBackup, secretStore)
+    private val _configurationImportVersion = MutableStateFlow(0)
+    val configurationImportVersion = _configurationImportVersion.asStateFlow()
     private val healthConnect = HealthConnectBridge(application)
     private val healthActivity = HealthActivityBridge(application)
     private val healthActivityPreferences = HealthActivityPreferences(application)
@@ -468,6 +472,73 @@ class BridgeViewModel private constructor(
             val deleted = repository.deleteMeasurements(pl.local.withingsbridge.data.MeasurementDeletion.idsFor(measurements))
             diagnostics.add("Data: the user deleted $deleted local measurement records from history.")
             _status.value = getApplication<Application>().ls(R.string.vm_measurement_deleted, deleted)
+        }
+    }
+
+    internal fun exportPortableBackup(uri: Uri, password: CharArray, includeKl: Boolean) {
+        viewModelScope.launch {
+            try {
+                val summary = portableBackup.export(uri, password, includeKl)
+                diagnostics.add(
+                    "Backup: encrypted full backup exported; measurements=${summary.measurements}; " +
+                        "deleted_markers=${summary.deletedMeasurementMarkers}; profiles=${summary.profiles}; kl_included=${summary.includesKl}."
+                )
+                _status.value = getApplication<Application>().ls(R.string.vm_portable_backup_export_done)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                diagnostics.add("Backup: export failed; exception=${e.javaClass.simpleName}.")
+                _status.value = getApplication<Application>().ls(R.string.vm_portable_backup_failed, e.javaClass.simpleName)
+            } finally {
+                password.fill('\\u0000')
+            }
+        }
+    }
+
+    internal fun importPortableBackup(
+        uri: Uri,
+        password: CharArray,
+        mode: ConfigurationImportMode,
+        restoreConfiguration: Boolean,
+        restoreMeasurements: Boolean,
+        restoreKl: Boolean,
+    ) {
+        viewModelScope.launch {
+            try {
+                val summary = portableBackup.import(
+                    uri = uri,
+                    password = password,
+                    mode = mode,
+                    restoreConfiguration = restoreConfiguration,
+                    restoreMeasurements = restoreMeasurements,
+                    restoreKl = restoreKl,
+                )
+                summary.configuration?.let {
+                    _configurationImportVersion.value += 1
+                    _activityMappings.value = healthActivityPreferences.mappings()
+                    _activityLegacyProfile.value = healthActivityPreferences.legacyDeviceProfile()
+                    _autoExportSettings.value = autoExportSettingsStore.read()
+                    if (_autoExportSettings.value.enabled) {
+                        AutomaticExportScheduler.scheduleEnabledProfiles(getApplication<Application>())
+                    }
+                }
+                if (summary.klRestored) _klStatus.value = secretStore.inspectOffMain()
+                diagnostics.add(
+                    "Backup: encrypted backup restored; measurements_added=${summary.measurementsAdded}; " +
+                        "measurements_in_backup=${summary.measurementsInBackup}; kl_restored=${summary.klRestored}."
+                )
+                _status.value = getApplication<Application>().ls(
+                    R.string.vm_portable_backup_import_done,
+                    summary.measurementsAdded,
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                diagnostics.add("Backup: import failed; exception=${e.javaClass.simpleName}.")
+                _status.value = getApplication<Application>().ls(R.string.vm_portable_backup_failed, e.javaClass.simpleName)
+            } finally {
+                password.fill('\\u0000')
+            }
         }
     }
 

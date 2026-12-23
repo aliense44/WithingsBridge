@@ -868,4 +868,7 @@
     <string name="indicator_wbs13_category_low">poniżej zakresu normalnego</string>
     <string name="indicator_wbs13_category_normal">w zakresie normalnym</string>
     <string name="indicator_wbs13_category_high">powyżej zakresu normalnego</string>
+    <string name="vm_portable_backup_export_done">Zaszyfrowana kopia zapasowa została zapisana.</string>
+    <string name="vm_portable_backup_import_done" formatted="true">Przywrócono kopię zapasową. Dodano %1$d rekordów pomiarowych.</string>
+    <string name="vm_portable_backup_failed" formatted="true">Operacja kopii zapasowej nie powiodła się (%1$s).</string>
 </resources>

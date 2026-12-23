@@ -868,4 +868,7 @@
     <string name="indicator_wbs13_category_low">below the normal range</string>
     <string name="indicator_wbs13_category_normal">within the normal range</string>
     <string name="indicator_wbs13_category_high">above the normal range</string>
+    <string name="vm_portable_backup_export_done">Encrypted backup saved.</string>
+    <string name="vm_portable_backup_import_done" formatted="true">Backup restored. Added %1$d measurement records.</string>
+    <string name="vm_portable_backup_failed" formatted="true">Backup operation failed (%1$s).</string>
 </resources>
