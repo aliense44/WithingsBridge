@@ -490,7 +490,7 @@ class BridgeViewModel private constructor(
                 diagnostics.add("Backup: export failed; exception=${e.javaClass.simpleName}.")
                 _status.value = getApplication<Application>().ls(R.string.vm_portable_backup_failed, e.javaClass.simpleName)
             } finally {
-                password.fill('\\u0000')
+                password.fill('\u0000')
             }
         }
     }
@@ -537,7 +537,7 @@ class BridgeViewModel private constructor(
                 diagnostics.add("Backup: import failed; exception=${e.javaClass.simpleName}.")
                 _status.value = getApplication<Application>().ls(R.string.vm_portable_backup_failed, e.javaClass.simpleName)
             } finally {
-                password.fill('\\u0000')
+                password.fill('\u0000')
             }
         }
     }

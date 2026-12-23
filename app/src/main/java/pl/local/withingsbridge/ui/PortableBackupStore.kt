@@ -75,7 +75,12 @@ internal class PortableBackupStore(
 
                 val clearBytes = payload.toString().toByteArray(StandardCharsets.UTF_8)
                 try {
-                    val encrypted = EncryptedBackupCodec.encrypt(clearBytes, password.copyOf())
+                    val passwordCopy = password.copyOf()
+                    val encrypted = try {
+                        EncryptedBackupCodec.encrypt(clearBytes, passwordCopy)
+                    } finally {
+                        passwordCopy.fill('\\u0000')
+                    }
                     try {
                         require(encrypted.size <= MAX_ENVELOPE_BYTES) { "Backup file is too large." }
                         resolver.openOutputStream(uri)?.use { output ->
@@ -122,9 +127,11 @@ internal class PortableBackupStore(
             val encrypted = resolver.openInputStream(uri)?.use { input ->
                 input.readBounded(MAX_ENVELOPE_BYTES)
             } ?: error("Could not open the selected backup file.")
+            val passwordCopy = password.copyOf()
             val decrypted = try {
-                EncryptedBackupCodec.decrypt(encrypted, password.copyOf())
+                EncryptedBackupCodec.decrypt(encrypted, passwordCopy)
             } finally {
+                passwordCopy.fill('\\u0000')
                 encrypted.fill(0)
             }
             clearBytes = decrypted
@@ -151,20 +158,27 @@ internal class PortableBackupStore(
 
             var previousKl: CharArray? = null
             var previousKlWasAbsent = false
-            if (importedKl != null) {
-                val before = secretStore.inspectOffMain()
-                when (before.stage) {
-                    pl.local.withingsbridge.security.KlStoreStage.NOT_SAVED -> previousKlWasAbsent = true
-                    pl.local.withingsbridge.security.KlStoreStage.VERIFIED -> previousKl = secretStore.read()
-                    else -> error("The existing KL key cannot be safely replaced (" + before.stage + ").")
-                }
-                val saveStatus = secretStore.saveOffMain(importedKl!!.copyOf())
-                require(saveStatus.usable) { "Could not securely save the KL key (" + saveStatus.stage + ")." }
-            }
-
-            val configSummary: ConfigurationImportSummary?
+            var klSaveAttempted = false
             var addedMeasurements = 0
+            var configSummary: ConfigurationImportSummary? = null
             try {
+                if (importedKl != null) {
+                    val before = secretStore.inspectOffMain()
+                    when (before.stage) {
+                        pl.local.withingsbridge.security.KlStoreStage.NOT_SAVED -> previousKlWasAbsent = true
+                        pl.local.withingsbridge.security.KlStoreStage.VERIFIED -> previousKl = secretStore.read()
+                        else -> error("The existing KL key cannot be safely replaced (" + before.stage + ").")
+                    }
+                    klSaveAttempted = true
+                    val keyToSave = importedKl!!.copyOf()
+                    val saveStatus = try {
+                        secretStore.saveOffMain(keyToSave)
+                    } finally {
+                        keyToSave.fill('\\u0000')
+                    }
+                    require(saveStatus.usable) { "Could not securely save the KL key (" + saveStatus.stage + ")." }
+                }
+
                 database.withTransaction {
                     configSummary = if (restoreConfiguration) {
                         configurationBackup.importBackup(configurationJson!!, mode)
@@ -193,17 +207,23 @@ internal class PortableBackupStore(
                     }
                 }
             } catch (failure: Exception) {
-                if (importedKl != null) {
-                    runCatching {
+                if (klSaveAttempted) {
+                    try {
                         when {
-                            previousKl != null -> secretStore.saveOffMain(previousKl!!.copyOf())
+                            previousKl != null -> {
+                                val restore = previousKl!!.copyOf()
+                                val status = try { secretStore.saveOffMain(restore) } finally { restore.fill('\\u0000') }
+                                require(status.usable) { "Could not restore the previous KL key." }
+                            }
                             previousKlWasAbsent -> secretStore.removeOffMain()
                         }
+                    } catch (rollbackFailure: Exception) {
+                        failure.addSuppressed(rollbackFailure)
                     }
                 }
                 throw failure
             } finally {
-                previousKl?.fill('\u0000')
+                previousKl?.fill('\\u0000')
             }
 
             PortableBackupImportSummary(
