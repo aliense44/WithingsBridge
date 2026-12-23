@@ -66,7 +66,7 @@ internal object BackupProfilePolicy {
         val missingProfiles = linkedMapOf<String, LocalProfile>()
         referencedNames.filterNotNull().forEach { rawName ->
             val name = rawName.trim()
-            require(name.isNotEmpty() && name.length <= 80) {
+            require(name.isNotEmpty()) {
                 "Invalid profile assignment in measurement backup."
             }
             val key = name.lowercase()
