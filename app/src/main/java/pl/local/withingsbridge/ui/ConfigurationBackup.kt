@@ -204,6 +204,8 @@ internal class ConfigurationBackupStore(
         }
         val preservedProfiles = historicalRetention.profiles
         val preservedHeightChanges = historicalRetention.heightChanges
+        val restoredProfileNamesByLower = (importedProfiles + preservedProfiles)
+            .associate { it.name.lowercase() to it.name }
 
         if (mode == ConfigurationImportMode.RESTORE) {
             profilesDao.deleteAll()
@@ -212,7 +214,7 @@ internal class ConfigurationBackupStore(
         }
         profilesDao.upsertAll(importedProfiles + preservedProfiles)
         existingMeasurementProfileNames.forEach { previousName ->
-            val canonical = canonicalNames[previousName.lowercase()]
+            val canonical = restoredProfileNamesByLower[previousName.lowercase()]
             if (canonical != null && canonical != previousName) {
                 database.measurements().renameManualProfileCaseInsensitive(previousName, canonical)
             }
