@@ -49,9 +49,15 @@ internal class ConfigurationBackupStore(
 
     suspend fun export(): String = withContext(Dispatchers.IO) {
         val profiles = database.localProfiles().getAll()
+        val activeProfileNames = profiles.filterNot(LocalProfile::archived)
+            .mapTo(mutableSetOf()) { it.name.lowercase() }
+        // Archived-profile activity/WPP assignments are intentionally inactive; omit them from portable backups
+        // so strict validation never treats an application's own export as malformed.
         val wppMappings = database.profileMappings().getAll()
+            .filter { it.localProfile.lowercase() in activeProfileNames }
         val heights = database.localProfiles().getAllHeightHistory()
         val activityMappings = activityPreferences.mappings()
+            .filter { it.profileName.lowercase() in activeProfileNames }
         val auto = automaticExport.read()
         val language = AppLanguage.storage(appContext)
 
@@ -202,13 +208,16 @@ internal class ConfigurationBackupStore(
         mappingsDao.upsertAll(importedWppMappings)
         profilesDao.insertHeightChanges(importedHeightChanges + preservedHeightChanges)
 
+        val activeTargetProfiles = (if (mode == ConfigurationImportMode.MERGE) existingProfiles else emptyList()) +
+            importedProfiles + preservedProfiles
+        val activeTargetProfileNames = activeTargetProfiles.filterNot(LocalProfile::archived)
+            .mapTo(mutableSetOf()) { it.name.lowercase() }
         val activityMappingsAfterCommit = if (mode == ConfigurationImportMode.MERGE) {
-            activityPreferences.mappings() + importedActivityMappings
+            activityPreferences.mappings()
+                .filter { it.profileName.lowercase() in activeTargetProfileNames } + importedActivityMappings
         } else {
             importedActivityMappings
         }
-        val activeTargetProfiles = (if (mode == ConfigurationImportMode.MERGE) existingProfiles else emptyList()) +
-            importedProfiles + preservedProfiles
         fun activeProfileName(name: String?): String? = name?.let { wanted ->
             activeTargetProfiles.firstOrNull { !it.archived && it.name.equals(wanted, ignoreCase = true) }?.name
         }
