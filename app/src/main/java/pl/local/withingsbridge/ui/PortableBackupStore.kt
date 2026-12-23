@@ -1,5 +1,6 @@
 package pl.local.withingsbridge.ui
 
+import java.math.BigDecimal
 import android.content.Context
 import android.net.Uri
 import androidx.room.withTransaction
@@ -394,24 +395,14 @@ internal class PortableBackupStore(
 
     private fun JSONObject.requiredLong(name: String): Long {
         val value = get(name) as? Number ?: error("Invalid '$name' field in measurement backup.")
-        val doubleValue = value.toDouble()
-        require(doubleValue.isFinite() && doubleValue >= Long.MIN_VALUE.toDouble() && doubleValue <= Long.MAX_VALUE.toDouble()) {
-            "Invalid '$name' field in measurement backup."
-        }
-        val longValue = value.toLong()
-        require(longValue.toDouble() == doubleValue) { "Invalid '$name' field in measurement backup." }
-        return longValue
+        return runCatching { BigDecimal(value.toString()).longValueExact() }
+            .getOrElse { error("Invalid '$name' field in measurement backup.") }
     }
 
     private fun JSONObject.requiredInt(name: String): Int {
         val value = get(name) as? Number ?: error("Invalid '$name' field in measurement backup.")
-        val doubleValue = value.toDouble()
-        require(doubleValue.isFinite() && doubleValue >= Int.MIN_VALUE.toDouble() && doubleValue <= Int.MAX_VALUE.toDouble()) {
-            "Invalid '$name' field in measurement backup."
-        }
-        val intValue = value.toInt()
-        require(intValue.toDouble() == doubleValue) { "Invalid '$name' field in measurement backup." }
-        return intValue
+        return runCatching { BigDecimal(value.toString()).intValueExact() }
+            .getOrElse { error("Invalid '$name' field in measurement backup.") }
     }
 
     private fun JSONObject.nullableString(name: String): String? {
@@ -424,26 +415,16 @@ internal class PortableBackupStore(
         val value = get(name)
         if (value === JSONObject.NULL) return null
         val number = value as? Number ?: error("Invalid '$name' field in measurement backup.")
-        val doubleValue = number.toDouble()
-        require(doubleValue.isFinite() && doubleValue >= Long.MIN_VALUE.toDouble() && doubleValue <= Long.MAX_VALUE.toDouble()) {
-            "Invalid '$name' field in measurement backup."
-        }
-        val longValue = number.toLong()
-        require(longValue.toDouble() == doubleValue) { "Invalid '$name' field in measurement backup." }
-        return longValue
+        return runCatching { BigDecimal(number.toString()).longValueExact() }
+            .getOrElse { error("Invalid '$name' field in measurement backup.") }
     }
 
     private fun JSONObject.nullableInt(name: String): Int? {
         val value = get(name)
         if (value === JSONObject.NULL) return null
         val number = value as? Number ?: error("Invalid '$name' field in measurement backup.")
-        val doubleValue = number.toDouble()
-        require(doubleValue.isFinite() && doubleValue >= Int.MIN_VALUE.toDouble() && doubleValue <= Int.MAX_VALUE.toDouble()) {
-            "Invalid '$name' field in measurement backup."
-        }
-        val intValue = number.toInt()
-        require(intValue.toDouble() == doubleValue) { "Invalid '$name' field in measurement backup." }
-        return intValue
+        return runCatching { BigDecimal(number.toString()).intValueExact() }
+            .getOrElse { error("Invalid '$name' field in measurement backup.") }
     }
 
     private fun JSONObject.nullableDouble(name: String): Double? {
