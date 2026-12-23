@@ -16,6 +16,15 @@ interface MeasurementsDao {
     @Query("SELECT * FROM measurements ORDER BY measuredAtMillis DESC")
     fun observeAll(): Flow<List<MeasurementEntity>>
 
+    @Query("SELECT * FROM measurements ORDER BY measuredAtMillis DESC")
+    suspend fun getAll(): List<MeasurementEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun replaceAll(rows: List<MeasurementEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAllIgnore(rows: List<MeasurementEntity>)
+
     @Query("SELECT * FROM measurements ORDER BY measuredAtMillis DESC LIMIT 1")
     fun observeLatest(): Flow<MeasurementEntity?>
 
@@ -39,6 +48,12 @@ interface MeasurementsDao {
 
     @Query("SELECT id FROM deleted_measurements")
     suspend fun deletedIds(): List<String>
+
+    @Query("SELECT * FROM deleted_measurements ORDER BY deletedAtMillis")
+    suspend fun getAllDeleted(): List<DeletedMeasurement>
+
+    @Query("DELETE FROM deleted_measurements")
+    suspend fun clearDeleted()
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertDeleted(rows: List<DeletedMeasurement>)
