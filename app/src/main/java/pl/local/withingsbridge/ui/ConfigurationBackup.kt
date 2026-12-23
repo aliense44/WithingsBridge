@@ -231,8 +231,18 @@ internal class ConfigurationBackupStore(
 
         // In MERGE, imported profiles replace case-insensitive name collisions in Room; use the same winner here.
         val activeTargetProfiles = targetProfileByName.values.toList() + preservedProfiles
-        val activeTargetProfileNames = activeTargetProfiles.filterNot(LocalProfile::archived)
-            .mapTo(mutableSetOf()) { it.name.lowercase() }
+        val activeTargetProfilesByLower = activeTargetProfiles.filterNot(LocalProfile::archived)
+            .associateBy { it.name.lowercase() }
+        val activeTargetProfileNames = activeTargetProfilesByLower.keys
+        // MERGE can archive a previously active profile. Remove its now-invalid WPP mapping and canonicalize
+        // profile casing for mappings that remain active, matching the measurement-reference repair above.
+        mappingsDao.getAll().forEach { mapping ->
+            val target = activeTargetProfilesByLower[mapping.localProfile.lowercase()]
+            when {
+                target == null -> mappingsDao.deleteForProfile(mapping.localProfile)
+                target.name != mapping.localProfile -> mappingsDao.upsert(mapping.copy(localProfile = target.name))
+            }
+        }
         val activityMappingsAfterCommit = if (mode == ConfigurationImportMode.MERGE) {
             activityPreferences.mappings()
                 .filter { it.profileName.lowercase() in activeTargetProfileNames } + importedActivityMappings
