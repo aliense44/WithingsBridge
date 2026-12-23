@@ -8,6 +8,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import pl.local.withingsbridge.AppLanguage
 import pl.local.withingsbridge.AppLanguagePolicy
+import pl.local.withingsbridge.data.BiologicalSex
+import pl.local.withingsbridge.data.ProfileAge
 import pl.local.withingsbridge.data.BridgeDatabase
 import pl.local.withingsbridge.data.LocalProfile
 import pl.local.withingsbridge.data.ProfileHeightChange
@@ -28,6 +30,13 @@ internal data class ConfigurationImportSummary(
     val heightChanges: Int,
     val activityMappings: Int,
 )
+
+internal class ConfigurationImportCommit(
+    val summary: ConfigurationImportSummary,
+    private val postCommit: suspend () -> Unit,
+) {
+    suspend fun applyPostCommit() = postCommit()
+}
 
 internal class ConfigurationBackupStore(
     context: Context,
@@ -104,160 +113,272 @@ internal class ConfigurationBackupStore(
         withContext(Dispatchers.IO) { parse(content) }
     }
 
-    suspend fun importBackup(content: String, mode: ConfigurationImportMode): ConfigurationImportSummary {
+    suspend fun importBackup(
+        content: String,
+        mode: ConfigurationImportMode,
+        preserveReferencedProfiles: Boolean = true,
+    ): ConfigurationImportSummary {
+        val commit = database.withTransaction {
+            importBackupInTransaction(content, mode, preserveReferencedProfiles)
+        }
+        commit.applyPostCommit()
+        return commit.summary
+    }
+
+    /**
+     * Applies only Room changes and returns the SharedPreferences/AppCompat work to run after the
+     * surrounding Room transaction has committed. This method must be called from a Room transaction.
+     */
+    suspend fun importBackupInTransaction(
+        content: String,
+        mode: ConfigurationImportMode,
+        preserveReferencedProfiles: Boolean = true,
+    ): ConfigurationImportCommit {
         val snapshot = withContext(Dispatchers.IO) { parse(content) }
         val profilesDao = database.localProfiles()
         val mappingsDao = database.profileMappings()
+        val existingProfiles = profilesDao.getAll()
+        val existingHeightHistory = if (preserveReferencedProfiles && mode == ConfigurationImportMode.RESTORE) {
+            profilesDao.getAllHeightHistory()
+        } else {
+            emptyList()
+        }
 
-        val result = database.withTransaction {
-            val existingProfiles = if (mode == ConfigurationImportMode.MERGE) profilesDao.getAll() else emptyList()
-            val canonicalNames = linkedMapOf<String, String>()
-            val importedProfiles = snapshot.profiles.map { imported ->
-                val canonical = existingProfiles.firstOrNull {
-                    it.name.equals(imported.name, ignoreCase = true)
-                }?.name ?: imported.name
-                canonicalNames[imported.name] = canonical
-                imported.copy(name = canonical)
-            }
-            val validProfileNames = (existingProfiles + importedProfiles)
-                .associateBy { it.name.lowercase() }
-            val activeProfileNames = (existingProfiles + importedProfiles)
-                .filterNot(LocalProfile::archived)
-                .map { it.name.lowercase() }
-                .toSet()
-            val importedWppMappings = snapshot.wppMappings.mapNotNull { mapping ->
-                val canonical = canonicalNames[mapping.localProfile]
-                    ?: validProfileNames[mapping.localProfile.lowercase()]?.name
-                canonical?.takeIf { it.lowercase() in activeProfileNames }
-                    ?.let { mapping.copy(localProfile = it) }
-            }
-            val importedHeightChanges = snapshot.heightChanges.mapNotNull { change ->
-                val canonical = canonicalNames[change.profileName]
-                    ?: validProfileNames[change.profileName.lowercase()]?.name
-                canonical?.let { change.copy(profileName = it) }
-            }
-            val importedActivityMappings = snapshot.activityMappings.mapNotNull { mapping ->
-                val canonical = canonicalNames[mapping.profileName]
-                    ?: validProfileNames[mapping.profileName.lowercase()]?.name
-                val profile = canonical?.let { validProfileNames[it.lowercase()] }
-                if (profile == null || profile.archived) null else mapping.copy(profileName = profile.name)
-            }
+        val canonicalNames = linkedMapOf<String, String>()
+        val importedProfiles = snapshot.profiles.map { imported ->
+            val canonical = if (mode == ConfigurationImportMode.MERGE) {
+                existingProfiles.firstOrNull { it.name.equals(imported.name, ignoreCase = true) }?.name
+            } else null
+            (canonical ?: imported.name).also { canonicalNames[imported.name.lowercase()] = it }
+                .let { imported.copy(name = it) }
+        }
+        val targetProfiles = (if (mode == ConfigurationImportMode.MERGE) existingProfiles else emptyList()) + importedProfiles
+        val targetProfileByName = targetProfiles.associateBy { it.name.lowercase() }
 
-            if (mode == ConfigurationImportMode.RESTORE) {
-                profilesDao.deleteAll()
-                mappingsDao.deleteAll()
-                profilesDao.deleteAllHeightHistory()
+        val importedWppMappings = snapshot.wppMappings.map { mapping ->
+            val canonical = canonicalNames[mapping.localProfile.lowercase()]
+                ?: targetProfileByName[mapping.localProfile.lowercase()]?.name
+                ?: error("A WPP mapping refers to a profile that is not present in the import target.")
+            require(targetProfileByName[canonical.lowercase()]?.archived == false) {
+                "A WPP mapping cannot target an archived profile."
             }
-            profilesDao.upsertAll(importedProfiles)
-            mappingsDao.upsertAll(importedWppMappings)
-            profilesDao.insertHeightChanges(importedHeightChanges)
+            mapping.copy(localProfile = canonical)
+        }
+        val importedHeightChanges = snapshot.heightChanges.map { change ->
+            val canonical = canonicalNames[change.profileName.lowercase()]
+                ?: targetProfileByName[change.profileName.lowercase()]?.name
+                ?: error("A height-history entry refers to a profile that is not present in the import target.")
+            change.copy(profileName = canonical)
+        }
+        val importedActivityMappings = snapshot.activityMappings.map { mapping ->
+            val canonical = canonicalNames[mapping.profileName.lowercase()]
+                ?: targetProfileByName[mapping.profileName.lowercase()]?.name
+                ?: error("An activity mapping refers to a profile that is not present in the import target.")
+            require(targetProfileByName[canonical.lowercase()]?.archived == false) {
+                "An activity mapping cannot target an archived profile."
+            }
+            mapping.copy(profileName = canonical)
+        }
 
-            val mergedActivityMappings = if (mode == ConfigurationImportMode.MERGE) {
-                activityPreferences.mappings() + importedActivityMappings
-            } else importedActivityMappings
-            activityPreferences.replaceMappings(mergedActivityMappings)
-
-            ConfigurationImportSummary(
-                profiles = importedProfiles.size,
-                wppMappings = importedWppMappings.size,
-                heightChanges = importedHeightChanges.size,
-                activityMappings = importedActivityMappings.size,
-            )
+        val preservedProfiles = if (mode == ConfigurationImportMode.RESTORE && preserveReferencedProfiles) {
+            val importedNames = importedProfiles.mapTo(mutableSetOf()) { it.name.lowercase() }
+            val referencedNames = database.measurements().assignedProfileNames()
+                .map { it.trim() }
+                .filter(String::isNotEmpty)
+                .distinctBy { it.lowercase() }
+            referencedNames.filterNot { it.lowercase() in importedNames }.map { name ->
+                existingProfiles.firstOrNull { it.name.equals(name, ignoreCase = true) }
+                    ?.copy(archived = true, exportConsent = false, autoExportEnabled = false)
+                    ?: LocalProfile(
+                        name = name,
+                        exportConsent = false,
+                        autoExportEnabled = false,
+                        archived = true,
+                    )
+            }
+        } else {
+            emptyList()
+        }
+        val preservedProfileNames = preservedProfiles.associate { it.name.lowercase() to it.name }
+        val preservedHeightChanges = existingHeightHistory.mapNotNull { change ->
+            preservedProfileNames[change.profileName.lowercase()]?.let { canonical ->
+                change.copy(profileName = canonical)
+            }
         }
 
         if (mode == ConfigurationImportMode.RESTORE) {
-            val prefs = snapshot.preferences
-            automaticExport.setEnabled(prefs.automaticExportEnabled)
-            automaticExport.setPolicy(prefs.automaticExportPolicy, prefs.automaticExportWindowMinutes)
-            profilePreferences.setDefaultMode(prefs.defaultProfileMode)
-            profilePreferences.setPinnedProfile(prefs.pinnedProfile)
-            profilePreferences.setLastUsedProfile(prefs.lastUsedProfile)
-            val language = AppLanguage.storage(appContext)
-            language.savedTag = prefs.languageTag
-            language.chosen = prefs.languageChosen
-            if (prefs.languageChosen) {
-                withContext(Dispatchers.Main) {
-                    AppLanguagePolicy.normalize(prefs.languageTag)?.let { AppLanguage.set(appContext, it) }
+            profilesDao.deleteAll()
+            mappingsDao.deleteAll()
+            profilesDao.deleteAllHeightHistory()
+        }
+        profilesDao.upsertAll(importedProfiles + preservedProfiles)
+        mappingsDao.upsertAll(importedWppMappings)
+        profilesDao.insertHeightChanges(importedHeightChanges + preservedHeightChanges)
+
+        val activityMappingsAfterCommit = if (mode == ConfigurationImportMode.MERGE) {
+            activityPreferences.mappings() + importedActivityMappings
+        } else {
+            importedActivityMappings
+        }
+        val activeTargetProfiles = (if (mode == ConfigurationImportMode.MERGE) existingProfiles else emptyList()) +
+            importedProfiles + preservedProfiles
+        fun activeProfileName(name: String?): String? = name?.let { wanted ->
+            activeTargetProfiles.firstOrNull { !it.archived && it.name.equals(wanted, ignoreCase = true) }?.name
+        }
+        val preferences = snapshot.preferences
+        val defaultMode = when (preferences.defaultProfileMode) {
+            null, ProfilePreferenceLogic.LAST_USED -> preferences.defaultProfileMode
+            else -> activeProfileName(preferences.defaultProfileMode)
+        }
+        val pinnedProfile = activeProfileName(preferences.pinnedProfile)
+        val lastUsedProfile = activeProfileName(preferences.lastUsedProfile)
+
+        val summary = ConfigurationImportSummary(
+            profiles = importedProfiles.size,
+            wppMappings = importedWppMappings.size,
+            heightChanges = importedHeightChanges.size,
+            activityMappings = importedActivityMappings.size,
+        )
+        return ConfigurationImportCommit(summary) {
+            // SharedPreferences and AppCompat locale state are deliberately outside every Room transaction.
+            activityPreferences.replaceMappings(activityMappingsAfterCommit)
+            if (mode == ConfigurationImportMode.RESTORE) {
+                automaticExport.setEnabled(preferences.automaticExportEnabled)
+                automaticExport.setPolicy(preferences.automaticExportPolicy, preferences.automaticExportWindowMinutes)
+                profilePreferences.setDefaultMode(defaultMode)
+                profilePreferences.setPinnedProfile(pinnedProfile)
+                profilePreferences.setLastUsedProfile(lastUsedProfile)
+                val language = AppLanguage.storage(appContext)
+                language.savedTag = preferences.languageTag
+                language.chosen = preferences.languageChosen
+                if (preferences.languageChosen) {
+                    withContext(Dispatchers.Main) {
+                        AppLanguagePolicy.normalize(preferences.languageTag)?.let { AppLanguage.set(appContext, it) }
+                    }
                 }
             }
         }
-        return result
     }
 
     private fun parse(content: String): Snapshot {
         require(content.length <= MAX_BACKUP_CHARS) { "Backup file is too large." }
         val root = JSONObject(content)
-        require(root.optInt("schema_version", -1) == SCHEMA_VERSION) { "Unsupported configuration backup version." }
-        require(root.optString("data_type") == DATA_TYPE) { "This is not a configuration backup." }
+        require(root.requiredInt("schema_version") == SCHEMA_VERSION) { "Unsupported configuration backup version." }
+        require(root.requiredString("data_type") == DATA_TYPE) { "This is not a configuration backup." }
 
         val profiles = root.getJSONArray("profiles").toObjects().map { row ->
-            val name = row.getString("name").trim()
+            val name = row.requiredString("name").trim()
             require(name.isNotEmpty() && name.length <= 80) { "Invalid profile name in backup." }
-            val height = row.nullableInt("height_cm")
+            val height = row.nullableIntStrict("height_cm")
             require(height == null || height in 100..250) { "Invalid profile height in backup." }
+            val dateOfBirth = row.nullableStringStrict("date_of_birth")
+            require(dateOfBirth == null || ProfileAge.parseDateOfBirth(dateOfBirth) != null) {
+                "Invalid profile date of birth in backup."
+            }
+            val biologicalSex = row.nullableStringStrict("biological_sex")?.let { value ->
+                BiologicalSex.fromStorage(value)?.storageValue
+                    ?: error("Invalid biological sex in backup.")
+            }
+            val createdAt = row.requiredLong("created_at_millis")
+            require(createdAt > 0L) { "Invalid profile creation timestamp in backup." }
             LocalProfile(
                 name = name,
-                exportConsent = row.optBoolean("export_consent", false),
-                autoExportEnabled = row.optBoolean("auto_export_enabled", false),
-                archived = row.optBoolean("archived", false),
+                exportConsent = row.requiredBoolean("export_consent"),
+                autoExportEnabled = row.requiredBoolean("auto_export_enabled"),
+                archived = row.requiredBoolean("archived"),
                 heightCm = height,
-                dateOfBirth = row.nullableString("date_of_birth"),
-                biologicalSex = row.nullableString("biological_sex"),
-                createdAtMillis = row.optLong("created_at_millis", System.currentTimeMillis()),
+                dateOfBirth = dateOfBirth,
+                biologicalSex = biologicalSex,
+                createdAtMillis = createdAt,
             )
         }
         require(profiles.map { it.name.lowercase() }.distinct().size == profiles.size) {
             "Backup contains duplicate profile names."
         }
+        val profileByName = profiles.associateBy { it.name.lowercase() }
 
-        val profileNames = profiles.map { it.name.lowercase() }.toSet()
-        val wppMappings = root.getJSONArray("wpp_mappings").toObjects().mapNotNull { row ->
-            val sourceId = row.getLong("source_user_id")
-            val profile = row.getString("local_profile").trim()
-            if (sourceId <= 0L || profile.lowercase() !in profileNames) null
-            else WppProfileMapping(sourceId, profile, row.optLong("created_at_millis", 0L))
+        val wppMappings = root.getJSONArray("wpp_mappings").toObjects().map { row ->
+            val sourceId = row.requiredLong("source_user_id")
+            require(sourceId > 0L) { "Invalid WPP source user ID in backup." }
+            val profile = row.requiredString("local_profile").trim()
+            require(profile.isNotEmpty()) { "Invalid WPP profile mapping in backup." }
+            val target = profileByName[profile.lowercase()]
+                ?: error("A WPP mapping refers to a missing profile.")
+            require(!target.archived) { "A WPP mapping refers to an archived profile." }
+            val createdAt = row.requiredLong("created_at_millis")
+            require(createdAt > 0L) { "Invalid WPP mapping timestamp in backup." }
+            WppProfileMapping(sourceId, target.name, createdAt)
         }
-        val heights = root.getJSONArray("height_history").toObjects().mapNotNull { row ->
-            val profile = row.getString("profile_name").trim()
-            val height = row.nullableInt("height_cm")
-            if (profile.lowercase() !in profileNames || height != null && height !in 100..250) null
-            else ProfileHeightChange(
-                profileName = profile,
-                effectiveFromMillis = row.getLong("effective_from_millis"),
+        require(wppMappings.map { it.sourceUserId }.distinct().size == wppMappings.size) {
+            "Backup contains duplicate WPP source mappings."
+        }
+
+        val heights = root.getJSONArray("height_history").toObjects().map { row ->
+            val profile = row.requiredString("profile_name").trim()
+            val target = profileByName[profile.lowercase()]
+                ?: error("A height-history entry refers to a missing profile.")
+            val height = row.nullableIntStrict("height_cm")
+            require(height == null || height in 100..250) { "Invalid height-history value in backup." }
+            val effectiveFrom = row.requiredLong("effective_from_millis")
+            require(effectiveFrom > 0L) { "Invalid height-history timestamp in backup." }
+            val eventId = row.requiredString("event_id").trim()
+            require(eventId.isNotEmpty() && eventId.length <= 200) { "Invalid height-history event ID in backup." }
+            ProfileHeightChange(
+                profileName = target.name,
+                effectiveFromMillis = effectiveFrom,
                 heightCm = height,
-                eventId = row.optString("event_id").takeIf(String::isNotBlank)
-                    ?: java.util.UUID.randomUUID().toString(),
+                eventId = eventId,
             )
         }
-        val activityMappings = root.getJSONArray("activity_mappings").toObjects().mapNotNull { row ->
-            val source = row.getString("source_key").trim()
-            val profile = row.getString("profile_name").trim()
-            val type = runCatching { ActivityRecordType.valueOf(row.getString("record_type")) }.getOrNull()
-            if (source.isBlank() || profile.lowercase() !in profileNames || type == null) null
-            else ActivitySourceMapping(source, type, profile)
+        require(heights.map { it.profileName.lowercase() to it.effectiveFromMillis }.distinct().size == heights.size) {
+            "Backup contains duplicate height-history entries."
         }
+
+        val activityMappings = root.getJSONArray("activity_mappings").toObjects().map { row ->
+            val source = row.requiredString("source_key").trim()
+            require(source.isNotEmpty() && source.length <= 512) { "Invalid activity source key in backup." }
+            val profile = row.requiredString("profile_name").trim()
+            val target = profileByName[profile.lowercase()]
+                ?: error("An activity mapping refers to a missing profile.")
+            require(!target.archived) { "An activity mapping refers to an archived profile." }
+            val type = runCatching { ActivityRecordType.valueOf(row.requiredString("record_type")) }
+                .getOrElse { error("Invalid activity record type in backup.") }
+            ActivitySourceMapping(source, type, target.name)
+        }
+        val activityIdentities = activityMappings.map { it.recordType.name + "|" + it.sourceKey }
+        require(activityIdentities.distinct().size == activityIdentities.size) {
+            "Backup contains duplicate activity source mappings."
+        }
+        val stepProfiles = activityMappings.filter { it.recordType == ActivityRecordType.STEPS }
+            .map { it.profileName.lowercase() }
+        require(stepProfiles.distinct().size == stepProfiles.size) {
+            "Backup assigns more than one STEPS source to the same profile."
+        }
+
         val p = root.getJSONObject("preferences")
         val policy = runCatching {
-            pl.local.withingsbridge.health.RepeatedWeighInPolicy.valueOf(
-                p.optString("automatic_export_policy", "EVERY_WEIGH_IN"),
-            )
-        }.getOrDefault(pl.local.withingsbridge.health.RepeatedWeighInPolicy.EVERY_WEIGH_IN)
-        val window = p.optInt("automatic_export_window_minutes", 10).coerceIn(5, 15)
-        val languageTag = p.nullableString("language_tag")?.let(AppLanguagePolicy::normalize)
+            pl.local.withingsbridge.health.RepeatedWeighInPolicy.valueOf(p.requiredString("automatic_export_policy"))
+        }.getOrElse { error("Invalid automatic export policy in backup.") }
+        val window = p.requiredInt("automatic_export_window_minutes")
+        require(window in 5..15) { "Invalid automatic export window in backup." }
+        val languageTag = p.nullableStringStrict("language_tag")?.let { value ->
+            AppLanguagePolicy.normalize(value) ?: error("Unsupported app language in backup.")
+        }
+        val languageChosen = p.requiredBoolean("language_chosen")
         return Snapshot(
             profiles = profiles,
             wppMappings = wppMappings,
             heightChanges = heights,
             activityMappings = activityMappings,
             preferences = PreferencesSnapshot(
-                automaticExportEnabled = p.optBoolean("automatic_export_enabled", false),
+                automaticExportEnabled = p.requiredBoolean("automatic_export_enabled"),
                 automaticExportPolicy = policy,
                 automaticExportWindowMinutes = window,
-                defaultProfileMode = p.nullableString("default_profile_mode"),
-                pinnedProfile = p.nullableString("pinned_profile"),
-                lastUsedProfile = p.nullableString("last_used_profile"),
+                defaultProfileMode = p.nullableStringStrict("default_profile_mode"),
+                pinnedProfile = p.nullableStringStrict("pinned_profile"),
+                lastUsedProfile = p.nullableStringStrict("last_used_profile"),
                 languageTag = languageTag,
-                languageChosen = p.optBoolean("language_chosen", false),
+                languageChosen = languageChosen,
             ),
         )
     }
@@ -283,11 +404,54 @@ internal class ConfigurationBackupStore(
 
     private fun JSONArray.toObjects(): List<JSONObject> = (0 until length()).map { getJSONObject(it) }
 
-    private fun JSONObject.nullableString(key: String): String? =
-        if (isNull(key)) null else optString(key).takeIf(String::isNotBlank)
+    private fun JSONObject.requiredString(key: String): String =
+        get(key) as? String ?: error("Invalid '$key' field in configuration backup.")
 
-    private fun JSONObject.nullableInt(key: String): Int? =
-        if (isNull(key)) null else optInt(key)
+    private fun JSONObject.requiredBoolean(key: String): Boolean =
+        get(key) as? Boolean ?: error("Invalid '$key' field in configuration backup.")
+
+    private fun JSONObject.requiredLong(key: String): Long {
+        val value = get(key) as? Number ?: error("Invalid '$key' field in configuration backup.")
+        val doubleValue = value.toDouble()
+        require(doubleValue.isFinite() && doubleValue >= Long.MIN_VALUE.toDouble() && doubleValue <= Long.MAX_VALUE.toDouble()) {
+            "Invalid '$key' field in configuration backup."
+        }
+        val longValue = value.toLong()
+        require(longValue.toDouble() == doubleValue) { "Invalid '$key' field in configuration backup." }
+        return longValue
+    }
+
+    private fun JSONObject.requiredInt(key: String): Int {
+        val value = get(key) as? Number ?: error("Invalid '$key' field in configuration backup.")
+        val doubleValue = value.toDouble()
+        require(doubleValue.isFinite() && doubleValue >= Int.MIN_VALUE.toDouble() && doubleValue <= Int.MAX_VALUE.toDouble()) {
+            "Invalid '$key' field in configuration backup."
+        }
+        val intValue = value.toInt()
+        require(intValue.toDouble() == doubleValue) { "Invalid '$key' field in configuration backup." }
+        return intValue
+    }
+
+    private fun JSONObject.nullableStringStrict(key: String): String? {
+        val value = get(key)
+        if (value === JSONObject.NULL) return null
+        val string = value as? String ?: error("Invalid '$key' field in configuration backup.")
+        require(string.isNotBlank()) { "Invalid '$key' field in configuration backup." }
+        return string
+    }
+
+    private fun JSONObject.nullableIntStrict(key: String): Int? {
+        val value = get(key)
+        if (value === JSONObject.NULL) return null
+        val number = value as? Number ?: error("Invalid '$key' field in configuration backup.")
+        val doubleValue = number.toDouble()
+        require(doubleValue.isFinite() && doubleValue >= Int.MIN_VALUE.toDouble() && doubleValue <= Int.MAX_VALUE.toDouble()) {
+            "Invalid '$key' field in configuration backup."
+        }
+        val intValue = number.toInt()
+        require(intValue.toDouble() == doubleValue) { "Invalid '$key' field in configuration backup." }
+        return intValue
+    }
 
     private fun JSONObject.putNullable(key: String, value: Any?): JSONObject =
         put(key, value ?: JSONObject.NULL)
