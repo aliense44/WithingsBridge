@@ -12,8 +12,8 @@ android {
         applicationId = "pl.local.withingsbridge.opensource"
         minSdk = 29
         targetSdk = 36
-        versionCode = 19
-        versionName = "2.3.5"
+        versionCode = 20
+        versionName = "2.4.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
