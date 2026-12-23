@@ -351,6 +351,10 @@ class BridgeViewModel private constructor(
         }
     }
 
+    suspend fun readKlForDisplay(): String? = withContext(Dispatchers.IO) {
+        val chars = runCatching { secretStore.read() }.getOrNull() ?: return@withContext null
+        try { String(chars) } finally { chars.fill('\u0000') }
+    }
     fun removeKl() {
         viewModelScope.launch {
             try {

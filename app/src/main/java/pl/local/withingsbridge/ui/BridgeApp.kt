@@ -546,6 +546,17 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                                 viewModel.saveKl(chars)
                             },
                             onRemoveKey = viewModel::removeKl,
+                            onReadKl = viewModel::readKlForDisplay,
+                            onCopyKl = {
+                                scope.launch {
+                                    val value = viewModel.readKlForDisplay()
+                                    if (value != null) {
+                                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                        clipboard.setPrimaryClip(ClipData.newPlainText(context.ls(R.string.kl_clip_label), value))
+                                        viewModel.reportStatus(context.ls(R.string.set_kl_copied))
+                                    }
+                                }
+                            },
                             onManualSync = requestSync,
                             measurementCount = count,
                             onExportLocalData = { format, profileName ->
@@ -915,6 +926,8 @@ private fun SettingsPage(
     onKeyInput: (String) -> Unit,
     onSaveKey: () -> Unit,
     onRemoveKey: () -> Unit,
+    onReadKl: suspend () -> String?,
+    onCopyKl: () -> Unit,
     onManualSync: () -> Unit,
     measurementCount: Int,
     onExportLocalData: (MeasurementExportFormat, String?) -> Unit,
@@ -947,11 +960,13 @@ private fun SettingsPage(
     val hasKl = klStatus.usable
     val diagnosticsScope = rememberCoroutineScope()
     var confirmDeleteHistory by rememberSaveable { mutableStateOf(false) }
+    var confirmDeleteHistoryFinal by rememberSaveable { mutableStateOf(false) }
     var confirmClearDiagnostics by rememberSaveable { mutableStateOf(false) }
     var showDiagnostics by rememberSaveable { mutableStateOf(false) }
     var diagnosticsText by remember { mutableStateOf<String?>(null) }
     var loadingDiagnostics by remember { mutableStateOf(false) }
     var editingKl by rememberSaveable { mutableStateOf(!hasKl) }
+    var revealedKl by remember { mutableStateOf<String?>(null) }
     var showMeasurementExportDialog by rememberSaveable { mutableStateOf(false) }
     var showLegacyConfigurationImportDialog by rememberSaveable { mutableStateOf(false) }
     var exportFormatName by rememberSaveable { mutableStateOf(MeasurementExportFormat.CSV.name) }
@@ -1001,9 +1016,18 @@ private fun SettingsPage(
                 Text(stringResource(R.string.set_kl_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 if (hasKl && !editingKl) {
                     StatusBadge(stringResource(R.string.kl_saved_verified), positive = true)
-                    Text(stringResource(R.string.set_kl_hidden), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    SecondaryButton(stringResource(R.string.set_kl_change), onClick = { editingKl = true; onKeyInput("") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedButton(onClick = onRemoveKey, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_kl_remove_short)) }
+                    if (revealedKl == null) {
+                        SecondaryButton(stringResource(R.string.set_kl_show), onClick = {
+                            diagnosticsScope.launch { revealedKl = onReadKl() }
+                        }, modifier = Modifier.fillMaxWidth())
+                    } else {
+                        Text(revealedKl!!, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyLarge)
+                        SecondaryButton(stringResource(R.string.set_kl_hide), onClick = { revealedKl = null }, modifier = Modifier.fillMaxWidth())
+                    }
+                    OutlinedButton(onClick = onCopyKl, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_kl_copy)) }
+                    Text(stringResource(R.string.set_kl_warning), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    SecondaryButton(stringResource(R.string.set_kl_change), onClick = { editingKl = true; onKeyInput(""); revealedKl = null }, modifier = Modifier.fillMaxWidth())
+                    OutlinedButton(onClick = { revealedKl = null; onRemoveKey() }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_kl_remove_short)) }
                 } else {
                     Text(klStatus.userMessage(LocalContext.current))
                     SecureKlTextField(
@@ -1013,7 +1037,7 @@ private fun SettingsPage(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     PrimaryButton(stringResource(R.string.set_kl_save), onSaveKey, Modifier.fillMaxWidth(), enabled = KlInput.isValid(keyInput))
-                    if (hasKl) OutlinedButton(onClick = onRemoveKey, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_kl_remove)) }
+                    if (hasKl) OutlinedButton(onClick = { revealedKl = null; onRemoveKey() }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_kl_remove)) }
                 }
                 keyMessage?.takeIf { !hasKl || editingKl }?.let { Text(it, color = MaterialTheme.colorScheme.secondary) }
                 Text(stringResource(R.string.set_kl_protected), style = MaterialTheme.typography.bodySmall)
@@ -1598,9 +1622,24 @@ private fun SettingsPage(
             title = { Text(stringResource(R.string.set_delete_title)) },
             text = { Text(stringResource(R.string.set_delete_body, measurementCount)) },
             confirmButton = {
-                TextButton(onClick = { confirmDeleteHistory = false; onDeleteLocalHistory() }) { Text(stringResource(R.string.set_delete_confirm)) }
+                TextButton(onClick = { confirmDeleteHistory = false; confirmDeleteHistoryFinal = true }) { Text(stringResource(R.string.set_delete_confirm)) }
             },
             dismissButton = { TextButton(onClick = { confirmDeleteHistory = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+    if (confirmDeleteHistoryFinal) {
+        AlertDialog(
+            onDismissRequest = { confirmDeleteHistoryFinal = false },
+            title = { Text(stringResource(R.string.set_delete_final_title)) },
+            text = { Text(stringResource(R.string.set_delete_final_body, measurementCount)) },
+            confirmButton = {
+                TextButton(onClick = { confirmDeleteHistoryFinal = false; onDeleteLocalHistory() }) {
+                    Text(stringResource(R.string.set_delete_final_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDeleteHistoryFinal = false }) { Text(stringResource(R.string.cancel)) }
+            },
         )
     }
 }
