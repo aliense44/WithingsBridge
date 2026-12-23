@@ -356,6 +356,7 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                 klStatus = klStatus,
                 keyInput = keyInput,
                 keyMessage = keyMessage,
+                status = status,
                 syncState = syncState,
                 lastSyncAtMillis = listOfNotNull(manualLastSyncAt, autoBle.lastSyncMillis).maxOrNull(),
                 healthStatus = healthStatus,
