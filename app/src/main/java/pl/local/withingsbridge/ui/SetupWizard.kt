@@ -98,6 +98,7 @@ internal fun SetupWizardScreen(
     klStatus: KlStoreStatus,
     keyInput: String,
     keyMessage: String?,
+    status: String,
     syncState: pl.local.withingsbridge.sync.SyncUiState,
     lastSyncAtMillis: Long?,
     healthStatus: String,
@@ -197,6 +198,13 @@ internal fun SetupWizardScreen(
                         onClick = { showRestoreBackupDialog = true },
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text(stringResource(R.string.wz_restore_backup_button)) }
+                    if (status != stringResource(R.string.status_ready)) {
+                        Text(
+                            status,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.secondary,
+                        )
+                    }
                 }
                 WizardStep.KL -> KlStep(
                     klStatus = klStatus, keyInput = keyInput, keyMessage = keyMessage, mode = klMode, editing = editingKl,
