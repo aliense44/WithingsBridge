@@ -4,6 +4,7 @@ import java.math.BigDecimal
 import android.content.Context
 import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -36,7 +37,7 @@ internal class ConfigurationImportCommit(
     val summary: ConfigurationImportSummary,
     private val postCommit: suspend () -> Unit,
 ) {
-    suspend fun applyPostCommit() = postCommit()
+    suspend fun applyPostCommit() = withContext(NonCancellable) { postCommit() }
 }
 
 internal class ConfigurationBackupStore(
