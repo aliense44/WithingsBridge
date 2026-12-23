@@ -186,9 +186,14 @@ internal class ConfigurationBackupStore(
             mapping.copy(profileName = canonical)
         }
 
+        val existingMeasurementProfileNames = if (mode == ConfigurationImportMode.RESTORE && preserveReferencedProfiles) {
+            database.measurements().assignedProfileNames()
+        } else {
+            emptyList()
+        }
         val historicalRetention = if (mode == ConfigurationImportMode.RESTORE && preserveReferencedProfiles) {
             BackupProfilePolicy.retainHistoricalProfiles(
-                referencedNames = database.measurements().assignedProfileNames(),
+                referencedNames = existingMeasurementProfileNames,
                 existingProfiles = existingProfiles,
                 importedProfiles = importedProfiles,
                 existingHeightHistory = existingHeightHistory,
@@ -205,6 +210,12 @@ internal class ConfigurationBackupStore(
             profilesDao.deleteAllHeightHistory()
         }
         profilesDao.upsertAll(importedProfiles + preservedProfiles)
+        existingMeasurementProfileNames.forEach { previousName ->
+            val canonical = canonicalNames[previousName.lowercase()]
+            if (canonical != null && canonical != previousName) {
+                database.measurements().renameManualProfileCaseInsensitive(previousName, canonical)
+            }
+        }
         mappingsDao.upsertAll(importedWppMappings)
         profilesDao.insertHeightChanges(importedHeightChanges + preservedHeightChanges)
 
