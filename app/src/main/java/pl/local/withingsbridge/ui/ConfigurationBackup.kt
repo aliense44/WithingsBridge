@@ -221,7 +221,7 @@ internal class ConfigurationBackupStore(
         existingMeasurementProfileNames.forEach { previousName ->
             val canonical = restoredProfileNamesByLower[previousName.lowercase()]
             if (canonical != null && canonical != previousName) {
-                database.measurements().renameManualProfileCaseInsensitive(previousName, canonical)
+                database.measurements().canonicalizeManualProfileReferences(previousName, canonical)
             }
         }
         mappingsDao.upsertAll(importedWppMappings)
