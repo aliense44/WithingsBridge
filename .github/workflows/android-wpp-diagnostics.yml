@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/wpp-diagnostic-capture-2.3.4
+      - feature/biomarker-reference-engine
   pull_request:
     branches:
       - feature/wpp-diagnostic-capture-2.3.4

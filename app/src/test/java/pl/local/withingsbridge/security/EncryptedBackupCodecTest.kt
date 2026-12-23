@@ -35,6 +35,21 @@ class EncryptedBackupCodecTest {
     }
 
     @Test
+    fun clearsPasswordBuffersEvenWhenValidationFails() {
+        val shortPassword = "short".toCharArray()
+        assertThrows(IllegalArgumentException::class.java) {
+            EncryptedBackupCodec.encrypt(byteArrayOf(1), shortPassword)
+        }
+        org.junit.Assert.assertTrue(shortPassword.all { it == '\\u0000' })
+
+        val malformedPassword = "correct horse battery".toCharArray()
+        assertThrows(IllegalArgumentException::class.java) {
+            EncryptedBackupCodec.decrypt(ByteArray(32), malformedPassword)
+        }
+        org.junit.Assert.assertTrue(malformedPassword.all { it == '\\u0000' })
+    }
+
+    @Test
     fun encryptionUsesFreshSaltAndNonce() {
         val payload = byteArrayOf(7, 8, 9)
         val first = EncryptedBackupCodec.encrypt(payload, "correct horse battery".toCharArray())
