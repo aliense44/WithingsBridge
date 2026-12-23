@@ -32,7 +32,7 @@ internal object EncryptedBackupCodec {
     private const val MAX_ENVELOPE_BYTES = MAX_PAYLOAD_BYTES + 128
 
     fun encrypt(payload: ByteArray, password: CharArray): ByteArray {
-        try {
+        return try {
             require(password.size >= MIN_PASSWORD_CHARS) { "Backup password must contain at least 12 characters." }
             require(payload.isNotEmpty() && payload.size <= MAX_PAYLOAD_BYTES) { "Backup payload size is invalid." }
             val salt = ByteArray(SALT_BYTES)
@@ -77,7 +77,7 @@ internal object EncryptedBackupCodec {
     }
 
     fun decrypt(envelope: ByteArray, password: CharArray): ByteArray {
-        try {
+        return try {
             require(password.size >= MIN_PASSWORD_CHARS) { "Backup password must contain at least 12 characters." }
             require(envelope.size in 32..MAX_ENVELOPE_BYTES) { "Backup file size is invalid." }
             val input = DataInputStream(ByteArrayInputStream(envelope))
