@@ -122,8 +122,9 @@ internal class ConfigurationBackupStore(
         root.toString(2)
     }
 
-    suspend fun validate(content: String): Unit {
-        withContext(Dispatchers.IO) { parse(content) }
+    suspend fun validate(content: String) = withContext(Dispatchers.IO) {
+        parse(content)
+        Unit
     }
 
     suspend fun importBackup(
