@@ -889,4 +889,8 @@
     <string name="set_portable_backup_mode_merge">Merge with current data</string>
     <string name="set_portable_backup_restore_warning">Replace deletes the selected local sections before restoring. Merge keeps existing measurements and adds missing ones; deleted-record markers remain authoritative. Review the selected sections before continuing.</string>
     <string name="set_portable_backup_continue">Choose file</string>
+    <string name="wz_restore_backup_button">Restore from a backup</string>
+    <string name="wz_restore_backup_title">Restore a previous Withings Bridge backup</string>
+    <string name="wz_restore_backup_body">Select your encrypted .wbbak file and enter its passphrase. Profile configuration and the complete local measurement history will be restored using Replace mode. The KL key is optional and is restored only when selected.</string>
+    <string name="wz_restore_backup_kl">Restore the KL key from this backup</string>
 </resources>

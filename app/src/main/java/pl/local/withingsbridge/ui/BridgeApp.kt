@@ -363,6 +363,16 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                 batteryIgnored = batteryOptimizationIgnored,
                 currentLanguage = currentLanguage,
                 onLanguageSelected = onLanguageSelected,
+                onImportBackup = { password, restoreKl ->
+                    pendingPortableImport = PendingPortableBackupImport(
+                        password = password,
+                        mode = ConfigurationImportMode.RESTORE,
+                        restoreConfiguration = true,
+                        restoreMeasurements = true,
+                        restoreKl = restoreKl,
+                    )
+                    portableBackupImportLauncher.launch(arrayOf("*/*"))
+                },
                 onOpenBatterySettings = openBatterySettings,
                 onRecheckBattery = { batteryOptimizationIgnored = AutoBleController.batteryOptimizationIgnored(context) },
                 sourceUserIds = knownSourceUserIds,

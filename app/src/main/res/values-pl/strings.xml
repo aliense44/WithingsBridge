@@ -889,4 +889,8 @@
     <string name="set_portable_backup_mode_merge">Scal z obecnymi danymi</string>
     <string name="set_portable_backup_restore_warning">Zastąpienie usuwa wybrane lokalne sekcje przed przywróceniem. Scalanie zachowuje obecne pomiary i dodaje brakujące; znaczniki usuniętych rekordów nadal mają pierwszeństwo. Przed kontynuowaniem sprawdź zaznaczone sekcje.</string>
     <string name="set_portable_backup_continue">Wybierz plik</string>
+    <string name="wz_restore_backup_button">Przywróć dane z kopii zapasowej</string>
+    <string name="wz_restore_backup_title">Przywracanie kopii Withings Bridge</string>
+    <string name="wz_restore_backup_body">Wskaż zaszyfrowany plik .wbbak i podaj hasło. Konfiguracja profili oraz pełna lokalna historia pomiarów zostaną przywrócone w trybie Zastąp. Klucz KL jest opcjonalny i zostanie przywrócony wyłącznie po zaznaczeniu.</string>
+    <string name="wz_restore_backup_kl">Przywróć klucz KL z tej kopii</string>
 </resources>
