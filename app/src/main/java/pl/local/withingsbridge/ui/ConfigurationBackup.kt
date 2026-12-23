@@ -100,6 +100,10 @@ internal class ConfigurationBackupStore(
         root.toString(2)
     }
 
+    suspend fun validate(content: String) {
+        withContext(Dispatchers.IO) { parse(content) }
+    }
+
     suspend fun importBackup(content: String, mode: ConfigurationImportMode): ConfigurationImportSummary {
         val snapshot = withContext(Dispatchers.IO) { parse(content) }
         val profilesDao = database.localProfiles()
