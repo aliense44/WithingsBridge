@@ -285,7 +285,7 @@ internal class ConfigurationBackupStore(
 
         val profiles = root.getJSONArray("profiles").toObjects().map { row ->
             val name = row.requiredString("name").trim()
-            require(name.isNotEmpty() && name.length <= 80) { "Invalid profile name in backup." }
+            require(name.isNotEmpty()) { "Invalid profile name in backup." }
             val height = row.nullableIntStrict("height_cm")
             require(height == null || height in 100..250) { "Invalid profile height in backup." }
             val dateOfBirth = row.nullableStringStrict("date_of_birth")
