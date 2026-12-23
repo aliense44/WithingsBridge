@@ -180,31 +180,18 @@ internal class ConfigurationBackupStore(
             mapping.copy(profileName = canonical)
         }
 
-        val preservedProfiles = if (mode == ConfigurationImportMode.RESTORE && preserveReferencedProfiles) {
-            val importedNames = importedProfiles.mapTo(mutableSetOf()) { it.name.lowercase() }
-            val referencedNames = database.measurements().assignedProfileNames()
-                .map { it.trim() }
-                .filter(String::isNotEmpty)
-                .distinctBy { it.lowercase() }
-            referencedNames.filterNot { it.lowercase() in importedNames }.map { name ->
-                existingProfiles.firstOrNull { it.name.equals(name, ignoreCase = true) }
-                    ?.copy(archived = true, exportConsent = false, autoExportEnabled = false)
-                    ?: LocalProfile(
-                        name = name,
-                        exportConsent = false,
-                        autoExportEnabled = false,
-                        archived = true,
-                    )
-            }
+        val historicalRetention = if (mode == ConfigurationImportMode.RESTORE && preserveReferencedProfiles) {
+            BackupProfilePolicy.retainHistoricalProfiles(
+                referencedNames = database.measurements().assignedProfileNames(),
+                existingProfiles = existingProfiles,
+                importedProfiles = importedProfiles,
+                existingHeightHistory = existingHeightHistory,
+            )
         } else {
-            emptyList()
+            HistoricalProfileRetention(emptyList(), emptyList())
         }
-        val preservedProfileNames = preservedProfiles.associate { it.name.lowercase() to it.name }
-        val preservedHeightChanges = existingHeightHistory.mapNotNull { change ->
-            preservedProfileNames[change.profileName.lowercase()]?.let { canonical ->
-                change.copy(profileName = canonical)
-            }
-        }
+        val preservedProfiles = historicalRetention.profiles
+        val preservedHeightChanges = historicalRetention.heightChanges
 
         if (mode == ConfigurationImportMode.RESTORE) {
             profilesDao.deleteAll()
