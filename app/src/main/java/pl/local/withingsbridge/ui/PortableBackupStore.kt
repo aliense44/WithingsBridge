@@ -10,6 +10,7 @@ import org.json.JSONObject
 import pl.local.withingsbridge.data.BridgeDatabase
 import pl.local.withingsbridge.data.DeletedMeasurement
 import pl.local.withingsbridge.data.MeasurementEntity
+import pl.local.withingsbridge.data.LocalProfile
 import pl.local.withingsbridge.security.EncryptedBackupCodec
 import pl.local.withingsbridge.security.LocalSecretStore
 import java.nio.charset.StandardCharsets
@@ -160,67 +161,78 @@ internal class PortableBackupStore(
             var previousKlWasAbsent = false
             var klSaveAttempted = false
             var addedMeasurements = 0
-            var configSummary: ConfigurationImportSummary? = null
+            var configurationCommit: ConfigurationImportCommit? = null
             try {
-                if (importedKl != null) {
-                    val before = secretStore.inspectOffMain()
-                    when (before.stage) {
-                        pl.local.withingsbridge.security.KlStoreStage.NOT_SAVED -> previousKlWasAbsent = true
-                        pl.local.withingsbridge.security.KlStoreStage.VERIFIED -> previousKl = secretStore.read()
-                        else -> error("The existing KL key cannot be safely replaced (" + before.stage + ").")
-                    }
-                    klSaveAttempted = true
-                    val keyToSave = importedKl!!.copyOf()
-                    val saveStatus = try {
-                        secretStore.saveOffMain(keyToSave)
-                    } finally {
-                        keyToSave.fill('\u0000')
-                    }
-                    require(saveStatus.usable) { "Could not securely save the KL key (" + saveStatus.stage + ")." }
-                }
-
-                database.withTransaction {
-                    configSummary = if (restoreConfiguration) {
-                        configurationBackup.importBackup(configurationJson!!, mode)
-                    } else null
-
-                    selectedMeasurements?.let { snapshot ->
-                        val dao = database.measurements()
-                        if (mode == ConfigurationImportMode.RESTORE) {
-                            dao.deleteAll()
-                            dao.clearDeleted()
-                            val suppressed = snapshot.deleted.map { it.id }.toSet()
-                            val safeRows = snapshot.records.filterNot { it.id in suppressed }
-                            addedMeasurements = dao.replaceAll(safeRows).size
-                            dao.insertDeleted(snapshot.deleted)
-                        } else {
-                            val existingTombstones = dao.deletedIds().toHashSet()
-                            val incomingTombstones = snapshot.deleted.map { it.id }.toSet()
-                            dao.insertDeleted(snapshot.deleted)
-                            val suppressed = existingTombstones + incomingTombstones
-                            val safeRows = snapshot.records.filterNot { it.id in suppressed }
-                            val insertedRows = dao.insertAllIgnore(safeRows)
-                            if (incomingTombstones.isNotEmpty()) dao.deleteByIds(incomingTombstones.toList())
-                            addedMeasurements = insertedRows.count { it != -1L }
+                try {
+                    if (importedKl != null) {
+                        val before = secretStore.inspectOffMain()
+                        when (before.stage) {
+                            pl.local.withingsbridge.security.KlStoreStage.NOT_SAVED -> previousKlWasAbsent = true
+                            pl.local.withingsbridge.security.KlStoreStage.VERIFIED -> previousKl = secretStore.read()
+                            else -> error("The existing KL key cannot be safely replaced (" + before.stage + ").")
                         }
+                        klSaveAttempted = true
+                        val keyToSave = importedKl!!.copyOf()
+                        val saveStatus = try {
+                            secretStore.saveOffMain(keyToSave)
+                        } finally {
+                            keyToSave.fill('\u0000')
+                        }
+                        require(saveStatus.usable) { "Could not securely save the KL key (" + saveStatus.stage + ")." }
                     }
-                }
-            } catch (failure: Exception) {
-                if (klSaveAttempted) {
-                    try {
-                        when {
-                            previousKl != null -> {
-                                val restore = previousKl!!.copyOf()
-                                val status = try { secretStore.saveOffMain(restore) } finally { restore.fill('\u0000') }
-                                require(status.usable) { "Could not restore the previous KL key." }
+
+                    database.withTransaction {
+                        configurationCommit = if (restoreConfiguration) {
+                            configurationBackup.importBackupInTransaction(
+                                configurationJson!!,
+                                mode,
+                                preserveReferencedProfiles = selectedMeasurements == null || mode == ConfigurationImportMode.MERGE,
+                            )
+                        } else null
+
+                        selectedMeasurements?.let { snapshot ->
+                            val dao = database.measurements()
+                            if (mode == ConfigurationImportMode.RESTORE) {
+                                dao.deleteAll()
+                                dao.clearDeleted()
+                                val suppressed = snapshot.deleted.map { it.id }.toSet()
+                                val safeRows = snapshot.records.filterNot { it.id in suppressed }
+                                val reconciledRows = ensureMeasurementProfileReferences(safeRows)
+                                addedMeasurements = dao.replaceAll(reconciledRows).size
+                                dao.insertDeleted(snapshot.deleted)
+                            } else {
+                                val existingTombstones = dao.deletedIds().toHashSet()
+                                val incomingTombstones = snapshot.deleted.map { it.id }.toSet()
+                                dao.insertDeleted(snapshot.deleted)
+                                val suppressed = existingTombstones + incomingTombstones
+                                val safeRows = snapshot.records.filterNot { it.id in suppressed }
+                                val reconciledRows = ensureMeasurementProfileReferences(safeRows)
+                                val insertedRows = dao.insertAllIgnore(reconciledRows)
+                                if (incomingTombstones.isNotEmpty()) dao.deleteByIds(incomingTombstones.toList())
+                                addedMeasurements = insertedRows.count { it != -1L }
                             }
-                            previousKlWasAbsent -> secretStore.removeOffMain()
                         }
-                    } catch (rollbackFailure: Exception) {
-                        failure.addSuppressed(rollbackFailure)
                     }
+                } catch (failure: Exception) {
+                    if (klSaveAttempted) {
+                        try {
+                            when {
+                                previousKl != null -> {
+                                    val restore = previousKl!!.copyOf()
+                                    val status = try { secretStore.saveOffMain(restore) } finally { restore.fill('\u0000') }
+                                    require(status.usable) { "Could not restore the previous KL key." }
+                                }
+                                previousKlWasAbsent -> secretStore.removeOffMain()
+                            }
+                        } catch (rollbackFailure: Exception) {
+                            failure.addSuppressed(rollbackFailure)
+                        }
+                    }
+                    throw failure
                 }
-                throw failure
+
+                // This executes only after the outer Room transaction has committed successfully.
+                configurationCommit?.applyPostCommit()
             } finally {
                 previousKl?.fill('\u0000')
             }
@@ -237,6 +249,36 @@ internal class PortableBackupStore(
             clearBytes?.fill(0)
             password.fill('\u0000')
         }
+    }
+
+    /**
+     * Historical measurement rows may legitimately outlive their profile configuration. Keep their association
+     * resolvable, but create any missing profile as archived and non-exportable rather than granting consent.
+     */
+    private suspend fun ensureMeasurementProfileReferences(
+        rows: List<MeasurementEntity>,
+    ): List<MeasurementEntity> {
+        val profilesDao = database.localProfiles()
+        val knownProfiles = profilesDao.getAll().associateBy { it.name.lowercase() }.toMutableMap()
+        val profilesToCreate = linkedMapOf<String, LocalProfile>()
+        val reconciled = rows.map { row ->
+            val rawName = row.manualProfile ?: return@map row
+            val name = rawName.trim()
+            require(name.isNotEmpty() && name.length <= 80) { "Invalid profile assignment in measurement backup." }
+            val key = name.lowercase()
+            val profile = knownProfiles[key] ?: profilesToCreate[key] ?: LocalProfile(
+                name = name,
+                exportConsent = false,
+                autoExportEnabled = false,
+                archived = true,
+            ).also {
+                profilesToCreate[key] = it
+                knownProfiles[key] = it
+            }
+            row.copy(manualProfile = profile.name)
+        }
+        if (profilesToCreate.isNotEmpty()) profilesDao.upsertAll(profilesToCreate.values.toList())
+        return reconciled
     }
 
     private fun parseMeasurements(root: JSONObject): MeasurementSnapshot {
@@ -287,7 +329,9 @@ internal class PortableBackupStore(
             profileAssignmentSource = row.nullableString("profile_assignment_source"),
             attribution = row.nullableInt("attribution"),
             guest = row.getBoolean("guest"),
-            manualProfile = row.nullableString("manual_profile"),
+            manualProfile = row.nullableString("manual_profile")?.trim()?.also {
+                require(it.isNotEmpty() && it.length <= 80) { "Invalid profile assignment in measurement backup." }
+            },
             exportApproved = row.getBoolean("export_approved"),
             weightKg = number("weight_kg"),
             fatMassKg = number("fat_mass_kg"),
