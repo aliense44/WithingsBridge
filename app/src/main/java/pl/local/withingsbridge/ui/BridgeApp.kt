@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.WindowInsets
@@ -1289,6 +1290,179 @@ private fun SettingsPage(
                 TextButton(onClick = { showMeasurementExportDialog = false }) {
                     Text(stringResource(R.string.cancel))
                 }
+            },
+        )
+    }
+
+    if (showPortableBackupExportDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showPortableBackupExportDialog = false
+                portableExportPassword = ""
+                portableExportIncludeKl = false
+            },
+            title = { Text(stringResource(R.string.set_portable_backup_create_title)) },
+            text = {
+                Column(
+                    Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(stringResource(R.string.set_portable_backup_create_body))
+                    OutlinedTextField(
+                        value = portableExportPassword,
+                        onValueChange = { portableExportPassword = it },
+                        label = { Text(stringResource(R.string.set_portable_backup_password)) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (hasKl) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = portableExportIncludeKl,
+                                onCheckedChange = { portableExportIncludeKl = it },
+                            )
+                            Text(stringResource(R.string.set_portable_backup_include_kl))
+                        }
+                    } else {
+                        Text(
+                            stringResource(R.string.set_portable_backup_kl_unavailable),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = portableExportPassword.length >= 12,
+                    onClick = {
+                        val password = portableExportPassword
+                        val includeKl = portableExportIncludeKl
+                        portableExportPassword = ""
+                        portableExportIncludeKl = false
+                        showPortableBackupExportDialog = false
+                        onCreatePortableBackup(password, includeKl)
+                    },
+                ) { Text(stringResource(R.string.set_portable_backup_continue)) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showPortableBackupExportDialog = false
+                    portableExportPassword = ""
+                    portableExportIncludeKl = false
+                }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
+
+    if (showPortableBackupImportDialog) {
+        val selectedImportMode = ConfigurationImportMode.valueOf(portableImportModeName)
+        AlertDialog(
+            onDismissRequest = {
+                showPortableBackupImportDialog = false
+                portableImportPassword = ""
+                portableRestoreConfiguration = true
+                portableRestoreMeasurements = true
+                portableRestoreKl = false
+                portableImportModeName = ConfigurationImportMode.RESTORE.name
+            },
+            title = { Text(stringResource(R.string.set_portable_backup_restore_title)) },
+            text = {
+                Column(
+                    Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(stringResource(R.string.set_portable_backup_restore_body))
+                    OutlinedTextField(
+                        value = portableImportPassword,
+                        onValueChange = { portableImportPassword = it },
+                        label = { Text(stringResource(R.string.set_portable_backup_password)) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = portableRestoreConfiguration,
+                            onCheckedChange = { portableRestoreConfiguration = it },
+                        )
+                        Text(stringResource(R.string.set_portable_backup_restore_configuration))
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = portableRestoreMeasurements,
+                            onCheckedChange = { portableRestoreMeasurements = it },
+                        )
+                        Text(stringResource(R.string.set_portable_backup_restore_measurements))
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = portableRestoreKl,
+                            onCheckedChange = { portableRestoreKl = it },
+                        )
+                        Text(stringResource(R.string.set_portable_backup_restore_kl))
+                    }
+                    Text(stringResource(R.string.set_portable_backup_mode), fontWeight = FontWeight.Medium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = selectedImportMode == ConfigurationImportMode.RESTORE,
+                            onClick = { portableImportModeName = ConfigurationImportMode.RESTORE.name },
+                            label = { Text(stringResource(R.string.set_portable_backup_mode_restore)) },
+                        )
+                        FilterChip(
+                            selected = selectedImportMode == ConfigurationImportMode.MERGE,
+                            onClick = { portableImportModeName = ConfigurationImportMode.MERGE.name },
+                            label = { Text(stringResource(R.string.set_portable_backup_mode_merge)) },
+                        )
+                    }
+                    Text(
+                        stringResource(R.string.set_portable_backup_restore_warning),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (selectedImportMode == ConfigurationImportMode.RESTORE) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = portableImportPassword.length >= 12 &&
+                        (portableRestoreConfiguration || portableRestoreMeasurements || portableRestoreKl),
+                    onClick = {
+                        val password = portableImportPassword
+                        val restoreConfiguration = portableRestoreConfiguration
+                        val restoreMeasurements = portableRestoreMeasurements
+                        val restoreKl = portableRestoreKl
+                        val mode = selectedImportMode
+                        portableImportPassword = ""
+                        portableRestoreConfiguration = true
+                        portableRestoreMeasurements = true
+                        portableRestoreKl = false
+                        portableImportModeName = ConfigurationImportMode.RESTORE.name
+                        showPortableBackupImportDialog = false
+                        onImportPortableBackup(
+                            password,
+                            mode,
+                            restoreConfiguration,
+                            restoreMeasurements,
+                            restoreKl,
+                        )
+                    },
+                ) { Text(stringResource(R.string.set_portable_backup_continue)) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showPortableBackupImportDialog = false
+                    portableImportPassword = ""
+                    portableRestoreConfiguration = true
+                    portableRestoreMeasurements = true
+                    portableRestoreKl = false
+                    portableImportModeName = ConfigurationImportMode.RESTORE.name
+                }) { Text(stringResource(R.string.cancel)) }
             },
         )
     }
