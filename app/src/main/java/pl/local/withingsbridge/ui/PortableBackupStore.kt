@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -221,13 +222,15 @@ internal class PortableBackupStore(
                 } catch (failure: Exception) {
                     if (klSaveAttempted) {
                         try {
-                            when {
-                                previousKl != null -> {
-                                    val restore = previousKl!!.copyOf()
-                                    val status = try { secretStore.saveOffMain(restore) } finally { restore.fill('\u0000') }
-                                    require(status.usable) { "Could not restore the previous KL key." }
+                            withContext(NonCancellable) {
+                                when {
+                                    previousKl != null -> {
+                                        val restore = previousKl!!.copyOf()
+                                        val status = try { secretStore.saveOffMain(restore) } finally { restore.fill('\u0000') }
+                                        require(status.usable) { "Could not restore the previous KL key." }
+                                    }
+                                    previousKlWasAbsent -> secretStore.removeOffMain()
                                 }
-                                previousKlWasAbsent -> secretStore.removeOffMain()
                             }
                         } catch (rollbackFailure: Exception) {
                             failure.addSuppressed(rollbackFailure)
