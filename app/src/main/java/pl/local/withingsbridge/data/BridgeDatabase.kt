@@ -19,6 +19,10 @@ interface MeasurementsDao {
     @Query("SELECT * FROM measurements ORDER BY measuredAtMillis DESC")
     suspend fun getAll(): List<MeasurementEntity>
 
+    /** Profile names still referenced by local history; used to keep restores from orphaning measurements. */
+    @Query("SELECT DISTINCT manualProfile FROM measurements WHERE manualProfile IS NOT NULL AND trim(manualProfile) <> ''")
+    suspend fun assignedProfileNames(): List<String>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun replaceAll(rows: List<MeasurementEntity>): List<Long>
 
