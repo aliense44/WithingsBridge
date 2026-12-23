@@ -108,6 +108,12 @@ interface WppProfileMappingsDao {
     @Query("SELECT * FROM wpp_profile_mappings ORDER BY sourceUserId")
     suspend fun getAll(): List<WppProfileMapping>
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(rows: List<WppProfileMapping>)
+
+    @Query("DELETE FROM wpp_profile_mappings")
+    suspend fun deleteAll()
+
     @Query("SELECT * FROM wpp_profile_mappings WHERE sourceUserId = :sourceUserId LIMIT 1")
     suspend fun find(sourceUserId: Long): WppProfileMapping?
 
@@ -131,6 +137,15 @@ interface LocalProfilesDao {
 
     @Query("SELECT * FROM local_profiles WHERE archived = 0 ORDER BY name COLLATE NOCASE")
     suspend fun getActive(): List<LocalProfile>
+
+    @Query("SELECT * FROM local_profiles ORDER BY archived, name COLLATE NOCASE")
+    suspend fun getAll(): List<LocalProfile>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(rows: List<LocalProfile>)
+
+    @Query("DELETE FROM local_profiles")
+    suspend fun deleteAll()
 
     @Query("SELECT name FROM local_profiles")
     suspend fun getAllNames(): List<String>
@@ -164,6 +179,15 @@ interface LocalProfilesDao {
 
     @Query("SELECT * FROM profile_height_history WHERE profileName = :profileName ORDER BY effectiveFromMillis")
     suspend fun heightHistoryFor(profileName: String): List<ProfileHeightChange>
+
+    @Query("SELECT * FROM profile_height_history ORDER BY profileName, effectiveFromMillis")
+    suspend fun getAllHeightHistory(): List<ProfileHeightChange>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertHeightChanges(rows: List<ProfileHeightChange>)
+
+    @Query("DELETE FROM profile_height_history")
+    suspend fun deleteAllHeightHistory()
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertHeightChange(change: ProfileHeightChange)
