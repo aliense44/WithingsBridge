@@ -192,7 +192,9 @@ internal class ConfigurationBackupStore(
             mapping.copy(profileName = canonical)
         }
 
-        val existingMeasurementProfileNames = if (mode == ConfigurationImportMode.RESTORE && preserveReferencedProfiles) {
+        val existingMeasurementProfileNames = if (
+            mode == ConfigurationImportMode.MERGE || mode == ConfigurationImportMode.RESTORE && preserveReferencedProfiles
+        ) {
             database.measurements().assignedProfileNames()
         } else {
             emptyList()
@@ -209,7 +211,7 @@ internal class ConfigurationBackupStore(
         }
         val preservedProfiles = historicalRetention.profiles
         val preservedHeightChanges = historicalRetention.heightChanges
-        val restoredProfileNamesByLower = (importedProfiles + preservedProfiles)
+        val restoredProfileNamesByLower = (targetProfileByName.values + preservedProfiles)
             .associate { it.name.lowercase() to it.name }
 
         if (mode == ConfigurationImportMode.RESTORE) {
