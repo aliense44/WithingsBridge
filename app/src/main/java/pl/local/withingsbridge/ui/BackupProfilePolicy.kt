@@ -1,7 +1,6 @@
 package pl.local.withingsbridge.ui
 
 import pl.local.withingsbridge.data.LocalProfile
-import pl.local.withingsbridge.data.MeasurementEntity
 import pl.local.withingsbridge.data.ProfileHeightChange
 
 internal data class HistoricalProfileRetention(
