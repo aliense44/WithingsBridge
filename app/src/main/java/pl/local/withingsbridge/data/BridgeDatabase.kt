@@ -23,6 +23,10 @@ interface MeasurementsDao {
     @Query("SELECT DISTINCT manualProfile FROM measurements WHERE manualProfile IS NOT NULL AND trim(manualProfile) <> ''")
     suspend fun assignedProfileNames(): List<String>
 
+    /** Rewrites case-only profile-name differences when a restored configuration supplies canonical spelling. */
+    @Query("UPDATE measurements SET manualProfile = :newName WHERE manualProfile = :oldName COLLATE NOCASE")
+    suspend fun renameManualProfileCaseInsensitive(oldName: String, newName: String): Int
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun replaceAll(rows: List<MeasurementEntity>): List<Long>
 
