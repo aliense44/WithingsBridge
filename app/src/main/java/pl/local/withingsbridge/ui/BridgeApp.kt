@@ -120,6 +120,14 @@ private enum class SubPage(val labelRes: Int) {
     SETTINGS(R.string.sub_settings),
 }
 
+private data class PendingPortableBackupImport(
+    val password: String,
+    val mode: ConfigurationImportMode,
+    val restoreConfiguration: Boolean,
+    val restoreMeasurements: Boolean,
+    val restoreKl: Boolean,
+)
+
 @Composable
 fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
     val context = LocalContext.current
@@ -243,6 +251,8 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
         viewModel.refreshActivityPermissionState()
     }
     var requestedMeasurementExportProfile by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingPortableExport by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    var pendingPortableImport by remember { mutableStateOf<PendingPortableBackupImport?>(null) }
     // This short-lived value exists only while the user is moving from the password dialog to the SAF picker.
     var pendingWppCapturePassword by remember { mutableStateOf<String?>(null) }
     val measurementsCsvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(MeasurementExportFormat.CSV.mimeType)) { uri ->
@@ -251,6 +261,32 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
     val measurementsJsonLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(MeasurementExportFormat.JSON.mimeType)) { uri ->
         if (uri != null) viewModel.exportMeasurementData(uri, MeasurementExportFormat.JSON, requestedMeasurementExportProfile)
     }
+    val portableBackupExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream"),
+    ) { uri ->
+        val pending = pendingPortableExport
+        pendingPortableExport = null
+        if (uri != null && pending != null) {
+            viewModel.exportPortableBackup(uri, pending.first.toCharArray(), pending.second)
+        }
+    }
+    val portableBackupImportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        val pending = pendingPortableImport
+        pendingPortableImport = null
+        if (uri != null && pending != null) {
+            viewModel.importPortableBackup(
+                uri = uri,
+                password = pending.password.toCharArray(),
+                mode = pending.mode,
+                restoreConfiguration = pending.restoreConfiguration,
+                restoreMeasurements = pending.restoreMeasurements,
+                restoreKl = pending.restoreKl,
+            )
+        }
+    }
+
     val wppCaptureExportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream"),
     ) { uri ->
@@ -433,6 +469,16 @@ fun BridgeApp(viewModel: BridgeViewModel = viewModel()) {
                             onExportWppCapture = { password ->
                                 pendingWppCapturePassword = password
                                 wppCaptureExportLauncher.launch("withings-bridge-wpp-capture.wppx")
+                            },
+                            onCreatePortableBackup = { password, includeKl ->
+                                pendingPortableExport = password to includeKl
+                                portableBackupExportLauncher.launch("withings-bridge-backup.wbbak")
+                            },
+                            onImportPortableBackup = { password, mode, restoreConfiguration, restoreMeasurements, restoreKl ->
+                                pendingPortableImport = PendingPortableBackupImport(
+                                    password, mode, restoreConfiguration, restoreMeasurements, restoreKl,
+                                )
+                                portableBackupImportLauncher.launch(arrayOf("*/*"))
                             },
                             autoBle = autoBle,
                             autoExportSettings = autoExportSettings,
@@ -805,6 +851,8 @@ private fun SettingsPage(
     wppCaptureAvailable: Boolean,
     onWppCaptureEnabled: (Boolean) -> Unit,
     onExportWppCapture: (String) -> Unit,
+    onCreatePortableBackup: (String, Boolean) -> Unit,
+    onImportPortableBackup: (String, ConfigurationImportMode, Boolean, Boolean, Boolean) -> Unit,
     autoBle: AutoBleSnapshot,
     autoExportSettings: AutomaticExportSettings,
     healthReadback: Map<String, String>,
@@ -871,6 +919,15 @@ private fun SettingsPage(
     var exportProfileMenuExpanded by remember { mutableStateOf(false) }
     var showWppExportPasswordDialog by rememberSaveable { mutableStateOf(false) }
     var wppExportPassword by remember { mutableStateOf("") }
+    var showPortableBackupExportDialog by rememberSaveable { mutableStateOf(false) }
+    var portableExportPassword by remember { mutableStateOf("") }
+    var portableExportIncludeKl by rememberSaveable { mutableStateOf(false) }
+    var showPortableBackupImportDialog by rememberSaveable { mutableStateOf(false) }
+    var portableImportPassword by remember { mutableStateOf("") }
+    var portableRestoreConfiguration by rememberSaveable { mutableStateOf(true) }
+    var portableRestoreMeasurements by rememberSaveable { mutableStateOf(true) }
+    var portableRestoreKl by rememberSaveable { mutableStateOf(false) }
+    var portableImportModeName by rememberSaveable { mutableStateOf(ConfigurationImportMode.RESTORE.name) }
     LaunchedEffect(hasKl) { editingKl = !hasKl }
     LaunchedEffect(showDiagnostics) {
         if (showDiagnostics && diagnosticsText == null && !loadingDiagnostics) {
@@ -1131,6 +1188,13 @@ private fun SettingsPage(
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.set_data_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(stringResource(R.string.set_data_body, measurementCount), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.set_portable_backup_description), style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(onClick = { showPortableBackupExportDialog = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.set_portable_backup_create))
+                }
+                OutlinedButton(onClick = { showPortableBackupImportDialog = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.set_portable_backup_restore))
+                }
                 OutlinedButton(onClick = { showMeasurementExportDialog = true }, enabled = measurementCount > 0, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_data_export_button)) }
                 OutlinedButton(onClick = { confirmDeleteHistory = true }, enabled = measurementCount > 0, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_data_delete)) }
                 Text(stringResource(R.string.set_data_delete_note), style = MaterialTheme.typography.bodySmall)

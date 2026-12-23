@@ -871,4 +871,22 @@
     <string name="vm_portable_backup_export_done">Zaszyfrowana kopia zapasowa została zapisana.</string>
     <string name="vm_portable_backup_import_done" formatted="true">Przywrócono kopię zapasową. Dodano %1$d rekordów pomiarowych.</string>
     <string name="vm_portable_backup_failed" formatted="true">Operacja kopii zapasowej nie powiodła się (%1$s).</string>
+    <string name="set_portable_backup_description">Utwórz kopię chronioną hasłem, zawierającą konfigurację profili i pełną lokalną historię pomiarów. Klucz KL jest opcjonalny i nigdy nie jest eksportowany jawnym tekstem.</string>
+    <string name="set_portable_backup_create">Utwórz zaszyfrowaną kopię</string>
+    <string name="set_portable_backup_restore">Przywróć zaszyfrowaną kopię</string>
+    <string name="set_portable_backup_create_title">Utwórz zaszyfrowaną kopię</string>
+    <string name="set_portable_backup_create_body">Wybierz hasło o długości co najmniej 12 znaków. To samo hasło będzie potrzebne na nowym urządzeniu. Zachowaj je osobno — aplikacja go nie zapisuje.</string>
+    <string name="set_portable_backup_password">Hasło kopii zapasowej</string>
+    <string name="set_portable_backup_include_kl">Dołącz klucz KL (opcjonalnie, zaszyfrowany)</string>
+    <string name="set_portable_backup_kl_unavailable">Nie ma obecnie zapisanego i zweryfikowanego klucza KL, więc nie można go dołączyć.</string>
+    <string name="set_portable_backup_restore_title">Przywróć zaszyfrowaną kopię</string>
+    <string name="set_portable_backup_restore_body">Podaj hasło użyte podczas tworzenia kopii. Wybierz, które dane przywrócić. KL nie zostanie przywrócony, jeśli jawnie go nie zaznaczysz.</string>
+    <string name="set_portable_backup_restore_configuration">Przywróć konfigurację profili i ustawienia</string>
+    <string name="set_portable_backup_restore_measurements">Przywróć pełną historię pomiarów</string>
+    <string name="set_portable_backup_restore_kl">Przywróć klucz KL (wymaga jawnej zgody)</string>
+    <string name="set_portable_backup_mode">Tryb importu</string>
+    <string name="set_portable_backup_mode_restore">Zastąp wybrane dane</string>
+    <string name="set_portable_backup_mode_merge">Scal z obecnymi danymi</string>
+    <string name="set_portable_backup_restore_warning">Zastąpienie usuwa wybrane lokalne sekcje przed przywróceniem. Scalanie zachowuje obecne pomiary i dodaje brakujące; znaczniki usuniętych rekordów nadal mają pierwszeństwo. Przed kontynuowaniem sprawdź zaznaczone sekcje.</string>
+    <string name="set_portable_backup_continue">Wybierz plik</string>
 </resources>

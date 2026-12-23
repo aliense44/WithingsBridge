@@ -871,4 +871,22 @@
     <string name="vm_portable_backup_export_done">Encrypted backup saved.</string>
     <string name="vm_portable_backup_import_done" formatted="true">Backup restored. Added %1$d measurement records.</string>
     <string name="vm_portable_backup_failed" formatted="true">Backup operation failed (%1$s).</string>
+    <string name="set_portable_backup_description">Create a password-protected backup containing profile configuration and complete local measurement history. The KL key is optional and is never exported in plaintext.</string>
+    <string name="set_portable_backup_create">Create encrypted backup</string>
+    <string name="set_portable_backup_restore">Restore encrypted backup</string>
+    <string name="set_portable_backup_create_title">Create encrypted backup</string>
+    <string name="set_portable_backup_create_body">Choose a passphrase of at least 12 characters. The same passphrase will be required on the new device. Keep it separately; it is not saved by the app.</string>
+    <string name="set_portable_backup_password">Backup passphrase</string>
+    <string name="set_portable_backup_include_kl">Include the KL key (optional, encrypted)</string>
+    <string name="set_portable_backup_kl_unavailable">No verified KL key is currently stored, so it cannot be included.</string>
+    <string name="set_portable_backup_restore_title">Restore encrypted backup</string>
+    <string name="set_portable_backup_restore_body">Enter the passphrase used when creating the backup. Select which parts to restore. KL is never restored unless you explicitly select it.</string>
+    <string name="set_portable_backup_restore_configuration">Restore profile configuration and preferences</string>
+    <string name="set_portable_backup_restore_measurements">Restore complete measurement history</string>
+    <string name="set_portable_backup_restore_kl">Restore the KL key (explicit opt-in)</string>
+    <string name="set_portable_backup_mode">Import mode</string>
+    <string name="set_portable_backup_mode_restore">Replace selected data</string>
+    <string name="set_portable_backup_mode_merge">Merge with current data</string>
+    <string name="set_portable_backup_restore_warning">Replace deletes the selected local sections before restoring. Merge keeps existing measurements and adds missing ones; deleted-record markers remain authoritative. Review the selected sections before continuing.</string>
+    <string name="set_portable_backup_continue">Choose file</string>
 </resources>
