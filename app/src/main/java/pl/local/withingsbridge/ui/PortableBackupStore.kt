@@ -138,8 +138,9 @@ internal class PortableBackupStore(
             clearBytes = decrypted
 
             val root = JSONObject(String(decrypted, StandardCharsets.UTF_8))
-            require(root.optString("backup_type") == BACKUP_TYPE) { "This is not a Withings Bridge backup." }
-            require(root.optInt("schema_version", -1) == SCHEMA_VERSION) { "Unsupported backup version." }
+            require(root.requiredString("backup_type") == BACKUP_TYPE) { "This is not a Withings Bridge backup." }
+            require(root.requiredInt("schema_version") == SCHEMA_VERSION) { "Unsupported backup version." }
+            require(root.requiredLong("created_at_millis") > 0L) { "Invalid backup creation timestamp." }
 
             val configurationJson = root.optJSONObject("configuration")?.toString()
             val measurementSnapshot = root.optJSONObject("measurements")?.let(::parseMeasurements)
@@ -272,7 +273,7 @@ internal class PortableBackupStore(
     }
 
     private fun parseMeasurements(root: JSONObject): MeasurementSnapshot {
-        require(root.optInt("schema_version", -1) == MEASUREMENT_SCHEMA_VERSION) {
+        require(root.requiredInt("schema_version") == MEASUREMENT_SCHEMA_VERSION) {
             "Unsupported measurement backup version."
         }
         val rows = root.getJSONArray("records").objects().map(::parseMeasurement)
@@ -280,14 +281,17 @@ internal class PortableBackupStore(
         require(rows.map { it.id }.distinct().size == rows.size) { "The backup contains duplicate measurement IDs." }
 
         val deleted = root.getJSONArray("deleted_records").objects().map { row ->
-            val id = row.getString("id")
+            val id = row.requiredString("id")
             require(id.isNotBlank() && id.length <= MAX_ID_LENGTH) { "Invalid deleted measurement marker." }
-            DeletedMeasurement(id, row.getLong("deleted_at_millis").also {
+            DeletedMeasurement(id, row.requiredLong("deleted_at_millis").also {
                 require(it > 0L) { "Invalid deleted measurement timestamp." }
             })
         }
         require(deleted.map { it.id }.distinct().size == deleted.size) {
             "The backup contains duplicate deleted measurement markers."
+        }
+        require(rows.none { measurement -> deleted.any { marker -> marker.id == measurement.id } }) {
+            "A measurement cannot be both present and marked as deleted in the same backup."
         }
         return MeasurementSnapshot(rows, deleted)
     }
@@ -297,38 +301,38 @@ internal class PortableBackupStore(
             require(it == null || it.isFinite()) { "Invalid numeric value in measurement backup." }
         }
 
-        val id = row.getString("id")
+        val id = row.requiredString("id")
         require(id.isNotBlank() && id.length <= MAX_ID_LENGTH) { "Invalid measurement ID in backup." }
-        val measuredAt = row.getLong("measured_at_millis")
+        val measuredAt = row.requiredLong("measured_at_millis")
         require(measuredAt > 0L) { "Invalid measurement timestamp in backup." }
         val userCount = row.nullableInt("valid_user_id_count")
         require(userCount == null || userCount >= 0) { "Invalid user count in measurement backup." }
         val sourceUserId = row.nullableLong("source_user_id")
         require(sourceUserId == null || sourceUserId > 0L) { "Invalid source user ID in measurement backup." }
-        val exportMappingVersion = row.optInt("export_mapping_version", 1)
+        val exportMappingVersion = row.requiredInt("export_mapping_version")
         require(exportMappingVersion >= 1) { "Invalid export mapping version in backup." }
 
         return MeasurementEntity(
             id = id,
             measurementUid = row.nullableLong("measurement_uid"),
             measuredAtMillis = measuredAt,
-            timestampEstimated = row.getBoolean("timestamp_estimated"),
+            timestampEstimated = row.requiredBoolean("timestamp_estimated"),
             validUserIdCount = userCount,
-            scaleUserIds = row.getString("scale_user_ids").also { require(it.length <= 2_000) },
+            scaleUserIds = row.requiredString("scale_user_ids").also { require(it.length <= 2_000) },
             sourceUserId = sourceUserId,
             profileAssignmentSource = row.nullableString("profile_assignment_source"),
             attribution = row.nullableInt("attribution"),
-            guest = row.getBoolean("guest"),
+            guest = row.requiredBoolean("guest"),
             manualProfile = row.nullableString("manual_profile")?.trim()?.also {
                 require(it.isNotEmpty() && it.length <= 80) { "Invalid profile assignment in measurement backup." }
             },
-            exportApproved = row.getBoolean("export_approved"),
+            exportApproved = row.requiredBoolean("export_approved"),
             weightKg = number("weight_kg"),
             fatMassKg = number("fat_mass_kg"),
             bodyFatPercent = number("body_fat_percent"),
-            bodyFatPercentDerived = row.getBoolean("body_fat_percent_derived"),
+            bodyFatPercentDerived = row.requiredBoolean("body_fat_percent_derived"),
             leanMassKg = number("lean_mass_kg"),
-            leanMassDerived = row.getBoolean("lean_mass_derived"),
+            leanMassDerived = row.requiredBoolean("lean_mass_derived"),
             muscleMassKg = number("muscle_mass_kg"),
             boneMassKg = number("bone_mass_kg"),
             waterMassKg = number("water_mass_kg"),
@@ -338,11 +342,11 @@ internal class PortableBackupStore(
             metabolicAgeYears = number("metabolic_age_years"),
             heartRateBpm = number("heart_rate_bpm"),
             algorithm = row.nullableInt("algorithm"),
-            rawValues = row.getString("raw_values").also { require(it.length <= MAX_RAW_FIELD_CHARS) },
-            exportStatus = row.getString("export_status").also { require(it.isNotBlank() && it.length <= 100) },
+            rawValues = row.requiredString("raw_values").also { require(it.length <= MAX_RAW_FIELD_CHARS) },
+            exportStatus = row.requiredString("export_status").also { require(it.isNotBlank() && it.length <= 100) },
             exportError = row.nullableString("export_error"),
             exportMappingVersion = exportMappingVersion,
-            wppDiagnostics = row.optString("wpp_diagnostics", "").also { require(it.length <= MAX_RAW_FIELD_CHARS) },
+            wppDiagnostics = row.requiredString("wpp_diagnostics").also { require(it.length <= MAX_RAW_FIELD_CHARS) },
         )
     }
 
@@ -383,17 +387,74 @@ internal class PortableBackupStore(
     private fun JSONObject.putNullable(name: String, value: Any?): JSONObject =
         put(name, value ?: JSONObject.NULL)
 
-    private fun JSONObject.nullableString(name: String): String? =
-        if (isNull(name)) null else optString(name)
+    private fun JSONObject.requiredString(name: String): String =
+        get(name) as? String ?: error("Invalid '$name' field in measurement backup.")
 
-    private fun JSONObject.nullableLong(name: String): Long? =
-        if (isNull(name)) null else getLong(name)
+    private fun JSONObject.requiredBoolean(name: String): Boolean =
+        get(name) as? Boolean ?: error("Invalid '$name' field in measurement backup.")
 
-    private fun JSONObject.nullableInt(name: String): Int? =
-        if (isNull(name)) null else getInt(name)
+    private fun JSONObject.requiredLong(name: String): Long {
+        val value = get(name) as? Number ?: error("Invalid '$name' field in measurement backup.")
+        val doubleValue = value.toDouble()
+        require(doubleValue.isFinite() && doubleValue >= Long.MIN_VALUE.toDouble() && doubleValue <= Long.MAX_VALUE.toDouble()) {
+            "Invalid '$name' field in measurement backup."
+        }
+        val longValue = value.toLong()
+        require(longValue.toDouble() == doubleValue) { "Invalid '$name' field in measurement backup." }
+        return longValue
+    }
 
-    private fun JSONObject.nullableDouble(name: String): Double? =
-        if (isNull(name)) null else getDouble(name)
+    private fun JSONObject.requiredInt(name: String): Int {
+        val value = get(name) as? Number ?: error("Invalid '$name' field in measurement backup.")
+        val doubleValue = value.toDouble()
+        require(doubleValue.isFinite() && doubleValue >= Int.MIN_VALUE.toDouble() && doubleValue <= Int.MAX_VALUE.toDouble()) {
+            "Invalid '$name' field in measurement backup."
+        }
+        val intValue = value.toInt()
+        require(intValue.toDouble() == doubleValue) { "Invalid '$name' field in measurement backup." }
+        return intValue
+    }
+
+    private fun JSONObject.nullableString(name: String): String? {
+        val value = get(name)
+        if (value === JSONObject.NULL) return null
+        return value as? String ?: error("Invalid '$name' field in measurement backup.")
+    }
+
+    private fun JSONObject.nullableLong(name: String): Long? {
+        val value = get(name)
+        if (value === JSONObject.NULL) return null
+        val number = value as? Number ?: error("Invalid '$name' field in measurement backup.")
+        val doubleValue = number.toDouble()
+        require(doubleValue.isFinite() && doubleValue >= Long.MIN_VALUE.toDouble() && doubleValue <= Long.MAX_VALUE.toDouble()) {
+            "Invalid '$name' field in measurement backup."
+        }
+        val longValue = number.toLong()
+        require(longValue.toDouble() == doubleValue) { "Invalid '$name' field in measurement backup." }
+        return longValue
+    }
+
+    private fun JSONObject.nullableInt(name: String): Int? {
+        val value = get(name)
+        if (value === JSONObject.NULL) return null
+        val number = value as? Number ?: error("Invalid '$name' field in measurement backup.")
+        val doubleValue = number.toDouble()
+        require(doubleValue.isFinite() && doubleValue >= Int.MIN_VALUE.toDouble() && doubleValue <= Int.MAX_VALUE.toDouble()) {
+            "Invalid '$name' field in measurement backup."
+        }
+        val intValue = number.toInt()
+        require(intValue.toDouble() == doubleValue) { "Invalid '$name' field in measurement backup." }
+        return intValue
+    }
+
+    private fun JSONObject.nullableDouble(name: String): Double? {
+        val value = get(name)
+        if (value === JSONObject.NULL) return null
+        val doubleValue = (value as? Number)?.toDouble()
+            ?: error("Invalid '$name' field in measurement backup.")
+        require(doubleValue.isFinite()) { "Invalid '$name' field in measurement backup." }
+        return doubleValue
+    }
 
     private fun JSONArray.objects(): List<JSONObject> =
         (0 until length()).map { getJSONObject(it) }
