@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.ColumnInfo
+import pl.local.withingsbridge.ble.WppDiagnosticFormatter
 import pl.local.withingsbridge.ble.WppMeasurement
 import pl.local.withingsbridge.ble.WppValue
 import java.security.MessageDigest
@@ -47,6 +48,8 @@ data class MeasurementEntity(
     val exportError: String?,
     /** Mapping generation that produced the Health Connect records; older rows need an explicit backfill. */
     @ColumnInfo(defaultValue = "1") val exportMappingVersion: Int = 1,
+    /** Read-only raw WPP extensions and per-value algorithm metadata, retained for audit. */
+    @ColumnInfo(defaultValue = "''") val wppDiagnostics: String = "",
 )
 
 @Entity(tableName = "wpp_profile_mappings")
@@ -211,6 +214,8 @@ internal object MeasurementMapper {
     fun unknownTypes(values: List<WppValue>): List<Int> =
         values.map { it.type }.distinct().filterNot(knownTypes::contains)
 
+    fun isKnownType(type: Int): Boolean = type in knownTypes
+
     fun toEntity(measurement: WppMeasurement, receivedAtMillis: Long = System.currentTimeMillis()): MeasurementEntity {
         val estimated = measurement.timestampSeconds == null || measurement.timestampSeconds == 0L
         val timestamp = if (estimated) receivedAtMillis else measurement.timestampSeconds!! * 1000L
@@ -252,6 +257,7 @@ internal object MeasurementMapper {
             heartRateBpm = m.heartRate,
             algorithm = measurement.algorithm,
             rawValues = raw,
+            wppDiagnostics = WppDiagnosticFormatter.format(measurement),
             exportStatus = when {
                 !supported || estimated -> "NIEOBSŁUGIWANY"
                 else -> "NIEPRZYPISANY"
@@ -290,6 +296,7 @@ internal object WppProfileAssignment {
         attribution = candidate.attribution,
         guest = candidate.guest,
         algorithm = candidate.algorithm,
+        wppDiagnostics = candidate.wppDiagnostics,
     )
 
     fun unmatchedReason(record: MeasurementEntity, mappedProfile: String?): String = when {

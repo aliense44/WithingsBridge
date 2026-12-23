@@ -16,6 +16,23 @@ interface MeasurementsDao {
     @Query("SELECT * FROM measurements ORDER BY measuredAtMillis DESC")
     fun observeAll(): Flow<List<MeasurementEntity>>
 
+    @Query("SELECT * FROM measurements ORDER BY measuredAtMillis DESC")
+    suspend fun getAll(): List<MeasurementEntity>
+
+    /** Profile names still referenced by local history; used to keep restores from orphaning measurements. */
+    @Query("SELECT DISTINCT manualProfile FROM measurements WHERE manualProfile IS NOT NULL AND trim(manualProfile) <> ''")
+    suspend fun assignedProfileNames(): List<String>
+
+    /** Rewrites exact stored profile-name variants to the canonical spelling in a restored configuration. */
+    @Query("UPDATE measurements SET manualProfile = :newName WHERE manualProfile = :oldName")
+    suspend fun canonicalizeManualProfileReferences(oldName: String, newName: String): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun replaceAll(rows: List<MeasurementEntity>): List<Long>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAllIgnore(rows: List<MeasurementEntity>): List<Long>
+
     @Query("SELECT * FROM measurements ORDER BY measuredAtMillis DESC LIMIT 1")
     fun observeLatest(): Flow<MeasurementEntity?>
 
@@ -40,6 +57,12 @@ interface MeasurementsDao {
     @Query("SELECT id FROM deleted_measurements")
     suspend fun deletedIds(): List<String>
 
+    @Query("SELECT * FROM deleted_measurements ORDER BY deletedAtMillis")
+    suspend fun getAllDeleted(): List<DeletedMeasurement>
+
+    @Query("DELETE FROM deleted_measurements")
+    suspend fun clearDeleted()
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertDeleted(rows: List<DeletedMeasurement>)
 
@@ -60,9 +83,6 @@ interface MeasurementsDao {
 
     @Query("SELECT * FROM measurements WHERE id = :id LIMIT 1")
     suspend fun findById(id: String): MeasurementEntity?
-
-    @Query("SELECT * FROM measurements")
-    suspend fun getAllForImport(): List<MeasurementEntity>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(measurement: MeasurementEntity): Long
@@ -201,7 +221,7 @@ interface LocalProfilesDao {
 
 @Database(
     entities = [MeasurementEntity::class, WppProfileMapping::class, LocalProfile::class, ProfileHeightChange::class, DeletedMeasurement::class],
-    version = 8,
+    version = 9,
     exportSchema = true,
 )
 abstract class BridgeDatabase : RoomDatabase() {
@@ -306,6 +326,13 @@ abstract class BridgeDatabase : RoomDatabase() {
             }
         }
 
+        /** Keeps the original WPP extension objects for measurement provenance and algorithm auditing. */
+        val MIGRATION_8_9 = object : androidx.room.migration.Migration(8, 9) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE measurements ADD COLUMN wppDiagnostics TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun get(context: Context): BridgeDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, BridgeDatabase::class.java, "withings_bridge.db")
                 .addMigrations(MIGRATION_1_2)
@@ -315,6 +342,7 @@ abstract class BridgeDatabase : RoomDatabase() {
                 .addMigrations(MIGRATION_5_6)
                 .addMigrations(MIGRATION_6_7)
                 .addMigrations(MIGRATION_7_8)
+                .addMigrations(MIGRATION_8_9)
                 .build().also { instance = it }
         }
     }

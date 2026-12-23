@@ -255,6 +255,56 @@ class MetricEvidenceTest {
     }
 
     @Test
+    fun observedWbs13CompositionRangesAreAppliedOnlyToTheCapturedProfileCell() {
+        val male = LocalProfile(name = "Observed profile", dateOfBirth = "1990-01-01", biologicalSex = "male")
+        val measuredAt = java.time.Instant.parse("2026-12-19T20:42:00Z").toEpochMilli()
+        val weight = 87.0
+
+        fun observed(metric: DetailMetric, percent: Double) = MetricEvidenceLogic.forRow(
+            row = row(metric, weight * percent / 100.0),
+            priorRows = emptyList(),
+            profile = male,
+            measuredAtMillis = measuredAt,
+            heightCm = 175,
+            selectedWeightKg = weight,
+        ).reference!!
+
+        val muscle = observed(DetailMetric.MUSCLE, 71.2)
+        assertEquals(EvidenceClass.MANUFACTURER_OBSERVED, muscle.evidenceClass)
+        assertEquals(71.2, muscle.value, 1e-9)
+        assertEquals(59.0, muscle.normalLow!!, 0.0)
+        assertEquals(75.7, muscle.normalHigh!!, 0.0)
+        assertEquals(ReferenceCategory.NORMAL, muscle.category)
+        assertEquals(ReferenceCategory.NORMAL, observed(DetailMetric.LEAN, 75.0).category)
+        assertEquals(ReferenceCategory.NORMAL, observed(DetailMetric.WATER, 54.1).category)
+        assertEquals(ReferenceCategory.NORMAL, observed(DetailMetric.BONE, 3.7).category)
+        assertEquals(ReferenceCategory.LOW, observed(DetailMetric.MUSCLE, 58.99).category)
+        assertEquals(ReferenceCategory.HIGH, observed(DetailMetric.MUSCLE, 75.71).category)
+
+        val wrongHeight = MetricEvidenceLogic.forRow(
+            row = row(DetailMetric.MUSCLE, 62.0), priorRows = emptyList(), profile = male,
+            measuredAtMillis = measuredAt, heightCm = 176, selectedWeightKg = weight,
+        )
+        assertNull(wrongHeight.reference)
+        assertEquals(ReferenceUnavailable.NO_REFERENCE, wrongHeight.referenceUnavailable)
+
+        val wrongSex = MetricEvidenceLogic.forRow(
+            row = row(DetailMetric.MUSCLE, 62.0), priorRows = emptyList(),
+            profile = LocalProfile(name = "Other", dateOfBirth = "1990-01-01", biologicalSex = "female"),
+            measuredAtMillis = measuredAt, heightCm = 175, selectedWeightKg = weight,
+        )
+        assertNull(wrongSex.reference)
+        assertEquals(ReferenceUnavailable.NO_REFERENCE, wrongSex.referenceUnavailable)
+
+        val missingWeight = MetricEvidenceLogic.forRow(
+            row = row(DetailMetric.MUSCLE, 62.0), priorRows = emptyList(), profile = male,
+            measuredAtMillis = measuredAt, heightCm = 175, selectedWeightKg = null,
+        )
+        assertNull(missingWeight.reference)
+        assertEquals(ReferenceUnavailable.NO_WEIGHT, missingWeight.referenceUnavailable)
+    }
+
+    @Test
     fun metricsWithoutAReliableWbs13RangeHaveNoArtificialReference() {
         listOf(
             DetailMetric.LEAN,

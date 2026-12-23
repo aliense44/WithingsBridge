@@ -1,5 +1,32 @@
 # Changelog
 
+## 2.4.0 — Biomarker references and portable backup
+
+- Version 2.4.0 (versionCode 20). Application id, namespace and signing configuration remain unchanged.
+- Added profile-scoped body-composition reference indicators with explicit demographic requirements and documented research limitations.
+- Added password-protected portable backup export/import for configuration, measurement history, deletion markers and optional KL key, with RESTORE and MERGE modes and transactional Room writes.
+- Preserved historical profile assignments and safely reconciled imported profile references.
+- Retained the WBS13 WPP diagnostic capture and decoder improvements from the preceding development line.
+- Updated release-version regression coverage.
+
+
+## 2.3.4 — WPP audit build
+
+- Version 2.3.4 (versionCode 18). Dedicated audit branch based on the 2.3.3 development state.
+- Extended WPP decoding to retain per-measure AlgorithmVersion (type and version), multiple AlgoParam (id and value) entries, StoredMeasureDataExtendPos, group FirmwareVersion and MeasureAttribut.
+- Preserved ordered raw TLV payload bytes, including extension objects not yet interpreted, and stored a readable per-record audit trace in a new additive Room schema 8→9 migration.
+- Expanded History → measurement details diagnostics with raw-value/type counts, the number of displayed metrics reported by the scale versus calculated by Bridge, unmapped type IDs, and attached algorithm/extension metadata.
+- Measurement mappings, formulas, Health Connect export policy and reference-range logic are intentionally unchanged in this audit build. The new data is diagnostic only.
+- Automated tests were added for metadata association, multiple AlgoParam entries, unknown TLV preservation and the additive database migration. Tests/builds and physical-device validation have not yet been run in the current environment.
+
+
+## 2.3.3 — Measurement import/export and configuration backup
+
+- Version 2.3.3 (versionCode 17), released on the main development line before the WPP 2.3.4 audit branch.
+- Added user-initiated CSV and versioned JSON measurement export/import with profile filtering, allow-listed fields, validation, size limits and duplicate suppression. Imported rows remain local-only and are not eligible for Health Connect export.
+- Added configuration backup JSON with RESTORE and MERGE modes for profiles, WPP mappings, height history, activity mappings and saved preferences. The legacy format excludes measurement history and KL; older configuration files remain importable in 2.4.0.
+- Added import round-trip and duplicate-handling regression coverage.
+
 ## 2.3.2
 
 - Version 2.3.2 (versionCode 16). Package id, namespace and signing configuration are unchanged. Room schema remains 8; no migration or destructive fallback was added, and stored dates/API formats were not changed.

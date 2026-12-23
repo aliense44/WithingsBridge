@@ -290,14 +290,13 @@ internal class MeasurementRepository(private val database: BridgeDatabase) {
 
     suspend fun retryFailedExports() = dao.retryFailedExports()
 
-
     /**
      * Imports exported measurements as local-only history. The portable export deliberately omits WPP identities,
      * raw protocol values and Health Connect state, so imported rows cannot be automatically exported to Health Connect.
      */
     suspend fun importMeasurements(records: List<MeasurementExportRecord>): Int = database.withTransaction {
         var inserted = 0
-        val existingRows = dao.getAllForImport().toMutableList()
+        val existingRows = dao.getAll().toMutableList()
         records.forEach { row ->
             val timestamp = java.time.Instant.parse(row.measuredAtUtc).toEpochMilli()
             val semanticKey = listOf(

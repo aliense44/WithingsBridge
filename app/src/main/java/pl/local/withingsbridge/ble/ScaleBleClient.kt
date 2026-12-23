@@ -42,6 +42,9 @@ import pl.local.withingsbridge.R
 import pl.local.withingsbridge.data.Diagnostics
 import pl.local.withingsbridge.data.MeasurementRepository
 import pl.local.withingsbridge.data.SaveSummary
+import pl.local.withingsbridge.data.WppCapturePayloadCodec
+import pl.local.withingsbridge.data.WppCaptureStoreResult
+import pl.local.withingsbridge.data.WppDiagnosticCaptureStore
 import pl.local.withingsbridge.security.LocalSecretStore
 import pl.local.withingsbridge.security.KlStoreFailure
 import pl.local.withingsbridge.security.KlStoreStage
@@ -68,6 +71,7 @@ internal class ScaleBleClient(
     private val onFinished: (Boolean, String?) -> Unit = { _, _ -> },
     private val onBackgroundEvent: ((String, String) -> Unit)? = null,
     private val onPhase: (SyncPhase, SyncFailure) -> Unit = { _, _ -> },
+    private val onWppCaptureStored: () -> Unit = {},
 ) {
     private val appContext = context.applicationContext
 
@@ -78,6 +82,7 @@ internal class ScaleBleClient(
     private val adapter: BluetoothAdapter? get() = bluetoothManager?.adapter
     private val main = Handler(Looper.getMainLooper())
     private val knownScaleStore = KnownScaleStore(appContext)
+    private val wppCaptureStore = WppDiagnosticCaptureStore(appContext)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var scanCallback: ScanCallback? = null
     private val scanDevices = linkedMapOf<String, BleScanDeviceReport>()
@@ -148,6 +153,8 @@ internal class ScaleBleClient(
     private var connectRunnable: Runnable? = null
     private val frameDecoder = WppFrameDecoder()
     private val storedPayloads = mutableListOf<ByteArray>()
+    /** Raw count advertised by StoredMeasureStatus; negative values remain visible but classify as unknown. */
+    private var storedExpectedCount: Int? = null
     private val replyTimeout = Runnable {
         val details = protocolContext(command = null, response = "timeout")
         diagnostics.add("BLE: timeout; $details")
@@ -263,7 +270,7 @@ internal class ScaleBleClient(
         scanEnvironment = scanEnvironmentDescription(adapter)
         scanLastResult = "WBS13 detected by the system scan; connected from the current BLE result."
         lastSaveSummary = null
-        storedPayloads.clear()
+        clearStoredPayloads()
         frameDecoder.reset()
         diagnostics.add("BLE background: session started from the current WBS13 result; the rotating address was not stored.")
         // Cheap presence check only: decrypting here would touch the Keystore on the main thread. The key is
@@ -335,7 +342,7 @@ internal class ScaleBleClient(
         publishScanSnapshot()
         onStatus(str(R.string.ble_status_searching))
         lastSaveSummary = null
-        storedPayloads.clear()
+        clearStoredPayloads()
         frameDecoder.reset()
         diagnostics.add(
             "BLE: scan started; mode=${scanMode.label()}; start=${formatScanTime(scanMetrics.snapshot().scanStartedAtMillis)}; " +
@@ -467,6 +474,7 @@ internal class ScaleBleClient(
     fun stop() = runOnMain { stopOnMain() }
 
     private fun stopOnMain() {
+        clearStoredPayloads()
         main.removeCallbacks(saveTimeout)
         saveJob?.cancel()
         saveJob = null
@@ -960,8 +968,11 @@ internal class ScaleBleClient(
             State.WAIT_STORED_STATUS -> {
                 val status = objects.firstOrNull { it.type == Wpp.T_STORED_STATUS }?.value
                 val count = status?.takeIf { it.size >= 7 }?.let { Wpp.readU16(it, 0).toShort().toInt() }
+                storedExpectedCount = count
                 if (count != null) diagnostics.add("BLE: the scale reports $count stored measurements.")
-                storedPayloads.clear()
+                // Reset only the previous response bytes here. The expected count just received must survive
+                // until the stored-list response is parsed and its completeness is classified.
+                clearStoredPayloadBytes()
                 state = State.WAIT_STORED_LIST
                 send(Wpp.storedActionFrame(1))
             }
@@ -971,7 +982,27 @@ internal class ScaleBleClient(
                     val parsed = runCatching { WppMeasurementParser.parsePayloads(storedPayloads) }
                         .getOrElse { return fail(str(R.string.ble_fail_list_unsafe)) }
                     if (!parsed.endedWithNull) return fail(str(R.string.ble_fail_list_unterminated))
+                    val completeness = WppStoredListCompleteness.classify(
+                        expectedCount = storedExpectedCount,
+                        actualCount = parsed.records.size,
+                        objectCount = parsed.rawObjects.size,
+                    )
+                    val expectedLabel = completeness.expectedCount?.toString() ?: "unknown"
+                    diagnostics.add(
+                        "BLE: stored-list completeness; expected=$expectedLabel; actual=${completeness.actualCount}; " +
+                            "result=${completeness.result.label}; parsedObjects=${completeness.objectCount}.",
+                    )
+                    backgroundEvent(
+                        "BG_STORED_LIST_COMPLETENESS",
+                        "expected=$expectedLabel; actual=${completeness.actualCount}; " +
+                            "result=${completeness.result.label}; objects=${completeness.objectCount}",
+                    )
                     backgroundEvent("BG_MEASUREMENTS_READ", "records=${parsed.records.size}; terminator=valid")
+                    captureCompletedStoredList(
+                        expectedCount = storedExpectedCount,
+                        actualCount = completeness.actualCount,
+                        objectCount = completeness.objectCount,
+                    )
                     state = State.SAVING
                     onStatus(str(R.string.ble_status_found_records, parsed.records.size))
                     startLocalSave(parsed.records)
@@ -989,6 +1020,89 @@ internal class ScaleBleClient(
             else -> Unit
         }
         if (state !in setOf(State.SAVING, State.COMPLETE, State.FAILED, State.IDLE)) armTimeout()
+    }
+
+    /**
+     * Copies and schedules only a successfully parsed, terminator-closed, authenticated stored-list response.
+     * File I/O and AES-GCM execute on IO and never gate the existing measurement save or sync acknowledgement.
+     */
+    private fun captureCompletedStoredList(
+        expectedCount: Int?,
+        actualCount: Int,
+        objectCount: Int,
+    ) {
+        val enabled = try {
+            wppCaptureStore.isEnabled
+        } catch (error: Exception) {
+            diagnostics.add("WPP diagnostic capture: opt-in state unavailable; exception=${error.javaClass.simpleName}.")
+            clearStoredPayloads()
+            return
+        }
+        if (!enabled) {
+            clearStoredPayloads()
+            return
+        }
+
+        if (storedPayloads.isEmpty() ||
+            storedPayloads.size > WppCapturePayloadCodec.MAX_PAYLOADS ||
+            storedPayloads.sumOf { it.size.toLong() } > WppCapturePayloadCodec.MAX_RAW_PAYLOAD_BYTES
+        ) {
+            diagnostics.add("WPP diagnostic capture: completed response not copied; status=TOO_LARGE_OR_EMPTY.")
+            clearStoredPayloads()
+            return
+        }
+
+        val payloadCopies = try {
+            storedPayloads.map { it.copyOf() }
+        } catch (error: Exception) {
+            diagnostics.add("WPP diagnostic capture: payload copy failed; exception=${error.javaClass.simpleName}.")
+            clearStoredPayloads()
+            return
+        }
+        clearStoredPayloads()
+
+        val captureJob = scope.launch(Dispatchers.IO) {
+            try {
+                when (
+                    val result = wppCaptureStore.recordStoredList(
+                        payloads = payloadCopies,
+                        expectedCount = expectedCount,
+                        actualCount = actualCount,
+                        objectCount = objectCount,
+                    )
+                ) {
+                    WppCaptureStoreResult.SAVED -> {
+                        diagnostics.add("WPP diagnostic capture: complete stored-list saved to the encrypted local archive.")
+                        onWppCaptureStored()
+                    }
+                    WppCaptureStoreResult.DISABLED -> Unit
+                    else ->
+                        diagnostics.add("WPP diagnostic capture: completed stored-list was not saved; status=${result.name}.")
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                diagnostics.add("WPP diagnostic capture: store operation failed; exception=${error.javaClass.simpleName}.")
+            } finally {
+                payloadCopies.forEach { it.fill(0) }
+            }
+        }
+        // Also cover cancellation before the coroutine body begins executing.
+        captureJob.invokeOnCompletion {
+            payloadCopies.forEach { it.fill(0) }
+        }
+    }
+
+    /** Erases stored-list raw bytes as soon as the parser/capture no longer needs them. */
+    private fun clearStoredPayloadBytes() {
+        storedPayloads.forEach { it.fill(0) }
+        storedPayloads.clear()
+    }
+
+    /** Clears both response bytes and expected-count metadata when a complete session is abandoned or consumed. */
+    private fun clearStoredPayloads() {
+        clearStoredPayloadBytes()
+        storedExpectedCount = null
     }
 
     private var lastSaveSummary: SaveSummary? = null
@@ -1310,6 +1424,7 @@ internal class ScaleBleClient(
         main.removeCallbacks(saveTimeout)
         saveJob?.cancel()
         saveJob = null
+        clearStoredPayloads()
         lastFailure = reason
         main.removeCallbacks(scanTimeout)
         main.removeCallbacks(filteredScanTimeout)

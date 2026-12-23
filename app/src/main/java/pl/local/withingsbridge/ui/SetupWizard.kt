@@ -23,6 +23,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -96,6 +98,7 @@ internal fun SetupWizardScreen(
     klStatus: KlStoreStatus,
     keyInput: String,
     keyMessage: String?,
+    status: String,
     syncState: pl.local.withingsbridge.sync.SyncUiState,
     lastSyncAtMillis: Long?,
     healthStatus: String,
@@ -107,6 +110,7 @@ internal fun SetupWizardScreen(
     profileMappings: List<WppProfileMapping>,
     profiles: List<LocalProfile>,
     onLanguageSelected: (String) -> Unit,
+    onImportBackup: (String, Boolean) -> Unit,
     onKeyInput: (String) -> Unit,
     onSaveKey: () -> Unit,
     onSync: () -> Unit,
@@ -128,6 +132,9 @@ internal fun SetupWizardScreen(
     var klModeName by rememberSaveable { mutableStateOf(KlMode.OPTIONS.name) }
     val klMode = KlMode.valueOf(klModeName)
     var editingKl by rememberSaveable { mutableStateOf(!klStatus.usable) }
+    var showRestoreBackupDialog by rememberSaveable { mutableStateOf(false) }
+    var restoreBackupPassword by remember { mutableStateOf("") }
+    var restoreBackupKl by rememberSaveable { mutableStateOf(false) }
     val safeStep = step.coerceIn(0, SetupWizardProgress.LAST_STEP)
     val wizardStep = WizardStep.at(safeStep)
     androidx.compose.runtime.LaunchedEffect(klStatus.usable) {
@@ -187,6 +194,17 @@ internal fun SetupWizardScreen(
                     Text(stringResource(R.string.wz_welcome_body))
                     Text(stringResource(R.string.wz_welcome_support), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(stringResource(R.string.wz_welcome_steps), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedButton(
+                        onClick = { showRestoreBackupDialog = true },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(stringResource(R.string.wz_restore_backup_button)) }
+                    if (status != stringResource(R.string.status_ready)) {
+                        Text(
+                            status,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.secondary,
+                        )
+                    }
                 }
                 WizardStep.KL -> KlStep(
                     klStatus = klStatus, keyInput = keyInput, keyMessage = keyMessage, mode = klMode, editing = editingKl,
@@ -241,6 +259,55 @@ internal fun SetupWizardScreen(
                 WizardStep.DONE -> SummaryStep(summary, currentLanguage, healthStatus)
             }
         }
+    }
+
+    if (showRestoreBackupDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showRestoreBackupDialog = false
+                restoreBackupPassword = ""
+                restoreBackupKl = false
+            },
+            title = { Text(stringResource(R.string.wz_restore_backup_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.wz_restore_backup_body))
+                    OutlinedTextField(
+                        value = restoreBackupPassword,
+                        onValueChange = { restoreBackupPassword = it },
+                        label = { Text(stringResource(R.string.set_portable_backup_password)) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = restoreBackupKl, onCheckedChange = { restoreBackupKl = it })
+                        Text(stringResource(R.string.wz_restore_backup_kl))
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = restoreBackupPassword.length >= 12,
+                    onClick = {
+                        val password = restoreBackupPassword
+                        val includeKl = restoreBackupKl
+                        restoreBackupPassword = ""
+                        restoreBackupKl = false
+                        showRestoreBackupDialog = false
+                        onImportBackup(password, includeKl)
+                    },
+                ) { Text(stringResource(R.string.set_portable_backup_continue)) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showRestoreBackupDialog = false
+                    restoreBackupPassword = ""
+                    restoreBackupKl = false
+                }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
     }
 }
 
