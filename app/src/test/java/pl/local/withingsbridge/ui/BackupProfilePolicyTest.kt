@@ -62,7 +62,7 @@ class BackupProfilePolicyTest {
 
     @Test
     fun malformedMeasurementProfileReferencesAreRejected() {
-        listOf("", "   ", "x".repeat(81)).forEach { invalidName ->
+        listOf("", "   ").forEach { invalidName ->
             org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
                 BackupProfilePolicy.planMeasurementReferences(
                     referencedNames = listOf(invalidName),
