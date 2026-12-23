@@ -48,9 +48,13 @@ internal class PortableBackupStore(
         includeKl: Boolean,
     ): PortableBackupExportSummary = withContext(Dispatchers.IO) {
         try {
-            val configuration = JSONObject(configurationBackup.export())
-            val rows = database.measurements().getAll()
-            val deleted = database.measurements().getAllDeleted()
+            val (configuration, rows, deleted) = database.withTransaction {
+                Triple(
+                    JSONObject(configurationBackup.exportInTransaction()),
+                    database.measurements().getAll(),
+                    database.measurements().getAllDeleted(),
+                )
+            }
 
             val payload = JSONObject()
                 .put("backup_type", BACKUP_TYPE)
