@@ -11,6 +11,12 @@ Withings Bridge reads stored measurements over Bluetooth Low Energy, keeps the h
 
 **Current version:** 2.4.0 (versionCode 20).
 
+<p align="center">
+  <a href="https://aliense44.github.io/WithingsBridge/">Project website</a> ·
+  <a href="https://github.com/aliense44/WithingsBridge/releases/latest">Download latest APK</a> ·
+  <a href="README.pl.md">Polski</a>
+</p>
+
 > This is an independent project. It is not an official Withings product and is not sponsored, endorsed or supported by Withings. “Withings” is used only to identify compatible hardware. The included app logo is the Withings Bridge logo, not a Withings logo.
 
 ## Language / Język
