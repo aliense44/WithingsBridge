@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Withings Bridge — lokalna synchronizacja wagi Withings z Androidem</title>
+  <meta name="description" content="Niezależna aplikacja open source na Androida. Odczytuj pomiary zgodnej wagi Withings przez Bluetooth LE, przechowuj historię lokalnie i opcjonalnie eksportuj dane do Health Connect — bez synchronizacji z chmurą Withings.">
+  <meta name="robots" content="index,follow">
+  <link rel="canonical" href="https://aliense44.github.io/WithingsBridge/pl/">
+  <link rel="alternate" hreflang="pl" href="https://aliense44.github.io/WithingsBridge/pl/">
+  <link rel="alternate" hreflang="en" href="https://aliense44.github.io/WithingsBridge/">
+  <link rel="alternate" hreflang="x-default" href="https://aliense44.github.io/WithingsBridge/">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="pl_PL">
+  <meta property="og:title" content="Withings Bridge — Twoje pomiary. Na Twoim telefonie.">
+  <meta property="og:description" content="Lokalna synchronizacja zgodnych wag Withings przez Bluetooth LE na Androidzie. Bez synchronizacji z chmurą Withings.">
+  <meta property="og:url" content="https://aliense44.github.io/WithingsBridge/pl/">
+  <meta property="og:image" content="https://raw.githubusercontent.com/aliense44/WithingsBridge/main/GRAFIKA/LOGO.png">
+  <meta name="theme-color" content="#07111f">
+  <script type="application/ld+json">
+  {
+    "@context":"https://schema.org",
+    "@type":"SoftwareApplication",
+    "name":"Withings Bridge",
+    "applicationCategory":"HealthApplication",
+    "operatingSystem":"Android 10 i nowszy",
+    "softwareVersion":"2.4.0",
+    "description":"Niezależna aplikacja open source na Androida do lokalnej synchronizacji zgodnych wag Withings przez Bluetooth LE z opcjonalnym eksportem do Health Connect.",
+    "downloadUrl":"https://github.com/aliense44/WithingsBridge/releases/latest",
+    "codeRepository":"https://github.com/aliense44/WithingsBridge",
+    "license":"https://opensource.org/license/mit",
+    "inLanguage":"pl-PL"
+  }
+  </script>
+  <style>
+    :root{color-scheme:dark;--bg:#07111f;--panel:#0d1b2c;--panel2:#10243a;--text:#eef6ff;--muted:#a9bbce;--line:#20364d;--cyan:#62e5df;--blue:#78a9ff;--green:#a4f0c2}
+    *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 75% -10%,#153d52 0,transparent 42%),var(--bg);color:var(--text);font:16px/1.65 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+    a{color:var(--cyan);text-decoration:none}a:hover{text-decoration:underline}.wrap{width:min(1120px,calc(100% - 40px));margin:auto}
+    header{border-bottom:1px solid var(--line);background:#07111fcc;backdrop-filter:blur(12px);position:sticky;top:0;z-index:5}
+    nav{height:72px;display:flex;align-items:center;justify-content:space-between;gap:20px}.brand{display:flex;align-items:center;gap:12px;color:var(--text);font-weight:750}.brand img{width:42px;height:42px;object-fit:contain;border-radius:12px}nav .links{display:flex;gap:24px;align-items:center;font-size:14px;color:var(--muted)}nav .links a{color:var(--muted)}nav .links .lang{padding:6px 10px;border:1px solid #31546b;border-radius:9px;color:var(--cyan);font-weight:800}
+    .hero{padding:88px 0 74px;display:grid;grid-template-columns:1.15fr .85fr;align-items:center;gap:54px}.eyebrow{color:var(--cyan);font-size:12px;font-weight:800;letter-spacing:.16em;text-transform:uppercase}
+    h1{font-size:clamp(42px,6vw,68px);line-height:1.04;letter-spacing:-.045em;margin:16px 0 22px;max-width:720px}h1 span{color:var(--cyan)}.lead{font-size:19px;color:var(--muted);max-width:650px}
+    .actions{display:flex;gap:13px;flex-wrap:wrap;margin:30px 0 18px}.btn{display:inline-flex;align-items:center;justify-content:center;padding:13px 19px;border-radius:12px;font-weight:750;border:1px solid var(--line);background:var(--panel2);color:var(--text)}.btn.primary{background:linear-gradient(110deg,#56dcd5,#83b8ff);border:0;color:#061421}.fine{font-size:12px;color:var(--muted)}
+    .visual{background:linear-gradient(145deg,#132b42,#0b1727);border:1px solid #28465e;border-radius:28px;padding:34px;box-shadow:0 28px 80px #0006;text-align:center}.visual img{width:min(100%,320px);height:auto;filter:drop-shadow(0 20px 35px #0008)}.visual .tag{display:inline-block;margin-top:12px;padding:7px 12px;border:1px solid #31546b;border-radius:99px;color:var(--green);font-size:12px}
+    .strip{border-block:1px solid var(--line);background:#0b1928}.strip .wrap{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;padding:22px 0}.stat strong{display:block;font-size:15px}.stat span{font-size:13px;color:var(--muted)}
+    section{padding:76px 0}h2{font-size:clamp(29px,4vw,42px);line-height:1.15;letter-spacing:-.03em;margin:0 0 15px}.intro{color:var(--muted);max-width:700px;margin:0 0 34px}
+    .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.card{padding:24px;border:1px solid var(--line);background:linear-gradient(150deg,var(--panel),#0a1726);border-radius:18px}.icon{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:#17354a;color:var(--cyan);font-size:19px;margin-bottom:16px}.card h3{margin:0 0 8px;font-size:18px}.card p{margin:0;color:var(--muted);font-size:14px}
+    .split{display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:start}.steps{counter-reset:step;display:grid;gap:15px}.step{display:flex;gap:14px;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}.step:before{counter-increment:step;content:counter(step);flex:0 0 30px;height:30px;border-radius:9px;display:grid;place-items:center;background:#18384b;color:var(--cyan);font-weight:800}.step strong{display:block}.step span{font-size:13px;color:var(--muted)}
+    .notice{padding:20px 22px;border:1px solid #6b5930;background:#211c12;border-radius:15px;color:#e9d8ae;font-size:14px}.notice strong{color:#fff0c8}.compat{border:1px solid var(--line);border-radius:18px;overflow:hidden}.compat div{padding:15px 18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:15px}.compat div:last-child{border:0}.compat span{color:var(--muted);text-align:right}
+    .cta{padding:34px;border-radius:22px;background:linear-gradient(120deg,#123b4a,#172c4b);border:1px solid #2a5a6a}.cta p{color:#c3d6e5}.faq{display:grid;grid-template-columns:1fr 1fr;gap:15px}.faq article{padding:20px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}.faq h3{font-size:16px;margin:0 0 8px}.faq p{font-size:14px;color:var(--muted);margin:0}
+    footer{border-top:1px solid var(--line);padding:30px 0;color:var(--muted);font-size:13px}.foot{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
+    @media(max-width:760px){.hero{grid-template-columns:1fr;padding:60px 0 48px;gap:30px}.visual{max-width:440px;margin:auto}.grid{grid-template-columns:1fr 1fr}.split{grid-template-columns:1fr;gap:28px}.strip .wrap{grid-template-columns:1fr;gap:12px}.faq{grid-template-columns:1fr}nav .links a:not(.lang){display:none}}
+    @media(max-width:480px){.grid{grid-template-columns:1fr}.wrap{width:min(100% - 28px,1120px)}.visual{padding:22px}}
+  </style>
+</head>
+<body>
+<header><nav class="wrap">
+  <a class="brand" href="#top"><img src="https://raw.githubusercontent.com/aliense44/WithingsBridge/main/GRAFIKA/LOGO.png" alt="Logo aplikacji Withings Bridge">Withings Bridge</a>
+  <div class="links"><a href="#funkcje">Funkcje</a><a href="#start">Jak zacząć</a><a href="#zgodnosc">Zgodność</a><a href="https://github.com/aliense44/WithingsBridge">Kod źródłowy ↗</a><a class="lang" href="/WithingsBridge/" lang="en" aria-label="English version">EN</a></div>
+</nav></header>
+<main id="top">
+  <div class="wrap hero">
+    <div>
+      <div class="eyebrow">Niezależna aplikacja open source na Androida</div>
+      <h1>Twoje pomiary.<br><span>Na Twoim telefonie.</span></h1>
+      <p class="lead">Odczytuj zapisane pomiary ze zgodnej wagi Withings przez Bluetooth LE, przechowuj historię lokalnie i opcjonalnie eksportuj wybrane dane do Android Health Connect — bez synchronizacji z chmurą Withings.</p>
+      <div class="actions"><a class="btn primary" href="https://github.com/aliense44/WithingsBridge/releases/latest">Pobierz najnowsze APK ↗</a><a class="btn" href="https://github.com/aliense44/WithingsBridge">Zobacz kod źródłowy ↗</a></div>
+      <p class="fine">Najnowsze wydanie: 2.4.0 · Android 10+ · kod aplikacji na licencji MIT</p>
+    </div>
+    <div class="visual"><img src="https://raw.githubusercontent.com/aliense44/WithingsBridge/main/GRAFIKA/LOGO.png" alt="Logo aplikacji Withings Bridge"><div class="tag">Bluetooth LE · Dane lokalnie · Health Connect</div></div>
+  </div>
+  <div class="strip"><div class="wrap">
+    <div class="stat"><strong>Lokalna synchronizacja Bluetooth LE</strong><span>Bezpośrednie połączenie z wagą</span></div>
+    <div class="stat"><strong>Prywatność od początku</strong><span>Bez chmury Withings i zewnętrznej analityki</span></div>
+    <div class="stat"><strong>Otwarte oprogramowanie</strong><span>Możesz sprawdzić kod, zbudować aplikację i współtworzyć projekt</span></div>
+  </div></div>
+  <section id="funkcje"><div class="wrap">
+    <div class="eyebrow">Dlaczego Withings Bridge</div><h2>Ty decydujesz o swoich pomiarach</h2>
+    <p class="intro">Withings Bridge powstał z myślą o osobach, które chcą mieć lokalny dostęp do historii pomiarów i w przejrzysty sposób przekazywać wybrane dane do systemowego magazynu danych zdrowotnych Androida.</p>
+    <div class="grid">
+      <article class="card"><div class="icon">↯</div><h3>Bezpośrednie połączenie BLE</h3><p>Aplikacja odczytuje zapisane pomiary przez Bluetooth Low Energy, wykorzystując lokalny mechanizm WPP. Nie korzysta z synchronizacji z chmurą Withings.</p></article>
+      <article class="card"><div class="icon">⌂</div><h3>Historia pozostaje na telefonie</h3><p>Pomiary są przechowywane w lokalnej bazie danych. Dostępne są profile, historia, szczegóły, filtry i interaktywne trendy.</p></article>
+      <article class="card"><div class="icon">⇄</div><h3>Eksport do Health Connect</h3><p>Możesz opcjonalnie eksportować zatwierdzone pomiary do Health Connect, z osobną zgodą dla profili i jawnymi zasadami przypisywania danych.</p></article>
+      <article class="card"><div class="icon">◎</div><h3>Profile i historia pomiarów</h3><p>Przypisuj rekordy z wagi do lokalnych profili na podstawie identyfikatorów WPP. Niejednoznaczne i gościnne pomiary pozostają nieprzypisane, dopóki sam nie zdecydujesz.</p></article>
+      <article class="card"><div class="icon">▣</div><h3>Przenośne kopie danych</h3><p>Eksportuj i importuj pliki pomiarów, a także twórz kopie ustawień i historii chronione hasłem.</p></article>
+      <article class="card"><div class="icon">⌘</div><h3>Przejrzysty projekt open source</h3><p>Polski i angielski interfejs, udokumentowane ograniczenia, kod aplikacji na licencji MIT i publiczny system zgłaszania problemów.</p></article>
+    </div>
+  </div></section>
+  <section id="start"><div class="wrap split">
+    <div><div class="eyebrow">Pierwsze kroki</div><h2>Od wagi do Androida</h2><p class="intro">Aplikacja korzysta z lokalnego połączenia Bluetooth. Podajesz klucz powiązania KL wagi, sprawdzasz połączenie i wybierasz, które dane zachować lub eksportować.</p>
+      <div class="actions"><a class="btn primary" href="https://github.com/aliense44/WithingsBridge/releases/latest">Pobierz wydanie ↗</a><a class="btn" href="https://github.com/aliense44/WithingsBridge/blob/main/docs/SETUP.md">Instrukcja konfiguracji ↗</a></div>
+    </div>
+    <div class="steps">
+      <div class="step"><div><strong>Zainstaluj aplikację na Androidzie</strong><span>Pobierz plik APK z oficjalnej strony wydań projektu na GitHubie.</span></div></div>
+      <div class="step"><div><strong>Przygotuj klucz KL</strong><span>Użyj posiadanego klucza albo skorzystaj z opisanej, opcjonalnej procedury z narzędziem KL Fetcher dla Windows.</span></div></div>
+      <div class="step"><div><strong>Przygotuj i sprawdź wagę</strong><span>Postępuj zgodnie z instrukcją parowania WBS13 i sprawdź połączenie Bluetooth.</span></div></div>
+      <div class="step"><div><strong>Skonfiguruj profile i eksport</strong><span>Utwórz lokalne profile. Eksport do Health Connect jest opcjonalny i wymaga zgody użytkownika.</span></div></div>
+    </div>
+  </div></section>
+  <section id="zgodnosc"><div class="wrap split">
+    <div><div class="eyebrow">Zgodność i ograniczenia</div><h2>Sprawdź, co zostało zweryfikowane</h2><p class="intro">Informacje o zgodności są celowo ostrożne. Nie zakładaj, że zadziała inny model wagi lub każdy telefon z Androidem.</p>
+      <div class="notice"><strong>Ważna informacja o testach sprzętowych</strong><br>Withings Body Smart (WBS13) to jedyny wskazany model docelowy. README potwierdza udany test na fizycznym urządzeniu w wersji 1.0.4; wersje 2.x nie zostały jeszcze ponownie zweryfikowane na fizycznej wadze. Przed instalacją przeczytaj informacje o zgodności.</div>
+    </div>
+    <div class="compat">
+      <div><strong>Withings Body Smart (WBS13)</strong><span>Model docelowy; ponowna walidacja wersji 2.x oczekuje na test</span></div>
+      <div><strong>Inne wagi Withings</strong><span>Brak potwierdzonej zgodności</span></div>
+      <div><strong>Android</strong><span>Android 10+ z Bluetooth LE</span></div>
+      <div><strong>Health Connect</strong><span>Opcjonalny</span></div>
+      <div><strong>Konto w chmurze Withings</strong><span>Nie jest używane do synchronizacji aplikacji</span></div>
+    </div>
+  </div></section>
+  <section><div class="wrap">
+    <div class="eyebrow">Prywatność i bezpieczeństwo</div><h2>Lokalne działanie i jasno określone granice</h2><p class="intro">Pomiary, przypisania profili i decyzje dotyczące eksportu pozostają w lokalnej pamięci aplikacji. Aplikacja nie zawiera analityki ani telemetrii i nie loguje się na konto Withings. Opcjonalny KL Fetcher to osobne narzędzie dla Windows, korzystające z nieoficjalnych usług Withings — przed użyciem zapoznaj się z jego informacjami o bezpieczeństwie.</p>
+    <div class="grid">
+      <article class="card"><h3>Bez analityki i reklamowych SDK</h3><p>Aplikacja nie dodaje analityki, reklamowych SDK, serwera utrzymywanego przez autora ani synchronizacji z chmurą. Diagnostyka jest opcjonalna; przed udostępnieniem należy sprawdzić jej zawartość.</p></article>
+      <article class="card"><h3>Ochrona klucza KL</h3><p>Klucz powiązania jest szyfrowany w spoczynku z użyciem Android Keystore i wykluczony z logów oraz kopii zapasowych konfiguracji.</p></article>
+      <article class="card"><h3>Eksport za zgodą użytkownika</h3><p>Eksport do Health Connect wymaga uprawnień Androida, zgody profilu i zatwierdzenia przypisania rekordu.</p></article>
+    </div>
+  </div></section>
+  <section><div class="wrap">
+    <div class="cta"><div class="eyebrow">Wypróbuj lub pomóż rozwijać projekt</div><h2>Poznaj Withings Bridge</h2><p>Pobierz najnowsze wydanie, sprawdź kod źródłowy, zgłoś problem ze zgodnością lub zaproponuj poprawkę. Opinie osób testujących aktualne wersje z wagą WBS13 są szczególnie cenne.</p><div class="actions"><a class="btn primary" href="https://github.com/aliense44/WithingsBridge/releases/latest">Pobierz wersję 2.4.0 ↗</a><a class="btn" href="https://github.com/aliense44/WithingsBridge/issues">Zadaj pytanie / zgłoś problem ↗</a></div></div>
+  </div></section>
+  <section><div class="wrap"><div class="eyebrow">FAQ</div><h2>Najczęstsze pytania</h2>
+    <div class="faq">
+      <article><h3>Czy to oficjalna aplikacja Withings?</h3><p>Nie. Withings Bridge to niezależny projekt społecznościowy, niepowiązany z Withings, niesponsorowany, niezatwierdzony ani niewspierany przez tę firmę.</p></article>
+      <article><h3>Czy aplikacja potrzebuje chmury Withings?</h3><p>Aplikacja Android odczytuje zapisane pomiary lokalnie przez BLE i nie korzysta z synchronizacji z chmurą Withings. Opcjonalny KL Fetcher jest osobnym narzędziem i używa nieoficjalnych usług internetowych Withings do pobrania klucza.</p></article>
+      <article><h3>Czy obsługuje wszystkie wagi Withings?</h3><p>Nie. Jedynym wskazanym modelem docelowym jest WBS13; pozostałe modele nie mają potwierdzonej zgodności. Fizyczna walidacja aktualnych wersji 2.x nadal oczekuje na ponowne testy.</p></article>
+      <article><h3>Czy wszystkie dane trafiają do Samsung Health?</h3><p>Nie. Aplikacja eksportuje obsługiwane typy rekordów do Health Connect. Samsung Health może wyświetlać tylko część tych typów.</p></article>
+    </div>
+  </div></section>
+</main>
+<footer><div class="wrap foot"><span>© 2026 Withings Bridge · Niezależny projekt open source</span><span><a href="https://github.com/aliense44/WithingsBridge/blob/main/LICENSE">Licencja MIT</a> · <a href="https://github.com/aliense44/WithingsBridge/blob/main/docs/PRIVACY.md">Prywatność</a> · <a href="/WithingsBridge/" lang="en">English</a></span></div><div class="wrap fine" style="margin-top:12px">Nazwa „Withings” służy wyłącznie do identyfikacji zgodnego sprzętu. To nie jest oficjalny produkt Withings; projekt nie jest sponsorowany, zatwierdzony ani wspierany przez tę firmę.</div></footer>
+</body></html>

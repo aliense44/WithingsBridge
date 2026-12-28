@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://aliense44.github.io/WithingsBridge/sitemap.xml
